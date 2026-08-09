@@ -1,0 +1,31 @@
+{% if activities %}
+<div class="list-group list-group-flush">
+    {% for act in activities %}
+    <div class="list-group-item d-flex align-items-start gap-3">
+        <div style="width:36px;height:36px;border-radius:var(--radius-sm);background:{{ act.activity_type.color }}15;color:{{ act.activity_type.color }};display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <i class="bi {{ act.activity_type.icon }}"></i>
+        </div>
+        <div class="flex-fill">
+            <div class="d-flex align-items-center justify-content-between">
+                <div class="fw-semibold" style="font-size:var(--fs-sm);">{{ act.title }}</div>
+                {% if act.is_completed %}
+                <span class="status-badge status-badge--active" style="font-size:0.65rem;">تم</span>
+                {% elif act.scheduled_at %}
+                <span class="text-muted" style="font-size:var(--fs-xs);">{{ act.scheduled_at|date:"m/d H:i" }}</span>
+                {% endif %}
+            </div>
+            <div class="text-muted" style="font-size:var(--fs-xs);">
+                {{ act.activity_type.name_ar }}
+                {% if act.assigned_to %} &bull; {{ act.assigned_to.get_full_name }}{% endif %}
+            </div>
+            {% if act.description %}<div class="text-muted mt-1" style="font-size:var(--fs-xs);">{{ act.description|truncatewords:20 }}</div>{% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="p-4 text-center text-muted">
+    <i class="bi bi-list-check fs-3 d-block mb-2"></i>
+    <span style="font-size:var(--fs-sm);">لا يوجد أنشطة بعد</span>
+</div>
+{% endif %}

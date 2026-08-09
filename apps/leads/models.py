@@ -26,7 +26,7 @@ class Lead(models.Model):
     phone_alt = models.CharField(max_length=20, blank=True, verbose_name='هاتف بديل')
     email = models.EmailField(blank=True, verbose_name='البريد الإلكتروني')
     national_id = models.CharField(max_length=30, blank=True, verbose_name='رقم الهوية')
-    assigned_to = models.ForeignKey(User, on_delete=models.SET_NULL, null=True,
+    assigned_to = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
                                     related_name='assigned_leads', verbose_name='البائع المسؤول')
     current_stage = models.ForeignKey('pipeline.Stage', on_delete=models.PROTECT,
                                      verbose_name='المرحلة الحالية')

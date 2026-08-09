@@ -1,0 +1,133 @@
+{% extends 'base.html' %}
+{% block title %}{{ lead.full_name }}{% endblock %}
+{% block breadcrumb %}<a href="{% url 'lead_list' %}">العملاء</a> / {{ lead.full_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">{{ lead.full_name }}</h1>
+        <p class="page-header__subtitle">
+            <span class="status-badge" style="background-color: {{ lead.current_stage.color }}15; color: {{ lead.current_stage.color }};">
+                {{ lead.current_stage.name_ar }}
+            </span>
+            {% if lead.source %}• {{ lead.source.name_ar }}{% endif %}
+        </p>
+    </div>
+    <div class="page-header__actions">
+        <a href="{% url 'lead_update' lead.pk %}" class="btn btn-outline-custom"><i class="bi bi-pencil me-1"></i>تعديل</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Main Info -->
+    <div class="col-lg-8">
+        <!-- Contact Info -->
+        <div class="card mb-4">
+            <div class="card-header"><h5 class="card-header__title"><i class="bi bi-person me-2"></i>بيانات العميل</h5></div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <label class="form-label text-muted">الهاتف</label>
+                        <div class="fw-semibold" dir="ltr"><a href="tel:{{ lead.phone }}">{{ lead.phone }}</a></div>
+                    </div>
+                    {% if lead.phone_alt %}
+                    <div class="col-sm-6">
+                        <label class="form-label text-muted">هاتف بديل</label>
+                        <div dir="ltr">{{ lead.phone_alt }}</div>
+                    </div>
+                    {% endif %}
+                    {% if lead.email %}
+                    <div class="col-sm-6">
+                        <label class="form-label text-muted">البريد الإلكتروني</label>
+                        <div dir="ltr"><a href="mailto:{{ lead.email }}">{{ lead.email }}</a></div>
+                    </div>
+                    {% endif %}
+                    {% if lead.national_id %}
+                    <div class="col-sm-6">
+                        <label class="form-label text-muted">رقم الهوية</label>
+                        <div dir="ltr">{{ lead.national_id }}</div>
+                    </div>
+                    {% endif %}
+                    <div class="col-sm-6">
+                        <label class="form-label text-muted">البائع المسؤول</label>
+                        <div>{{ lead.assigned_to.get_full_name|default:"غير مُعيّن" }}</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label text-muted">تاريخ الإضافة</label>
+                        <div>{{ lead.created_at|date:"Y/m/d H:i" }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Preferences -->
+        {% if lead.budget_min or lead.preferred_project or lead.preferred_unit_type %}
+        <div class="card mb-4">
+            <div class="card-header"><h5 class="card-header__title"><i class="bi bi-heart me-2"></i>تفضيلات العميل</h5></div>
+            <div class="card-body">
+                <div class="row g-3">
+                    {% if lead.budget_min or lead.budget_max %}
+                    <div class="col-sm-6">
+                        <label class="form-label text-muted">الميزانية</label>
+                        <div>{{ lead.budget_min|floatformat:0|default:"?" }} - {{ lead.budget_max|floatformat:0|default:"?" }} {{ sys_currency_symbol }}</div>
+                    </div>
+                    {% endif %}
+                    {% if lead.preferred_project %}
+                    <div class="col-sm-6">
+                        <label class="form-label text-muted">المشروع المفضل</label>
+                        <div><a href="{% url 'project_detail' lead.preferred_project.pk %}">{{ lead.preferred_project.name }}</a></div>
+                    </div>
+                    {% endif %}
+                    {% if lead.preferred_unit_type %}
+                    <div class="col-sm-6">
+                        <label class="form-label text-muted">نوع الوحدة</label>
+                        <div>{{ lead.preferred_unit_type.name_ar }}</div>
+                    </div>
+                    {% endif %}
+                    {% if lead.preferred_bedrooms %}
+                    <div class="col-sm-6">
+                        <label class="form-label text-muted">غرف النوم</label>
+                        <div>{{ lead.preferred_bedrooms }}</div>
+                    </div>
+                    {% endif %}
+                    {% if lead.preferred_location %}
+                    <div class="col-sm-6">
+                        <label class="form-label text-muted">الموقع المفضل</label>
+                        <div>{{ lead.preferred_location }}</div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if lead.notes %}
+        <div class="card mb-4">
+            <div class="card-header"><h5 class="card-header__title"><i class="bi bi-chat-text me-2"></i>ملاحظات</h5></div>
+            <div class="card-body">{{ lead.notes|linebreaksbr }}</div>
+        </div>
+        {% endif %}
+
+        <!-- Activities -->
+        <div class="card mb-4">
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <h5 class="card-header__title"><i class="bi bi-list-check me-2"></i>الأنشطة</h5>
+                <a href="{% url 'activity_create' %}?lead={{ lead.pk }}" class="btn btn-sm btn-primary-custom">
+                    <i class="bi bi-plus-lg me-1"></i>إضافة نشاط
+                </a>
+            </div>
+            <div class="card-body p-0" id="activitiesList">
+                {% include 'leads/partials/_activities_list.html' %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="col-lg-4">
+        <!-- Stage Change -->
+        <div class="card mb-4" id="stageSection">
+            {% include 'leads/partials/_stage_timeline.html' %}
+        </div>
+    </div>
+</div>
+{% endblock %}

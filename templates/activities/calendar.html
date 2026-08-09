@@ -1,0 +1,143 @@
+{% extends 'base.html' %}
+{% block title %}التقويم{% endblock %}
+{% block breadcrumb %}التقويم{% endblock %}
+
+{% block extra_css %}
+<!-- FullCalendar CSS -->
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.17/index.global.min.css" rel="stylesheet">
+<style>
+    #calendar {
+        background: var(--card-bg);
+        border: 1px solid var(--card-border);
+        border-radius: var(--card-radius);
+        padding: 1.5rem;
+        box-shadow: var(--card-shadow);
+    }
+    .fc {
+        font-family: var(--font-family);
+        direction: rtl;
+    }
+    .fc .fc-toolbar-title {
+        font-size: var(--fs-xl);
+        font-weight: 700;
+    }
+    .fc .fc-button {
+        font-family: var(--font-family);
+        font-size: var(--fs-sm);
+        border-radius: var(--radius-sm) !important;
+    }
+    .fc .fc-button-primary {
+        background: var(--primary-500);
+        border-color: var(--primary-500);
+    }
+    .fc .fc-button-primary:hover {
+        background: var(--primary-600);
+        border-color: var(--primary-600);
+    }
+    .fc .fc-button-primary:not(:disabled).fc-button-active {
+        background: var(--primary-700);
+        border-color: var(--primary-700);
+    }
+    .fc .fc-event {
+        border-radius: 6px;
+        padding: 2px 6px;
+        font-size: var(--fs-xs);
+        border: none;
+    }
+    .fc .fc-daygrid-day-number {
+        font-weight: 500;
+    }
+    .fc-event-popover {
+        background: var(--card-bg);
+        border-radius: var(--radius-md);
+        padding: 1rem;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+        min-width: 250px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">التقويم</h1>
+        <p class="page-header__subtitle">جميع الأنشطة المجدولة</p>
+    </div>
+    <div class="page-header__actions">
+        <a href="{% url 'activity_list' %}" class="btn btn-outline-custom"><i class="bi bi-list-check me-1"></i>قائمة</a>
+        <a href="{% url 'activity_create' %}" class="btn btn-primary-custom"><i class="bi bi-plus-lg me-1"></i>إضافة نشاط</a>
+    </div>
+</div>
+
+<div id="calendar"></div>
+
+<!-- Event Detail Popover -->
+<div id="eventPopover" class="fc-event-popover" style="display:none;position:fixed;z-index:3000;">
+    <div class="d-flex align-items-center justify-content-between mb-2">
+        <h6 class="fw-bold mb-0" id="popTitle"></h6>
+        <button onclick="document.getElementById('eventPopover').style.display='none'" style="background:none;border:none;cursor:pointer;color:var(--neutral-400);"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div class="text-muted" style="font-size:var(--fs-xs);" id="popMeta"></div>
+    <div class="mt-2" id="popLead"></div>
+    <div class="mt-2">
+        <a href="#" id="popEditLink" class="btn btn-sm btn-outline-custom w-100"><i class="bi bi-pencil me-1"></i>تعديل</a>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.17/index.global.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const calendarEl = document.getElementById('calendar');
+    const calendar = new FullCalendar.Calendar(calendarEl, {
+        initialView: 'dayGridMonth',
+        direction: 'rtl',
+        locale: 'ar',
+        headerToolbar: {
+            right: 'prev,next today',
+            center: 'title',
+            left: 'dayGridMonth,timeGridWeek,listWeek'
+        },
+        buttonText: {
+            today: 'اليوم',
+            month: 'شهر',
+            week: 'أسبوع',
+            list: 'قائمة',
+        },
+        events: {
+            url: '{% url "calendar_events" %}',
+            method: 'GET',
+        },
+        eventClick: function(info) {
+            const ep = info.event.extendedProps;
+            const popover = document.getElementById('eventPopover');
+            document.getElementById('popTitle').textContent = info.event.title;
+            document.getElementById('popMeta').innerHTML = `<i class="bi ${ep.typeIcon} me-1"></i>${ep.typeName} &bull; ${ep.assignedTo}`;
+            
+            if (ep.leadId) {
+                document.getElementById('popLead').innerHTML = `<a href="/leads/${ep.leadId}/" class="fw-semibold">${ep.leadName}</a>`;
+            } else {
+                document.getElementById('popLead').innerHTML = '';
+            }
+            document.getElementById('popEditLink').href = `/activities/${info.event.id}/edit/`;
+            
+            popover.style.display = 'block';
+            popover.style.top = info.jsEvent.clientY + 'px';
+            popover.style.left = (info.jsEvent.clientX - 260) + 'px';
+        },
+        height: 'auto',
+        firstDay: 6, // Saturday
+    });
+    calendar.render();
+
+    // Close popover on outside click
+    document.addEventListener('click', (e) => {
+        const pop = document.getElementById('eventPopover');
+        if (pop.style.display === 'block' && !pop.contains(e.target) && !e.target.closest('.fc-event')) {
+            pop.style.display = 'none';
+        }
+    });
+});
+</script>
+{% endblock %}

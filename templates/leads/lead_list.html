@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+{% block title %}العملاء{% endblock %}
+{% block breadcrumb %}العملاء{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">العملاء</h1>
+        <p class="page-header__subtitle">{{ total_count }} عميل</p>
+    </div>
+    <div class="page-header__actions">
+        <a href="{% url 'pipeline' %}" class="btn btn-outline-custom"><i class="bi bi-kanban me-1"></i>Kanban</a>
+        <a href="{% url 'lead_create' %}" class="btn btn-primary-custom"><i class="bi bi-plus-lg me-1"></i>إضافة عميل</a>
+    </div>
+</div>
+<div class="card">
+    <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <form method="get" class="search-bar">
+            <i class="bi bi-search search-bar__icon"></i>
+            <input type="text" name="search" value="{{ search }}" class="form-control search-bar__input" placeholder="بحث بالاسم أو الهاتف...">
+        </form>
+        <form method="get" class="d-flex gap-2 align-items-center flex-wrap">
+            {% if search %}<input type="hidden" name="search" value="{{ search }}">{% endif %}
+            <select name="stage" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                <option value="">كل المراحل</option>
+                {% for s in stages %}
+                <option value="{{ s.id }}" {% if stage_filter == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name_ar }}</option>
+                {% endfor %}
+            </select>
+            <select name="source" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                <option value="">كل المصادر</option>
+                {% for s in sources %}
+                <option value="{{ s.id }}" {% if source_filter == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name_ar }}</option>
+                {% endfor %}
+            </select>
+        </form>
+    </div>
+    <div class="card-body p-0">
+        {% if leads %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>العميل</th>
+                    <th>الهاتف</th>
+                    <th>المرحلة</th>
+                    <th>المصدر</th>
+                    <th>البائع</th>
+                    <th>التاريخ</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for lead in leads %}
+                <tr>
+                    <td>
+                        <a href="{% url 'lead_detail' lead.pk %}" class="fw-semibold">{{ lead.full_name }}</a>
+                    </td>
+                    <td dir="ltr">{{ lead.phone }}</td>
+                    <td>
+                        <span class="status-badge" style="background-color: {{ lead.current_stage.color }}15; color: {{ lead.current_stage.color }};">
+                            {{ lead.current_stage.name_ar }}
+                        </span>
+                    </td>
+                    <td>{{ lead.source.name_ar|default:"-" }}</td>
+                    <td>
+                        {% if lead.assigned_to %}
+                        <div class="d-flex align-items-center gap-1">
+                            <span class="lead-card__avatar" style="width:24px;height:24px;font-size:0.6rem;">{{ lead.assigned_to.first_name|first }}</span>
+                            {{ lead.assigned_to.get_full_name }}
+                        </div>
+                        {% else %}-{% endif %}
+                    </td>
+                    <td style="font-size:var(--fs-xs);color:var(--neutral-500);">{{ lead.created_at|date:"Y/m/d" }}</td>
+                    <td>
+                        <a href="{% url 'lead_detail' lead.pk %}" class="btn btn-sm btn-outline-custom"><i class="bi bi-eye"></i></a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-state__icon"><i class="bi bi-people"></i></div>
+            <div class="empty-state__title">لا يوجد عملاء</div>
+            <div class="empty-state__text">ابدأ بإضافة عملاء جدد</div>
+            <a href="{% url 'lead_create' %}" class="btn btn-primary-custom">إضافة عميل</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

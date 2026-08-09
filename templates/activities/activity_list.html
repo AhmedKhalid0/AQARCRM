@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% block title %}الأنشطة{% endblock %}
+{% block breadcrumb %}الأنشطة{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">الأنشطة</h1>
+        <p class="page-header__subtitle">{{ total_count }} نشاط</p>
+    </div>
+    <div class="page-header__actions">
+        <a href="{% url 'calendar' %}" class="btn btn-outline-custom"><i class="bi bi-calendar3 me-1"></i>التقويم</a>
+        <a href="{% url 'activity_create' %}" class="btn btn-primary-custom"><i class="bi bi-plus-lg me-1"></i>إضافة نشاط</a>
+    </div>
+</div>
+
+<!-- Status Tabs -->
+<div class="d-flex gap-2 mb-4 flex-wrap">
+    <a href="?status=upcoming{% if type_filter %}&type={{ type_filter }}{% endif %}"
+       class="btn {% if status == 'upcoming' %}btn-primary-custom{% else %}btn-outline-custom{% endif %} btn-sm">
+        <i class="bi bi-clock me-1"></i>القادمة
+    </a>
+    <a href="?status=overdue{% if type_filter %}&type={{ type_filter }}{% endif %}"
+       class="btn {% if status == 'overdue' %}btn-primary-custom{% else %}btn-outline-custom{% endif %} btn-sm">
+        <i class="bi bi-exclamation-triangle me-1"></i>متأخرة
+    </a>
+    <a href="?status=completed{% if type_filter %}&type={{ type_filter }}{% endif %}"
+       class="btn {% if status == 'completed' %}btn-primary-custom{% else %}btn-outline-custom{% endif %} btn-sm">
+        <i class="bi bi-check-circle me-1"></i>مكتملة
+    </a>
+    <a href="?status=all{% if type_filter %}&type={{ type_filter }}{% endif %}"
+       class="btn {% if status == 'all' %}btn-primary-custom{% else %}btn-outline-custom{% endif %} btn-sm">
+        الكل
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-header d-flex align-items-center justify-content-between">
+        <h5 class="card-header__title"><i class="bi bi-list-check me-2"></i>الأنشطة</h5>
+        <form method="get">
+            <input type="hidden" name="status" value="{{ status }}">
+            <select name="type" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                <option value="">كل الأنواع</option>
+                {% for at in activity_types %}
+                <option value="{{ at.id }}" {% if type_filter == at.id|stringformat:"s" %}selected{% endif %}>{{ at.name_ar }}</option>
+                {% endfor %}
+            </select>
+        </form>
+    </div>
+    <div class="card-body p-0">
+        {% if activities %}
+        <table class="data-table">
+            <thead>
+                <tr><th>النشاط</th><th>النوع</th><th>العميل</th><th>الموعد</th><th>المسؤول</th><th>الحالة</th><th></th></tr>
+            </thead>
+            <tbody>
+                {% for act in activities %}
+                <tr>
+                    <td class="fw-semibold">{{ act.title }}</td>
+                    <td>
+                        <span style="color:{{ act.activity_type.color }};">
+                            <i class="bi {{ act.activity_type.icon }} me-1"></i>{{ act.activity_type.name_ar }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if act.lead %}
+                        <a href="{% url 'lead_detail' act.lead.pk %}">{{ act.lead.full_name }}</a>
+                        {% else %}-{% endif %}
+                    </td>
+                    <td style="font-size:var(--fs-xs);">{{ act.scheduled_at|date:"Y/m/d H:i"|default:"-" }}</td>
+                    <td>{{ act.assigned_to.get_full_name|default:"-" }}</td>
+                    <td>
+                        {% if act.is_completed %}
+                        <span class="status-badge status-badge--active">مكتمل</span>
+                        {% else %}
+                        <span class="status-badge" style="background:#fffbeb;color:var(--warning-600);">قيد التنفيذ</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <a href="{% url 'activity_update' act.pk %}" class="btn btn-sm btn-outline-custom"><i class="bi bi-pencil"></i></a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-state__icon"><i class="bi bi-list-check"></i></div>
+            <div class="empty-state__title">لا يوجد أنشطة</div>
+            <div class="empty-state__text">{% if status == 'upcoming' %}لا توجد أنشطة قادمة{% elif status == 'overdue' %}لا توجد أنشطة متأخرة{% endif %}</div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

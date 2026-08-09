@@ -44,20 +44,21 @@
             </a>
 
             <div class="sidebar__section-title">إدارة العملاء</div>
-            <a href="#" class="sidebar__link">
+            <a href="{% url 'lead_list' %}" class="sidebar__link {% if '/leads/' in request.path %}active{% endif %}">
                 <i class="bi bi-people-fill"></i>
                 <span>العملاء</span>
-                <span class="badge bg-primary ms-auto">قريباً</span>
             </a>
-            <a href="#" class="sidebar__link">
+            <a href="{% url 'pipeline' %}" class="sidebar__link {% if '/pipeline/' in request.path %}active{% endif %}">
                 <i class="bi bi-kanban-fill"></i>
                 <span>مسار المبيعات</span>
-                <span class="badge bg-primary ms-auto">قريباً</span>
             </a>
-            <a href="#" class="sidebar__link">
-                <i class="bi bi-calendar3"></i>
+            <a href="{% url 'activity_list' %}" class="sidebar__link {% if '/activities/' in request.path and 'calendar' not in request.path %}active{% endif %}">
+                <i class="bi bi-list-check"></i>
                 <span>الأنشطة</span>
-                <span class="badge bg-primary ms-auto">قريباً</span>
+            </a>
+            <a href="{% url 'calendar' %}" class="sidebar__link {% if 'calendar' in request.path %}active{% endif %}">
+                <i class="bi bi-calendar3"></i>
+                <span>التقويم</span>
             </a>
 
             {% if request.user.profile.is_manager %}

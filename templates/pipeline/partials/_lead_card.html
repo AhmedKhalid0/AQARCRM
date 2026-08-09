@@ -1,0 +1,28 @@
+<div class="lead-card" data-lead-id="{{ lead.id }}">
+    <div class="lead-card__name">
+        <a href="{% url 'lead_detail' lead.pk %}">{{ lead.full_name }}</a>
+    </div>
+    <div class="lead-card__meta">
+        <i class="bi bi-telephone"></i>
+        <span dir="ltr">{{ lead.phone }}</span>
+    </div>
+    {% if lead.source %}
+    <div class="lead-card__tags">
+        <span class="lead-card__tag">{{ lead.source.name_ar }}</span>
+        {% if lead.preferred_project %}
+        <span class="lead-card__tag">{{ lead.preferred_project.name }}</span>
+        {% endif %}
+    </div>
+    {% endif %}
+    <div class="lead-card__footer">
+        {% if lead.assigned_to %}
+        <div class="d-flex align-items-center gap-1">
+            <span class="lead-card__avatar">{{ lead.assigned_to.first_name|first }}</span>
+            <span style="font-size:var(--fs-xs);color:var(--neutral-500);">{{ lead.assigned_to.get_full_name }}</span>
+        </div>
+        {% else %}
+        <span style="font-size:var(--fs-xs);color:var(--neutral-400);">غير مُعيّن</span>
+        {% endif %}
+        <span style="font-size:0.65rem;color:var(--neutral-400);">{{ lead.created_at|timesince }} مضت</span>
+    </div>
+</div>

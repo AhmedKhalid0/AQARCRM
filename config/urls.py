@@ -13,6 +13,9 @@ urlpatterns = [
     # Web URLs
     path('', include('apps.accounts.urls')),
     path('projects/', include('apps.projects.urls')),
+    path('leads/', include('apps.leads.urls')),
+    path('pipeline/', include('apps.pipeline.urls')),
+    path('activities/', include('apps.activities.urls')),
     path('settings/', include('apps.settings_app.urls')),
     path('audit/', include('apps.audit.urls')),
 

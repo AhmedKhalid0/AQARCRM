@@ -49,17 +49,23 @@ def dashboard_view(request):
     profile = user.profile
     today = timezone.now().date()
 
+    from apps.projects.models import Project, Unit
+    from apps.pipeline.models import Stage
+    from apps.leads.models import Lead
+    from apps.activities.models import Activity
+
     context = {
         'today': today,
     }
 
+    # Common for all roles
+    stages = Stage.objects.filter(is_active=True).order_by('order')
+
     if profile.is_admin or profile.is_manager:
         # Manager/Admin dashboard
-        from apps.projects.models import Project, Unit
-        from apps.pipeline.models import Stage
-
         context['total_projects'] = Project.objects.filter(is_active=True).count()
         context['total_units'] = Unit.objects.filter(is_active=True).count()
+        context['total_leads'] = Lead.objects.filter(is_active=True).count()
 
         # Sales team stats
         sales_profiles = UserProfile.objects.filter(
@@ -69,14 +75,38 @@ def dashboard_view(request):
         context['sales_team'] = sales_profiles
         context['total_sales_agents'] = sales_profiles.count()
 
-        # Stage stats
-        stages = Stage.objects.filter(is_active=True).order_by('order')
-        context['stages'] = stages
+        # Stage stats with lead counts
+        stage_data = []
+        for stage in stages:
+            count = Lead.objects.filter(is_active=True, current_stage=stage).count()
+            stage_data.append({'stage': stage, 'count': count})
+        context['stage_data'] = stage_data
+
+        # Today's activities
+        context['today_activities'] = Activity.objects.filter(
+            scheduled_at__date=today, is_completed=False
+        ).select_related('lead', 'activity_type', 'assigned_to').order_by('scheduled_at')[:10]
 
     else:
         # Sales agent dashboard
-        context['my_leads_count'] = 0
-        context['my_activities_today'] = 0
+        context['total_leads'] = Lead.objects.filter(
+            is_active=True, assigned_to=user
+        ).count()
+        context['total_projects'] = Project.objects.filter(is_active=True).count()
+        context['total_units'] = Unit.objects.filter(is_active=True).count()
+        context['total_sales_agents'] = 0
+
+        stage_data = []
+        for stage in stages:
+            count = Lead.objects.filter(
+                is_active=True, current_stage=stage, assigned_to=user
+            ).count()
+            stage_data.append({'stage': stage, 'count': count})
+        context['stage_data'] = stage_data
+
+        context['today_activities'] = Activity.objects.filter(
+            assigned_to=user, scheduled_at__date=today, is_completed=False
+        ).select_related('lead', 'activity_type').order_by('scheduled_at')[:10]
 
     return render(request, 'accounts/dashboard.html', context)
 

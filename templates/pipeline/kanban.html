@@ -1,0 +1,299 @@
+{% extends 'base.html' %}
+{% block title %}مسار المبيعات{% endblock %}
+{% block breadcrumb %}مسار المبيعات{% endblock %}
+
+{% block extra_css %}
+<style>
+    .kanban {
+        display: flex;
+        gap: 1rem;
+        overflow-x: auto;
+        padding-bottom: 1rem;
+        min-height: 70vh;
+    }
+    .kanban__column {
+        min-width: 280px;
+        max-width: 300px;
+        flex-shrink: 0;
+        background: var(--neutral-100);
+        border-radius: var(--radius-lg);
+        display: flex;
+        flex-direction: column;
+    }
+    .kanban__header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 1rem 1rem 0.75rem;
+    }
+    .kanban__header-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+        font-size: var(--fs-sm);
+    }
+    .kanban__header-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+    }
+    .kanban__header-count {
+        background: var(--neutral-200);
+        color: var(--neutral-600);
+        padding: 0.15rem 0.5rem;
+        border-radius: 50px;
+        font-size: var(--fs-xs);
+        font-weight: 700;
+    }
+    .kanban__cards {
+        padding: 0 0.75rem 0.75rem;
+        flex: 1;
+        overflow-y: auto;
+        min-height: 100px;
+    }
+    .kanban__cards.sortable-ghost-class {
+        background: rgba(99, 102, 241, 0.08);
+    }
+    .lead-card {
+        background: var(--card-bg);
+        border: 1px solid var(--card-border);
+        border-radius: var(--radius-md);
+        padding: 0.85rem;
+        margin-bottom: 0.5rem;
+        cursor: grab;
+        transition: all var(--transition-fast);
+        box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .lead-card:hover {
+        box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        transform: translateY(-1px);
+    }
+    .lead-card:active {
+        cursor: grabbing;
+    }
+    .lead-card.sortable-chosen {
+        box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+        opacity: 0.95;
+    }
+    .lead-card__name {
+        font-weight: 600;
+        font-size: var(--fs-sm);
+        color: var(--neutral-900);
+        margin-bottom: 0.25rem;
+    }
+    .lead-card__name a {
+        color: inherit;
+    }
+    .lead-card__name a:hover {
+        color: var(--primary-600);
+    }
+    .lead-card__meta {
+        font-size: var(--fs-xs);
+        color: var(--neutral-500);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .lead-card__tags {
+        display: flex;
+        gap: 4px;
+        flex-wrap: wrap;
+        margin-top: 0.5rem;
+    }
+    .lead-card__tag {
+        font-size: 0.6875rem;
+        padding: 0.1rem 0.4rem;
+        border-radius: 4px;
+        background: var(--neutral-100);
+        color: var(--neutral-600);
+    }
+    .lead-card__avatar {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, var(--primary-400), var(--accent-400));
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.6rem;
+        color: #fff;
+        font-weight: 700;
+    }
+    .lead-card__footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 0.5rem;
+        padding-top: 0.5rem;
+        border-top: 1px solid var(--neutral-100);
+    }
+    /* Quick add */
+    .kanban__add-btn {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0.5rem 0.75rem;
+        margin: 0 0.75rem 0.75rem;
+        border: 1px dashed var(--neutral-300);
+        border-radius: var(--radius-sm);
+        background: transparent;
+        color: var(--neutral-500);
+        font-size: var(--fs-xs);
+        cursor: pointer;
+        font-family: var(--font-family);
+        transition: all var(--transition-fast);
+        width: calc(100% - 1.5rem);
+    }
+    .kanban__add-btn:hover {
+        border-color: var(--primary-400);
+        color: var(--primary-600);
+        background: var(--primary-50);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">مسار المبيعات</h1>
+        <p class="page-header__subtitle">Kanban Board - اسحب العميل بين المراحل</p>
+    </div>
+    <div class="page-header__actions">
+        <a href="{% url 'lead_create' %}" class="btn btn-primary-custom">
+            <i class="bi bi-plus-lg me-1"></i> إضافة عميل
+        </a>
+    </div>
+</div>
+
+<div class="kanban" id="kanbanBoard">
+    {% for col in pipeline_data %}
+    <div class="kanban__column" data-stage-id="{{ col.stage.id }}">
+        <div class="kanban__header">
+            <div class="kanban__header-title">
+                <span class="kanban__header-dot" style="background:{{ col.stage.color }};"></span>
+                {{ col.stage.name_ar }}
+            </div>
+            <span class="kanban__header-count" id="count-{{ col.stage.id }}">{{ col.count }}</span>
+        </div>
+        <div class="kanban__cards" id="stage-{{ col.stage.id }}">
+            {% for lead in col.leads %}
+                {% include 'pipeline/partials/_lead_card.html' %}
+            {% endfor %}
+        </div>
+        <button class="kanban__add-btn"
+                onclick="document.getElementById('quickAddModal').style.display='flex'; document.getElementById('id_current_stage_quick').value='{{ col.stage.id }}';">
+            <i class="bi bi-plus"></i> إضافة عميل
+        </button>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Quick Add Modal -->
+<div id="quickAddModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:2000;align-items:center;justify-content:center;">
+    <div style="background:#fff;border-radius:var(--radius-lg);padding:2rem;width:90%;max-width:480px;position:relative;">
+        <button onclick="this.closest('#quickAddModal').style.display='none'" style="position:absolute;top:1rem;left:1rem;background:none;border:none;font-size:1.5rem;cursor:pointer;color:var(--neutral-400);">
+            <i class="bi bi-x-lg"></i>
+        </button>
+        <h5 style="margin-bottom:1.5rem;font-weight:700;">إضافة عميل سريع</h5>
+        <form method="post" action="{% url 'pipeline_quick_add' %}" id="quickAddForm">
+            {% csrf_token %}
+            <input type="hidden" name="current_stage" id="id_current_stage_quick" value="">
+            <div class="mb-3">
+                <label class="form-label">الاسم الكامل</label>
+                <input type="text" name="full_name" class="form-control" placeholder="الاسم الكامل" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">الهاتف</label>
+                <input type="text" name="phone" class="form-control" dir="ltr" placeholder="+20xxxxxxxxxx" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">المصدر</label>
+                <select name="source" class="form-select">
+                    <option value="">-- اختر --</option>
+                    {% for s in sources %}
+                    <option value="{{ s.id }}">{{ s.name_ar }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">ملاحظات</label>
+                <textarea name="notes" class="form-control" rows="2"></textarea>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary-custom flex-fill">
+                    <i class="bi bi-check-lg me-1"></i> إضافة
+                </button>
+                <button type="button" class="btn btn-outline-custom" onclick="this.closest('#quickAddModal').style.display='none'">إلغاء</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<!-- SortableJS for Drag & Drop -->
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+    // Initialize Sortable on each column
+    document.querySelectorAll('.kanban__cards').forEach(col => {
+        new Sortable(col, {
+            group: 'kanban',
+            animation: 200,
+            ghostClass: 'sortable-chosen',
+            dragClass: 'sortable-drag',
+            handle: '.lead-card',
+            onEnd: function(evt) {
+                const leadId = evt.item.dataset.leadId;
+                const newStageId = evt.to.id.replace('stage-', '');
+
+                // HTMX-style POST
+                fetch(`/pipeline/move/${leadId}/`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': csrfToken,
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: `stage_id=${newStageId}`,
+                }).then(response => {
+                    if (response.ok) {
+                        // Update counters
+                        updateColumnCounts();
+                    }
+                });
+            }
+        });
+    });
+
+    function updateColumnCounts() {
+        document.querySelectorAll('.kanban__column').forEach(col => {
+            const stageId = col.dataset.stageId;
+            const count = col.querySelectorAll('.lead-card').length;
+            document.getElementById(`count-${stageId}`).textContent = count;
+        });
+    }
+
+    // Quick Add Form - regular submit then refresh
+    document.getElementById('quickAddForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const form = e.target;
+        const formData = new FormData(form);
+
+        fetch(form.action, {
+            method: 'POST',
+            body: formData,
+        }).then(response => {
+            if (response.ok) {
+                document.getElementById('quickAddModal').style.display = 'none';
+                form.reset();
+                window.location.reload();
+            }
+        });
+    });
+});
+</script>
+{% endblock %}
