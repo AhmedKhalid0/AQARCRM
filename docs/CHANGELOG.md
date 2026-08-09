@@ -39,36 +39,52 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [0.3.0] - 2026-08-10
+
+### Added - Phase 2: Leads, Pipeline & Activities
+- Lead CRUD (create, list, detail, edit) with search and filters
+- Kanban board (Drag & Drop via SortableJS) for pipeline management
+- Quick-add lead from Kanban columns
+- Stage change with history tracking from lead detail page
+- Activity CRUD (create, list, edit, complete)
+- Activity quick-add from lead detail page
+- FullCalendar 6 integration (month/week/list views, RTL Arabic)
+- Calendar events JSON API endpoint
+- Status tabs (upcoming, overdue, completed) for activity list
+- Updated sidebar with working navigation links
+- Dashboard shows real lead counts per stage and today's activities
+
+---
+
+## [0.2.0] - 2026-08-09
+
+### Added - Phase 1: Project Foundation & Core
+- Django project structure with 11 apps
+- Role-based authentication (Admin, Sales Manager, Sales Agent)
+- Project CRUD with unit management
+- User management (CRUD with role assignment)
+- Audit log viewer with action filtering
+- Settings dashboard (SystemSettings singleton)
+- Dynamic choice system (DynamicChoice + DynamicChoiceOption)
+- Base template with dark sidebar, navbar, RTL layout
+- CSS design system (variables, main, components)
+- Seed data management command
+- REST API with JWT auth for projects
+
+---
+
 ## [Unreleased]
 
-### Planned - Phase 1 (Sprint 1)
-- [ ] Django project setup and configuration
-- [ ] User authentication and role management
-- [ ] Project and unit CRUD
-- [ ] Base template with sidebar and navbar
-- [ ] Audit trail setup (django-auditlog)
-- [ ] Dynamic settings system
-
-### Planned - Phase 2 (Sprint 2)
-- [ ] Lead management CRUD
-- [ ] Sales pipeline with Kanban board
-- [ ] Stage history tracking
-- [ ] Suggestion engine
-- [ ] Lead documents upload
-
-### Planned - Phase 3 (Sprint 3)
-- [ ] Activities and calendar
-- [ ] Dashboard (Sales + Manager)
+### Planned - Phase 3
 - [ ] Client requests system
-
-### Planned - Phase 4 (Sprint 4)
-- [ ] Notifications (WebSocket)
-- [ ] Reports and analytics
+- [ ] Lead documents upload
 - [ ] Simple payment tracking
+- [ ] Reports dashboard
 
-### Planned - Phase 5 (Sprint 5)
+### Planned - Phase 4
+- [ ] Notifications (WebSocket via Django Channels)
 - [ ] Import/Export (Excel)
-- [ ] i18n (Arabic/English)
+- [ ] i18n (Arabic/English toggle)
 - [ ] REST APIs completion
-- [ ] Performance optimization
-- [ ] Final UI polish
+- [ ] Performance optimization & final UI polish
+
