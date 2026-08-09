@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+{% block title %}{{ project.name }}{% endblock %}
+{% block breadcrumb %}<a href="{% url 'project_list' %}">المشاريع</a> / {{ project.name }}{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">{{ project.name }}</h1>
+        <p class="page-header__subtitle">{{ project.location }} {% if project.developer %}• {{ project.developer }}{% endif %}</p>
+    </div>
+    <div class="page-header__actions">
+        {% if request.user.profile.is_manager %}
+        <a href="{% url 'unit_create' project.pk %}" class="btn btn-primary-custom">
+            <i class="bi bi-plus-lg me-1"></i> إضافة وحدة
+        </a>
+        <a href="{% url 'project_update' project.pk %}" class="btn btn-outline-custom">
+            <i class="bi bi-pencil me-1"></i> تعديل
+        </a>
+        {% endif %}
+    </div>
+</div>
+<!-- Stats -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-4">
+        <div class="stat-card stat-card--primary">
+            <div class="stat-card__icon"><i class="bi bi-house-door"></i></div>
+            <div class="stat-card__content">
+                <div class="stat-card__value">{{ project.total_units }}</div>
+                <div class="stat-card__label">إجمالي الوحدات</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-4">
+        <div class="stat-card stat-card--success">
+            <div class="stat-card__icon"><i class="bi bi-check-circle"></i></div>
+            <div class="stat-card__content">
+                <div class="stat-card__value">{{ project.available_units }}</div>
+                <div class="stat-card__label">متاحة</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-4">
+        <div class="stat-card stat-card--warning">
+            <div class="stat-card__icon"><i class="bi bi-bag-check"></i></div>
+            <div class="stat-card__content">
+                <div class="stat-card__value">{{ project.sold_units }}</div>
+                <div class="stat-card__label">مباعة</div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Units Table -->
+<div class="card">
+    <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <h5 class="card-header__title"><i class="bi bi-grid-fill me-2"></i>الوحدات</h5>
+        <div class="d-flex gap-2">
+            <form method="get" class="d-flex gap-2">
+                <select name="unit_type" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                    <option value="">كل الأنواع</option>
+                    {% for ut in unit_types %}
+                    <option value="{{ ut.id }}" {% if unit_type_filter == ut.id|stringformat:"s" %}selected{% endif %}>{{ ut.name_ar }}</option>
+                    {% endfor %}
+                </select>
+                <select name="status" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                    <option value="">كل الحالات</option>
+                    {% for s in unit_statuses %}
+                    <option value="{{ s.id }}" {% if status_filter == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name_ar }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        {% if units %}
+        <table class="data-table">
+            <thead><tr><th>رقم الوحدة</th><th>النوع</th><th>المساحة</th><th>السعر</th><th>الحالة</th><th></th></tr></thead>
+            <tbody>
+                {% for unit in units %}
+                <tr>
+                    <td class="fw-semibold">{{ unit.unit_number }}</td>
+                    <td>{{ unit.unit_type.name_ar }}</td>
+                    <td>{{ unit.area }} م²</td>
+                    <td dir="ltr">{{ unit.price|floatformat:0 }} {{ sys_currency_symbol }}</td>
+                    <td>
+                        <span class="status-badge" style="background-color: {{ unit.status.color }}15; color: {{ unit.status.color }};">
+                            {{ unit.status.name_ar }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if request.user.profile.is_manager %}
+                        <a href="{% url 'unit_update' unit.pk %}" class="btn btn-sm btn-outline-custom"><i class="bi bi-pencil"></i></a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-state__icon"><i class="bi bi-house-door"></i></div>
+            <div class="empty-state__title">لا يوجد وحدات</div>
+            <div class="empty-state__text">أضف وحدات لهذا المشروع</div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

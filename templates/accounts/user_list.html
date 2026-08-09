@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+{% block title %}المستخدمين{% endblock %}
+{% block breadcrumb %}<a href="{% url 'settings_dashboard' %}">الإعدادات</a> / المستخدمين{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">إدارة المستخدمين</h1>
+        <p class="page-header__subtitle">{{ profiles.count }} مستخدم</p>
+    </div>
+    <div class="page-header__actions">
+        <a href="{% url 'user_create' %}" class="btn btn-primary-custom">
+            <i class="bi bi-plus-lg me-1"></i> إضافة مستخدم
+        </a>
+    </div>
+</div>
+<div class="card">
+    <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <form method="get" class="search-bar">
+            <i class="bi bi-search search-bar__icon"></i>
+            <input type="text" name="search" value="{{ search }}" class="form-control search-bar__input" placeholder="بحث بالاسم أو الهاتف...">
+        </form>
+        <form method="get" class="d-flex gap-2 align-items-center">
+            {% if search %}<input type="hidden" name="search" value="{{ search }}">{% endif %}
+            <select name="role" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                <option value="">كل الأدوار</option>
+                {% for role in roles %}
+                <option value="{{ role.id }}" {% if role_filter == role.id|stringformat:"s" %}selected{% endif %}>{{ role.name_ar }}</option>
+                {% endfor %}
+            </select>
+        </form>
+    </div>
+    <div class="card-body p-0">
+        {% if profiles %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>المستخدم</th>
+                    <th>الدور</th>
+                    <th>الهاتف</th>
+                    <th>المدير</th>
+                    <th>الحالة</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for profile in profiles %}
+                <tr>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="top-navbar__user-avatar" style="width:36px;height:36px;">{{ profile.user.first_name|first }}</div>
+                            <div>
+                                <div class="fw-semibold">{{ profile.user.get_full_name }}</div>
+                                <div class="text-muted" style="font-size:var(--fs-xs);">{{ profile.user.username }}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td>{{ profile.role.name_ar }}</td>
+                    <td dir="ltr">{{ profile.phone|default:"-" }}</td>
+                    <td>{{ profile.manager.full_name|default:"-" }}</td>
+                    <td>
+                        {% if profile.is_active %}
+                        <span class="status-badge status-badge--active"><i class="bi bi-check-circle-fill"></i> نشط</span>
+                        {% else %}
+                        <span class="status-badge status-badge--inactive"><i class="bi bi-x-circle-fill"></i> معطل</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <a href="{% url 'user_update' profile.pk %}" class="btn btn-sm btn-outline-custom">
+                            <i class="bi bi-pencil"></i>
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-state__icon"><i class="bi bi-people"></i></div>
+            <div class="empty-state__title">لا يوجد مستخدمين</div>
+            <div class="empty-state__text">ابدأ بإضافة مستخدمين لفريق العمل</div>
+            <a href="{% url 'user_create' %}" class="btn btn-primary-custom">إضافة مستخدم</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

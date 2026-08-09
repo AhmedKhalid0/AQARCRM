@@ -1,0 +1,31 @@
+# Core
+Django==5.1.9
+djangorestframework==3.16.0
+django-filter==25.1
+django-cors-headers==4.7.0
+
+# Authentication
+djangorestframework-simplejwt==5.5.0
+
+# Real-time
+channels==4.2.0
+channels-redis==4.2.1
+daphne==4.1.2
+
+# Media - use latest for Python 3.14 support
+Pillow>=11.3.0
+
+# Environment
+python-decouple==3.8
+
+# Audit Trail
+django-auditlog==3.0.0
+
+# HTMX
+django-htmx==1.21.0
+
+# Import/Export
+openpyxl==3.1.5
+
+# Utilities
+django-extensions==3.2.3

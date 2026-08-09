@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% block title %}المشاريع{% endblock %}
+{% block breadcrumb %}المشاريع{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">المشاريع</h1>
+        <p class="page-header__subtitle">{{ projects.count }} مشروع</p>
+    </div>
+    {% if request.user.profile.is_manager %}
+    <div class="page-header__actions">
+        <a href="{% url 'project_create' %}" class="btn btn-primary-custom">
+            <i class="bi bi-plus-lg me-1"></i> إضافة مشروع
+        </a>
+    </div>
+    {% endif %}
+</div>
+<div class="card">
+    <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <form method="get" class="search-bar">
+            <i class="bi bi-search search-bar__icon"></i>
+            <input type="text" name="search" value="{{ search }}" class="form-control search-bar__input" placeholder="بحث بالاسم أو الموقع...">
+        </form>
+        <form method="get" class="d-flex gap-2">
+            {% if search %}<input type="hidden" name="search" value="{{ search }}">{% endif %}
+            <select name="ownership" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                <option value="">كل المشاريع</option>
+                <option value="own" {% if ownership == 'own' %}selected{% endif %}>مشاريعنا</option>
+                <option value="external" {% if ownership == 'external' %}selected{% endif %}>مشاريع خارجية</option>
+            </select>
+        </form>
+    </div>
+    <div class="card-body p-0">
+        {% if projects %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>المشروع</th>
+                    <th>الموقع</th>
+                    <th>المطور</th>
+                    <th>الوحدات</th>
+                    <th>المتاحة</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for project in projects %}
+                <tr>
+                    <td>
+                        <a href="{% url 'project_detail' project.pk %}" class="fw-semibold">{{ project.name }}</a>
+                        {% if project.is_own_project %}<span class="badge bg-primary-subtle text-primary ms-1">شركتنا</span>{% endif %}
+                    </td>
+                    <td>{{ project.location }}</td>
+                    <td>{{ project.developer|default:"-" }}</td>
+                    <td>{{ project.total_units }}</td>
+                    <td><span class="text-success fw-semibold">{{ project.available_units }}</span></td>
+                    <td>
+                        <a href="{% url 'project_detail' project.pk %}" class="btn btn-sm btn-outline-custom">
+                            <i class="bi bi-eye"></i>
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-state__icon"><i class="bi bi-building"></i></div>
+            <div class="empty-state__title">لا يوجد مشاريع</div>
+            <div class="empty-state__text">ابدأ بإضافة مشروعك الأول</div>
+            {% if request.user.profile.is_manager %}
+            <a href="{% url 'project_create' %}" class="btn btn-primary-custom">إضافة مشروع</a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

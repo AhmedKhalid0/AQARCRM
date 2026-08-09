@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% block title %}سجل التغييرات{% endblock %}
+{% block breadcrumb %}سجل التغييرات{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1 class="page-header__title">سجل التغييرات</h1>
+</div>
+<div class="card">
+    <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <h5 class="card-header__title"><i class="bi bi-clock-history me-2"></i>آخر 200 تغيير</h5>
+        <form method="get" class="d-flex gap-2">
+            <select name="action" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                <option value="">كل الإجراءات</option>
+                <option value="0" {% if action_filter == '0' %}selected{% endif %}>إنشاء</option>
+                <option value="1" {% if action_filter == '1' %}selected{% endif %}>تعديل</option>
+                <option value="2" {% if action_filter == '2' %}selected{% endif %}>حذف</option>
+            </select>
+        </form>
+    </div>
+    <div class="card-body p-0">
+        {% if entries %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>التاريخ</th>
+                    <th>المستخدم</th>
+                    <th>الإجراء</th>
+                    <th>النوع</th>
+                    <th>التفاصيل</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for entry in entries %}
+                <tr>
+                    <td style="font-size:var(--fs-xs);">{{ entry.timestamp|date:"Y/m/d H:i" }}</td>
+                    <td>{{ entry.actor.get_full_name|default:entry.actor.username|default:"النظام" }}</td>
+                    <td>
+                        {% if entry.action == 0 %}
+                        <span class="status-badge status-badge--active">إنشاء</span>
+                        {% elif entry.action == 1 %}
+                        <span class="status-badge" style="background:#fffbeb;color:var(--warning-600);">تعديل</span>
+                        {% elif entry.action == 2 %}
+                        <span class="status-badge status-badge--inactive">حذف</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ entry.content_type }}</td>
+                    <td style="font-size:var(--fs-xs);max-width:300px;">{{ entry.changes }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-state__icon"><i class="bi bi-clock-history"></i></div>
+            <div class="empty-state__title">لا يوجد سجلات</div>
+            <div class="empty-state__text">ستظهر التغييرات هنا تلقائياً</div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

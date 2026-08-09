@@ -1,0 +1,138 @@
+{% extends 'base.html' %}
+
+{% block title %}لوحة التحكم{% endblock %}
+
+{% block breadcrumb %}
+<span class="text-muted">لوحة التحكم</span>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">مرحباً {{ request.user.first_name }} 👋</h1>
+        <p class="page-header__subtitle">{{ today|date:"l، j F Y" }}</p>
+    </div>
+</div>
+
+<!-- Stats Row -->
+<div class="row g-4 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card stat-card--primary">
+            <div class="stat-card__icon">
+                <i class="bi bi-building"></i>
+            </div>
+            <div class="stat-card__content">
+                <div class="stat-card__value">{{ total_projects|default:"0" }}</div>
+                <div class="stat-card__label">المشاريع</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card stat-card--success">
+            <div class="stat-card__icon">
+                <i class="bi bi-house-door"></i>
+            </div>
+            <div class="stat-card__content">
+                <div class="stat-card__value">{{ total_units|default:"0" }}</div>
+                <div class="stat-card__label">الوحدات</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card stat-card--info">
+            <div class="stat-card__icon">
+                <i class="bi bi-people-fill"></i>
+            </div>
+            <div class="stat-card__content">
+                <div class="stat-card__value">0</div>
+                <div class="stat-card__label">العملاء</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card stat-card--warning">
+            <div class="stat-card__icon">
+                <i class="bi bi-person-badge"></i>
+            </div>
+            <div class="stat-card__content">
+                <div class="stat-card__value">{{ total_sales_agents|default:"0" }}</div>
+                <div class="stat-card__label">فريق المبيعات</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-header__title"><i class="bi bi-lightning-charge-fill me-2"></i>إجراءات سريعة</h5>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    {% if request.user.profile.is_manager %}
+                    <div class="col-sm-6 col-md-4">
+                        <a href="{% url 'project_create' %}" class="quick-action">
+                            <i class="bi bi-plus-lg"></i>
+                            <span>إضافة مشروع</span>
+                        </a>
+                    </div>
+                    {% endif %}
+                    <div class="col-sm-6 col-md-4">
+                        <a href="{% url 'project_list' %}" class="quick-action">
+                            <i class="bi bi-building"></i>
+                            <span>عرض المشاريع</span>
+                        </a>
+                    </div>
+                    {% if request.user.profile.is_admin %}
+                    <div class="col-sm-6 col-md-4">
+                        <a href="{% url 'user_list' %}" class="quick-action">
+                            <i class="bi bi-person-gear"></i>
+                            <span>إدارة المستخدمين</span>
+                        </a>
+                    </div>
+                    <div class="col-sm-6 col-md-4">
+                        <a href="{% url 'settings_dashboard' %}" class="quick-action">
+                            <i class="bi bi-gear-fill"></i>
+                            <span>الإعدادات</span>
+                        </a>
+                    </div>
+                    <div class="col-sm-6 col-md-4">
+                        <a href="{% url 'audit_log' %}" class="quick-action">
+                            <i class="bi bi-clock-history"></i>
+                            <span>سجل التغييرات</span>
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-header__title"><i class="bi bi-kanban me-2"></i>مراحل البيع</h5>
+            </div>
+            <div class="card-body p-0">
+                {% if stages %}
+                <div class="list-group list-group-flush">
+                    {% for stage in stages %}
+                    <div class="list-group-item d-flex align-items-center">
+                        <span class="stage-dot" style="background-color: {{ stage.color }};"></span>
+                        <span>{{ stage.name_ar }}</span>
+                        <span class="badge bg-light text-dark ms-auto">0</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="p-4 text-center text-muted">
+                    <i class="bi bi-kanban-fill fs-3 d-block mb-2"></i>
+                    <span>قم بتشغيل <code>seed_data</code> لإنشاء المراحل</span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
