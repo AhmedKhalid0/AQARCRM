@@ -1,0 +1,1061 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load humanize %}
+{% block title %}{{ unit.unit_number }} — {{ unit.project.name }}{% endblock %}
+
+{% block breadcrumb %}
+<a href="{% url 'project_list' %}">المشاريع</a> <i class="bi bi-chevron-left mx-1" style="font-size:0.8em;color:var(--neutral-400);"></i>
+<a href="{% url 'project_detail' pk=unit.project.pk %}">{{ unit.project.name }}</a> <i class="bi bi-chevron-left mx-1" style="font-size:0.8em;color:var(--neutral-400);"></i>
+<span class="text-accent">{{ unit.unit_number }}</span>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+/* ── Compact Hero ── */
+.unit-header {
+    display: flex;
+    gap: 1.25rem;
+    align-items: flex-start;
+    margin-bottom: 1.5rem;
+}
+.unit-header__img {
+    width: 180px; height: 130px;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    flex-shrink: 0;
+    position: relative;
+    cursor: pointer;
+    border: 2px solid var(--neutral-100);
+}
+.unit-header__img img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    transition: transform var(--transition-base);
+}
+.unit-header__img:hover img { transform: scale(1.08); }
+.unit-header__img .img-count {
+    position: absolute;
+    bottom: 6px; left: 6px;
+    background: rgba(0,0,0,.65);
+    color: #fff;
+    font-size: 0.7rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+}
+.unit-header__empty {
+    width: 180px; height: 130px;
+    border-radius: var(--radius-md);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, var(--neutral-100), var(--primary-50));
+    border: 2px dashed var(--neutral-200);
+}
+.unit-header__info { flex: 1; min-width: 0; }
+.status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 14px;
+    border-radius: 999px;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: #fff;
+}
+
+/* ── Tabs ── */
+.unit-tabs {
+    display: flex;
+    gap: 0;
+    border-bottom: 2px solid var(--neutral-100);
+    margin-bottom: 1.5rem;
+}
+.unit-tabs__btn {
+    padding: 0.75rem 1.5rem;
+    border: none;
+    background: none;
+    font-family: inherit;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--neutral-400);
+    cursor: pointer;
+    position: relative;
+    transition: color var(--transition-fast);
+}
+.unit-tabs__btn:hover { color: var(--neutral-600); }
+.unit-tabs__btn.active {
+    color: var(--primary-600);
+}
+.unit-tabs__btn.active::after {
+    content: '';
+    position: absolute;
+    bottom: -2px;
+    right: 0;
+    left: 0;
+    height: 2px;
+    background: var(--primary-600);
+    border-radius: 2px 2px 0 0;
+}
+.tab-pane { display: none; }
+.tab-pane.active { display: block; }
+
+/* ── Spec Grid ── */
+.spec-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    gap: 0.75rem;
+}
+.spec-item {
+    text-align: center;
+    padding: 0.85rem 0.5rem;
+    border-radius: var(--radius-md);
+    background: var(--neutral-50);
+    border: 1px solid var(--neutral-100);
+    transition: all var(--transition-fast);
+}
+.spec-item:hover { border-color: var(--primary-200); background: var(--primary-50); }
+.spec-item__icon {
+    width: 32px; height: 32px; border-radius: var(--radius-sm);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 0.9rem; margin-bottom: 0.35rem;
+}
+.spec-item__value { font-size: var(--fs-base); font-weight: 700; color: var(--neutral-800); line-height: 1.2; }
+.spec-item__label { font-size: 0.65rem; color: var(--neutral-400); margin-top: 1px; }
+
+/* ── Features ── */
+.feature-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.55rem 1rem;
+    background: var(--neutral-50);
+    border: 1px solid var(--neutral-100);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-sm);
+    transition: all var(--transition-fast);
+    position: relative;
+}
+.feature-chip:hover { border-color: var(--primary-200); background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.05); }
+.feature-chip__icon {
+    width: 30px; height: 30px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.85rem;
+    flex-shrink: 0;
+}
+.feature-chip__delete {
+    position: absolute;
+    top: -6px; left: -6px;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: var(--danger-500);
+    color: #fff;
+    border: 2px solid #fff;
+    display: none;
+    align-items: center; justify-content: center;
+    font-size: 0.55rem;
+    cursor: pointer;
+    text-decoration: none;
+}
+.feature-chip:hover .feature-chip__delete { display: flex; }
+
+/* ── Price Card ── */
+.price-card {
+    background: linear-gradient(135deg, var(--primary-600), var(--primary-700));
+    border-radius: var(--radius-md);
+    padding: 1.15rem 1.25rem;
+    color: #fff;
+}
+.price-card__amount { font-size: var(--fs-2xl); font-weight: 800; }
+.price-card__currency { font-size: var(--fs-sm); opacity: .7; }
+.price-card__label { font-size: var(--fs-xs); opacity: .55; }
+
+/* ── Calculator ── */
+.calc-card { border: 2px solid var(--primary-100); border-radius: var(--radius-lg); overflow: hidden; }
+.calc-card__header { background: linear-gradient(135deg, var(--primary-50), #f0f0ff); padding: 1rem 1.25rem; border-bottom: 1px solid var(--primary-100); }
+.calc-result { background: var(--neutral-50); border-radius: var(--radius-md); padding: 1rem; border: 1px dashed var(--neutral-200); }
+.calc-result .result-row { display: flex; justify-content: space-between; align-items: center; padding: 0.4rem 0; font-size: var(--fs-sm); }
+.calc-result .result-row--total { font-size: var(--fs-lg); font-weight: 700; color: var(--primary-600); border-top: 2px solid var(--primary-200); padding-top: 0.7rem; margin-top: 0.3rem; }
+.calc-result .result-row--inst { font-weight: 600; color: var(--accent-600); }
+
+/* ── Invoice Items ── */
+.invoice-item {
+    display: flex; align-items: center; gap: 1rem;
+    padding: 0.75rem 1rem; border-radius: var(--radius-sm);
+    text-decoration: none; color: inherit; border: 1px solid transparent;
+    transition: all var(--transition-fast);
+}
+.invoice-item:hover { background: var(--primary-50); border-color: var(--primary-100); color: inherit; }
+.invoice-item__icon {
+    width: 40px; height: 40px; border-radius: var(--radius-sm);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 1rem;
+}
+
+/* ── Gallery ── */
+.thumb-grid { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.thumb-grid__item {
+    width: 80px; height: 60px; border-radius: var(--radius-sm);
+    overflow: hidden; cursor: pointer; border: 2px solid var(--neutral-100);
+    transition: border-color var(--transition-fast);
+}
+.thumb-grid__item:hover { border-color: var(--primary-400); }
+.thumb-grid__item img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ── Lightbox ── */
+.lightbox { position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,.9); display: none; align-items: center; justify-content: center; cursor: zoom-out; }
+.lightbox.active { display: flex; }
+.lightbox img { max-width: 90vw; max-height: 90vh; border-radius: var(--radius-md); }
+.lightbox__close { position: absolute; top: 1.5rem; left: 1.5rem; background: rgba(255,255,255,.15); border: none; color: #fff; width: 40px; height: 40px; border-radius: 50%; font-size: 1.2rem; cursor: pointer; }
+.lightbox__close:hover { background: rgba(255,255,255,.3); }
+.lightbox__nav { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,.15); border: none; color: #fff; width: 48px; height: 48px; border-radius: 50%; font-size: 1.3rem; cursor: pointer; }
+.lightbox__nav:hover { background: rgba(255,255,255,.3); }
+.lightbox__nav--prev { right: 1.5rem; }
+.lightbox__nav--next { left: 1.5rem; }
+
+@media (max-width: 767.98px) {
+    .unit-header { flex-direction: column; align-items: stretch; }
+    .unit-header__img, .unit-header__empty { width: 100%; height: 180px; }
+    .spec-grid { grid-template-columns: repeat(3, 1fr); }
+    .unit-tabs__btn { padding: 0.6rem 1rem; font-size: var(--fs-xs); }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- ═══ COMPACT HEADER ═══ -->
+<div class="unit-header">
+    {% if unit.images.all %}
+    <div class="unit-header__img" onclick="openLightbox(0)">
+        <img src="{{ unit.images.all.0.image.url }}" alt="{{ unit.unit_number }}">
+        {% if unit.images.count > 1 %}
+        <span class="img-count"><i class="bi bi-images me-1"></i>{{ unit.images.count }}</span>
+        {% endif %}
+    </div>
+    {% else %}
+    <div class="unit-header__empty">
+        <div class="text-center">
+            <i class="bi bi-image" style="font-size:2rem;color:var(--neutral-300);"></i>
+            <div style="font-size:var(--fs-xs);color:var(--neutral-400);margin-top:4px;">
+                <a href="#" data-bs-toggle="modal" data-bs-target="#uploadImageModal">رفع صور</a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    <div class="unit-header__info">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+            <div>
+                <h3 class="fw-bold mb-0">{{ unit.unit_number }}</h3>
+                <p class="text-muted mb-0" style="font-size:var(--fs-sm);">
+                    <i class="bi bi-geo-alt me-1"></i>{{ unit.project.name }}
+                    {% if unit.view %}<span class="mx-1">•</span>{{ unit.view }}{% endif %}
+                </p>
+            </div>
+                        <div class="dropdown d-inline-block">
+                <button class="status-pill border-0 dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" style="background:{{ unit.status.color|default:'#6b7280' }};">
+                    <i class="bi bi-circle-fill" style="font-size:0.5em;"></i>{{ unit.status.name_ar }}
+                </button>
+                <ul class="dropdown-menu shadow-sm" style="border:none; border-radius:var(--radius-md); font-size:var(--fs-sm);">
+                    {% for s in statuses %}
+                    <li><a class="dropdown-item" href="#" onclick="openStatusModal('{{ s.id }}', '{{ s.name }}', '{{ s.name_ar }}')"><i class="bi bi-circle-fill me-2" style="color:{{ s.color|default:'#ccc' }}; font-size:0.6em;"></i>{{ s.name_ar }}</a></li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="d-flex gap-2 flex-wrap mt-2">
+            <a href="{% url 'unit_update' pk=unit.pk %}" class="btn btn-sm btn-outline-custom"><i class="bi bi-pencil me-1"></i>تعديل</a>
+            {% if unit.status.name == 'Available' %}
+            <a href="{% url 'invoice_create' %}?unit={{ unit.pk }}&price={{ price_formatted }}" class="btn btn-sm btn-primary-custom"><i class="bi bi-receipt me-1"></i>إنشاء فاتورة</a>
+            {% endif %}
+            <a href="{% url 'unit_toggle_public' pk=unit.pk %}" class="btn btn-sm {% if unit.is_public %}btn-success{% else %}btn-outline-secondary{% endif %}"><i class="bi bi-globe me-1"></i>{% if unit.is_public %}عام{% else %}خاص{% endif %}</a>
+            {% if unit.is_public %}
+            <a href="{% url 'public_unit_detail' pk=unit.pk %}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-box-arrow-up-right me-1"></i>فتح الرابط</a>
+            {% endif %}
+            <button class="btn btn-sm btn-outline-custom" data-bs-toggle="modal" data-bs-target="#uploadImageModal"><i class="bi bi-camera me-1"></i>صور</button>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ TABS ═══ -->
+<div class="unit-tabs">
+    <button class="unit-tabs__btn active" data-tab="details"><i class="bi bi-info-circle me-1"></i>التفاصيل</button>
+    <button class="unit-tabs__btn" data-tab="calculator"><i class="bi bi-calculator me-1"></i>الحاسبة</button>
+    <button class="unit-tabs__btn" data-tab="gallery"><i class="bi bi-images me-1"></i>الصور ({{ unit.images.count }})</button>
+        <button class="unit-tabs__btn" data-tab="attachments"><i class="bi bi-paperclip me-1"></i>المرفقات ({{ unit.attachments.count }})</button>
+    <button class="unit-tabs__btn" data-tab="logs"><i class="bi bi-clock-history me-1"></i>سجل التغييرات</button>
+    {% if invoices %}<button class="unit-tabs__btn" data-tab="invoices"><i class="bi bi-receipt me-1"></i>الفواتير ({{ invoices|length }})</button>{% endif %}
+</div>
+
+<!-- ═══════════ TAB 1: DETAILS ═══════════ -->
+<div class="tab-pane active" id="tab-details">
+    <div class="row g-4">
+        <!-- Right: Specs + Features -->
+        <div class="col-lg-7">
+            <!-- Spec Grid -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body">
+                    <h6 class="fw-bold mb-3"><i class="bi bi-grid-3x3 me-2" style="color:var(--primary-500);"></i>المواصفات الأساسية</h6>
+                    <div class="spec-grid">
+                        <div class="spec-item">
+                            <div class="spec-item__icon" style="background:var(--primary-50);color:var(--primary-600);"><i class="bi bi-house-door"></i></div>
+                            <div class="spec-item__value">{{ unit.unit_type.name_ar }}</div>
+                            <div class="spec-item__label">النوع</div>
+                        </div>
+                        <div class="spec-item">
+                            <div class="spec-item__icon" style="background:#dcfce7;color:var(--success-600);"><i class="bi bi-rulers"></i></div>
+                            <div class="spec-item__value">{{ unit.area }}</div>
+                            <div class="spec-item__label">م²</div>
+                        </div>
+                        <div class="spec-item">
+                            <div class="spec-item__icon" style="background:#fef9c3;color:var(--warning-600);"><i class="bi bi-door-open"></i></div>
+                            <div class="spec-item__value">{{ unit.bedrooms }}</div>
+                            <div class="spec-item__label">غرف</div>
+                        </div>
+                        <div class="spec-item">
+                            <div class="spec-item__icon" style="background:#e0e7ff;color:var(--primary-700);"><i class="bi bi-droplet"></i></div>
+                            <div class="spec-item__value">{{ unit.bathrooms }}</div>
+                            <div class="spec-item__label">حمامات</div>
+                        </div>
+                        <div class="spec-item">
+                            <div class="spec-item__icon" style="background:#fef2f2;color:var(--danger-500);"><i class="bi bi-layers"></i></div>
+                            <div class="spec-item__value">{{ unit.floor|default:"—" }}</div>
+                            <div class="spec-item__label">الطابق</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Features -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h6 class="fw-bold mb-0"><i class="bi bi-stars me-2" style="color:var(--accent-500);"></i>المميزات</h6>
+                        <button class="btn btn-sm btn-outline-custom" data-bs-toggle="modal" data-bs-target="#addFeatureModal">
+                            <i class="bi bi-plus-lg me-1"></i>إضافة
+                        </button>
+                    </div>
+                    {% if features %}
+                    <div class="d-flex flex-wrap gap-2">
+                        {% for f in features %}
+                        <div class="feature-chip">
+                            <a href="{% url 'unit_delete_feature' pk=f.pk %}" class="feature-chip__delete" title="حذف" onclick="return confirm('حذف هذه الميزة؟');">
+                                <i class="bi bi-x"></i>
+                            </a>
+                            <div class="feature-chip__icon" style="background:var(--primary-50);color:var(--primary-600);">
+                                <i class="bi {{ f.icon }}"></i>
+                            </div>
+                            <div>
+                                <div class="fw-semibold" style="font-size:var(--fs-xs);color:var(--neutral-500);">{{ f.label }}</div>
+                                <div class="fw-bold" style="font-size:var(--fs-sm);">{{ f.value }}</div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="text-center py-3">
+                        <i class="bi bi-stars d-block mb-2" style="font-size:1.5rem;color:var(--neutral-300);"></i>
+                        <p class="text-muted mb-2" style="font-size:var(--fs-sm);">لا توجد مميزات مضافة</p>
+                        <button class="btn btn-sm btn-primary-custom" data-bs-toggle="modal" data-bs-target="#addFeatureModal">
+                            <i class="bi bi-plus me-1"></i>أضف ميزة
+                        </button>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if unit.description %}
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body">
+                    <h6 class="fw-bold mb-2"><i class="bi bi-text-paragraph me-2" style="color:var(--neutral-500);"></i>الوصف</h6>
+                    <p class="text-muted mb-0" style="font-size:var(--fs-sm);line-height:1.8;">{{ unit.description }}</p>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Left: Price -->
+        <div class="col-lg-5">
+            <div class="price-card mb-4">
+                <div class="price-card__label">السعر الأساسي</div>
+                <div class="d-flex align-items-baseline gap-2">
+                    <span class="price-card__amount" dir="ltr">{{ price_formatted }}</span>
+                    <span class="price-card__currency">{{ sys_currency_symbol }}</span>
+                </div>
+                {% if pricing_plans %}
+                <div class="mt-2 pt-2" style="border-top:1px solid rgba(255,255,255,.15);">
+                    {% for pp in pricing_plans %}
+                    <div class="d-flex justify-content-between" style="font-size:var(--fs-xs);opacity:.8;">
+                        <span>{{ pp.label }}</span>
+                        <span dir="ltr">{{ pp.price|floatformat:0 }} {{ sys_currency_symbol }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Quick Summary Card -->
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <h6 class="fw-bold mb-3"><i class="bi bi-card-checklist me-2" style="color:var(--neutral-500);"></i>ملخص</h6>
+                    <div style="font-size:var(--fs-sm);">
+                        <div class="d-flex justify-content-between py-2" style="border-bottom:1px solid var(--neutral-100);">
+                            <span class="text-muted">المشروع</span>
+                            <a href="{% url 'project_detail' pk=unit.project.pk %}" class="fw-semibold" style="color:var(--primary-600);">{{ unit.project.name }}</a>
+                        </div>
+                        <div class="d-flex justify-content-between py-2" style="border-bottom:1px solid var(--neutral-100);">
+                            <span class="text-muted">النوع</span>
+                            <span class="fw-semibold">{{ unit.unit_type.name_ar }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between py-2" style="border-bottom:1px solid var(--neutral-100);">
+                            <span class="text-muted">الحالة</span>
+                            <span class="badge" style="background:{{ unit.status.color }};color:#fff;font-size:0.7rem;">{{ unit.status.name_ar }}</span>
+                        </div>
+                        {% if unit.view %}
+                        <div class="d-flex justify-content-between py-2" style="border-bottom:1px solid var(--neutral-100);">
+                            <span class="text-muted">الإطلالة</span>
+                            <span class="fw-semibold">{{ unit.view }}</span>
+                        </div>
+                        {% endif %}
+                        <div class="d-flex justify-content-between py-2">
+                            <span class="text-muted">الفواتير</span>
+                            <span class="fw-semibold">{{ invoices|length }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════ TAB 2: CALCULATOR ═══════════ -->
+<div class="tab-pane" id="tab-calculator">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <div class="calc-card">
+                <div class="calc-card__header">
+                    <h5 class="mb-0 fw-bold" style="color:var(--primary-700);">
+                        <i class="bi bi-calculator me-2"></i>حاسبة الأسعار وخطط السداد
+                    </h5>
+                    <p class="mb-0 text-muted mt-1" style="font-size:var(--fs-xs);">حدد الزيادة والخصم والمقدم والفائدة لمعاينة تفاصيل خطة السداد</p>
+                </div>
+                <div class="card-body p-4">
+
+                    <!-- Row 1: Base Price + Markup -->
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold" style="font-size:var(--fs-sm);">سعر الوحدة الأساسي</label>
+                            <div class="input-group">
+                                <input type="number" id="calcBasePrice" class="form-control bg-light" dir="ltr" readonly value="{{ unit.price|floatformat:0 }}">
+                                <span class="input-group-text" style="font-size:var(--fs-xs);">{{ sys_currency_symbol }}</span>
+                            </div>
+                            <div class="form-text" style="font-size:0.7rem;">يُملأ تلقائياً من بيانات الوحدة</div>
+                        </div>
+                        <div class="col-4 col-md-2">
+                            <label class="form-label fw-semibold" style="font-size:var(--fs-xs);">نوع الزيادة</label>
+                            <select id="calcMarkupType" class="form-select form-select-sm">
+                                <option value="percentage">%</option>
+                                <option value="fixed">مبلغ</option>
+                            </select>
+                        </div>
+                        <div class="col-8 col-md-3">
+                            <label class="form-label fw-semibold" style="font-size:var(--fs-sm);">الزيادة على السعر</label>
+                            <input type="number" id="calcMarkup" class="form-control" dir="ltr" step="1" value="0" min="0">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold" style="font-size:var(--fs-sm);">السعر بعد الزيادة</label>
+                            <div class="input-group">
+                                <input type="text" id="calcPriceAfterMarkup" class="form-control bg-light fw-bold" dir="ltr" readonly>
+                                <span class="input-group-text" style="font-size:var(--fs-xs);">{{ sys_currency_symbol }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Row 2: Discount -->
+                    <div class="row g-3 mb-3">
+                        <div class="col-4 col-md-2">
+                            <label class="form-label fw-semibold" style="font-size:var(--fs-xs);">نوع الخصم</label>
+                            <select id="calcDiscType" class="form-select form-select-sm">
+                                <option value="percentage">%</option>
+                                <option value="fixed">مبلغ</option>
+                            </select>
+                        </div>
+                        <div class="col-8 col-md-3">
+                            <label class="form-label fw-semibold" style="font-size:var(--fs-sm);">الخصم</label>
+                            <input type="number" id="calcDiscount" class="form-control" dir="ltr" step="1" value="0" min="0">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold" style="font-size:var(--fs-sm);color:var(--primary-600);">السعر النهائي</label>
+                            <div class="input-group">
+                                <input type="text" id="calcFinalPrice" class="form-control bg-primary bg-opacity-10 fw-bold" style="color:var(--primary-700);font-size:1.1rem;" dir="ltr" readonly>
+                                <span class="input-group-text" style="font-size:var(--fs-xs);">{{ sys_currency_symbol }}</span>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold" style="font-size:var(--fs-sm);">خطة السداد</label>
+                            <select id="calcPlan" class="form-select">
+                                {% if has_payment_plans %}
+                                <option value="">كاش — دفعة واحدة</option>
+                                {% for plan in payment_plans %}
+                                <option value="{{ plan.id }}"
+                                        data-down-type="{{ plan.down_payment_type }}"
+                                        data-down-value="{{ plan.down_payment_value }}"
+                                        data-num-inst="{{ plan.num_installments }}"
+                                        data-interval="{{ plan.installment_interval_months }}"
+                                        data-interest="{{ plan.interest_rate }}">
+                                    {{ plan.name_ar }}
+                                </option>
+                                {% endfor %}
+                                {% else %}
+                                <option value="">لا توجد خطط سداد</option>
+                                {% endif %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Row 3: Down Payment + Interest (shown when plan selected) -->
+                    <div class="row g-3 mb-3" id="calcInstallmentRow" style="display:none;">
+                        <div class="col-4 col-md-2">
+                            <label class="form-label fw-semibold" style="font-size:var(--fs-xs);">نوع المقدم</label>
+                            <select id="calcDownType" class="form-select form-select-sm">
+                                <option value="percentage">%</option>
+                                <option value="fixed">مبلغ</option>
+                            </select>
+                        </div>
+                        <div class="col-8 col-md-3">
+                            <label class="form-label fw-semibold" style="font-size:var(--fs-sm);">المقدم</label>
+                            <input type="number" id="calcDown" class="form-control" dir="ltr" step="1" value="0" min="0">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold" style="font-size:var(--fs-sm);">نسبة الفائدة السنوية %</label>
+                            <input type="number" id="calcInterest" class="form-control" dir="ltr" step="0.1" value="0" min="0">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold" style="font-size:var(--fs-sm);">عدد الأقساط × الفترة</label>
+                            <input type="text" id="calcInstInfo" class="form-control bg-light" readonly>
+                        </div>
+                    </div>
+
+                    <hr class="my-3" style="border-color:var(--neutral-200);">
+
+                    <!-- Results -->
+                    <div class="calc-result" id="calcResult"></div>
+
+                    <div class="mt-4 text-center">
+                        <a id="createInvoiceBtn" href="#" class="btn btn-primary-custom btn-lg px-5">
+                            <i class="bi bi-receipt me-2"></i>إنشاء فاتورة بهذه الخطة
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════ TAB 3: GALLERY ═══════════ -->
+<div class="tab-pane" id="tab-gallery">
+    <div class="card border-0 shadow-sm">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0"><i class="bi bi-images me-2"></i>صور الوحدة</h6>
+                <button class="btn btn-sm btn-primary-custom" data-bs-toggle="modal" data-bs-target="#uploadImageModal">
+                    <i class="bi bi-plus me-1"></i>رفع صور
+                </button>
+            </div>
+            {% if unit.images.all %}
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:0.75rem;">
+                {% for img in unit.images.all %}
+                <div style="border-radius:var(--radius-md);overflow:hidden;cursor:pointer;aspect-ratio:4/3;border:1px solid var(--neutral-100);" onclick="openLightbox({{ forloop.counter0 }})">
+                    <img src="{{ img.image.url }}" alt="{{ img.caption }}" style="width:100%;height:100%;object-fit:cover;transition:transform .2s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="text-center py-5">
+                <i class="bi bi-image" style="font-size:3rem;color:var(--neutral-300);"></i>
+                <p class="text-muted mt-2">لا توجد صور</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════ TAB 4: INVOICES ═══════════ -->
+{% if invoices %}
+<div class="tab-pane" id="tab-invoices">
+    <div class="card border-0 shadow-sm">
+        <div class="card-body">
+            <h6 class="fw-bold mb-3"><i class="bi bi-receipt me-2" style="color:var(--success-500);"></i>الفواتير</h6>
+            <div class="d-flex flex-column gap-2">
+                {% for inv in invoices %}
+                <a href="{% url 'invoice_detail' pk=inv.pk %}" class="invoice-item">
+                    <div class="invoice-item__icon
+                        {% if inv.status == 'completed' %}bg-success bg-opacity-10 text-success
+                        {% elif inv.status == 'active' %}bg-primary bg-opacity-10 text-primary
+                        {% elif inv.status == 'transferred' %}bg-info bg-opacity-10 text-info
+                        {% else %}bg-danger bg-opacity-10 text-danger{% endif %}">
+                        <i class="bi bi-receipt"></i>
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <strong style="font-size:var(--fs-sm);">{{ inv.invoice_number }}</strong>
+                            {% if inv.status == 'active' %}<span class="badge bg-primary" style="font-size:0.65rem;">جارية</span>
+                            {% elif inv.status == 'completed' %}<span class="badge bg-success" style="font-size:0.65rem;">مكتملة</span>
+                            {% elif inv.status == 'transferred' %}<span class="badge bg-info" style="font-size:0.65rem;">تنازل</span>
+                            {% else %}<span class="badge bg-danger" style="font-size:0.65rem;">ملغاة</span>{% endif %}
+                        </div>
+                        <div class="d-flex justify-content-between" style="font-size:var(--fs-xs);color:var(--neutral-400);">
+                            <span>{{ inv.lead.full_name }}</span>
+                            <span dir="ltr">{{ inv.paid_amount|floatformat:0 }} / {{ inv.total_amount|floatformat:0 }}</span>
+                        </div>
+                        {% if inv.total_amount > 0 %}
+                        <div class="progress mt-1" style="height:3px;">
+                            {% widthratio inv.paid_amount inv.total_amount 100 as pct %}
+                            <div class="progress-bar bg-success" style="width:{{ pct }}%"></div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- ═══════════ TAB: ATTACHMENTS ═══════════ -->
+<div class="tab-pane" id="tab-attachments">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h5 class="fw-bold mb-0">المرفقات والمستندات</h5>
+        <button class="btn btn-primary-custom btn-sm" data-bs-toggle="modal" data-bs-target="#uploadAttachmentModal">
+            <i class="bi bi-upload me-1"></i>رفع ملف
+        </button>
+    </div>
+    <div class="row g-3">
+        {% for att in attachments %}
+        <div class="col-md-4 col-sm-6">
+            <div class="card border-0 shadow-sm h-100" style="border-radius:var(--radius-md);">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <div style="width:48px;height:48px;border-radius:var(--radius-sm);background:var(--primary-50);color:var(--primary-600);display:flex;align-items:center;justify-content:center;font-size:1.5rem;">
+                        {% if att.is_pdf %}<i class="bi bi-file-earmark-pdf"></i>
+                        {% elif att.is_image %}<i class="bi bi-file-earmark-image"></i>
+                        {% else %}<i class="bi bi-file-earmark-text"></i>{% endif %}
+                    </div>
+                    <div style="flex:1;min-width:0;">
+                        <h6 class="mb-1 text-truncate" style="font-size:var(--fs-sm);font-weight:600;">{{ att.title }}</h6>
+                        <div class="text-muted" style="font-size:0.7rem;">{{ att.created_at|date:"Y/m/d" }}</div>
+                    </div>
+                    <a href="{{ att.file.url }}" target="_blank" class="btn btn-sm btn-outline-secondary rounded-circle" style="width:32px;height:32px;padding:0;display:flex;align-items:center;justify-content:center;"><i class="bi bi-download"></i></a>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12 text-center text-muted py-5">
+            <i class="bi bi-folder-x" style="font-size:2rem;opacity:0.5;"></i>
+            <p class="mt-2 mb-0">لا توجد مرفقات حتى الآن.</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- ═══════════ TAB: AUDIT LOGS ═══════════ -->
+<div class="tab-pane" id="tab-logs">
+    <div class="card border-0 shadow-sm" style="border-radius:var(--radius-md);">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" style="font-size:var(--fs-sm);">
+                    <thead style="background:var(--neutral-50);">
+                        <tr>
+                            <th class="border-0 px-4 py-3">التاريخ والوقت</th>
+                            <th class="border-0 px-4 py-3">المستخدم</th>
+                            <th class="border-0 px-4 py-3">نوع الإجراء</th>
+                            <th class="border-0 px-4 py-3">التفاصيل</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in audit_logs %}
+                        <tr>
+                            <td class="px-4 py-3 text-muted">{{ log.timestamp|date:"Y/m/d H:i" }}</td>
+                            <td class="px-4 py-3 fw-bold">
+                                {% if log.actor %}
+                                    {{ log.actor.get_full_name|default:log.actor.username }}
+                                {% else %}
+                                    نظام
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3">
+                                {% if log.action == 0 %}<span class="badge bg-success">إنشاء</span>
+                                {% elif log.action == 1 %}<span class="badge bg-warning text-dark">تعديل</span>
+                                {% elif log.action == 2 %}<span class="badge bg-danger">حذف</span>
+                                {% else %}<span class="badge bg-secondary">غير معروف</span>{% endif %}
+                            </td>
+                            <td class="px-4 py-3">
+                                <ul class="mb-0 ps-3" style="font-size:0.8rem;color:var(--neutral-600);">
+                                    {% for change in log.human_changes %}
+                                        <li>{{ change }}</li>
+                                    {% empty %}
+                                        {% if log.action != 0 %}
+                                            <li class="text-muted">بدون تفاصيل إضافية</li>
+                                        {% endif %}
+                                    {% endfor %}
+                                </ul>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-center py-4 text-muted">لا توجد سجلات.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- ═══ ADD FEATURE MODAL ═══ -->
+<div class="modal fade" id="addFeatureModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" action="{% url 'unit_add_feature' pk=unit.pk %}">
+            {% csrf_token %}
+            <div class="modal-content border-0" style="border-radius:var(--radius-lg);">
+                <div class="modal-header border-0 pb-0">
+                    <h6 class="modal-title fw-bold"><i class="bi bi-stars me-2"></i>إضافة ميزة</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">الأيقونة</label>
+                        <div class="d-flex flex-wrap gap-2" id="iconPicker">
+                            {% for icon_val, icon_label in icon_choices %}
+                            <label class="icon-pick-item" title="{{ icon_label }}">
+                                <input type="radio" name="icon" value="{{ icon_val }}" {% if forloop.first %}checked{% endif %} class="d-none">
+                                <div class="icon-pick-box">
+                                    <i class="bi {{ icon_val }}"></i>
+                                </div>
+                            </label>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">اسم الميزة</label>
+                        <input type="text" name="label" class="form-control" placeholder="مثال: التشطيب، الموقع، الإطلالة" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">القيمة</label>
+                        <input type="text" name="value" class="form-control" placeholder="مثال: سوبر لوكس، بحري، الحي الأول" required>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary-custom btn-sm"><i class="bi bi-plus me-1"></i>إضافة</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ═══ UPLOAD MODAL ═══ -->
+<div class="modal fade" id="uploadImageModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="POST" action="{% url 'unit_image_upload' pk=unit.pk %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="modal-content border-0" style="border-radius:var(--radius-lg);">
+                <div class="modal-header border-0 pb-0">
+                    <h6 class="modal-title fw-bold"><i class="bi bi-cloud-arrow-up me-2"></i>رفع صور</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <input type="file" name="images" class="form-control" multiple accept="image/*" required>
+                    </div>
+                    <div class="mb-3">
+                        <input type="text" name="caption" class="form-control" placeholder="تعليق (اختياري)">
+                    </div>
+                    <div class="form-check">
+                        <input type="checkbox" name="is_primary" value="1" class="form-check-input">
+                        <label class="form-check-label">صورة رئيسية</label>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="submit" class="btn btn-primary-custom"><i class="bi bi-upload me-1"></i>رفع</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ═══ LIGHTBOX ═══ -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox(event)">
+    <button class="lightbox__close" onclick="closeLightbox(event)"><i class="bi bi-x-lg"></i></button>
+    <button class="lightbox__nav lightbox__nav--next" onclick="navigateLightbox(event,-1)"><i class="bi bi-chevron-right"></i></button>
+    <button class="lightbox__nav lightbox__nav--prev" onclick="navigateLightbox(event,1)"><i class="bi bi-chevron-left"></i></button>
+    <img id="lightboxImg" src="" alt="">
+</div>
+<!-- Status Change Modal -->
+<div class="modal fade" id="statusModal" tabindex="-1">
+    <div class="modal-dialog modal-sm modal-dialog-centered">
+        <div class="modal-content" style="border-radius:var(--radius-lg); border:none;">
+            <div class="modal-header border-0 pb-0">
+                <h6 class="modal-title fw-bold">تغيير حالة الوحدة</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form action="{% url 'unit_status_change' pk=unit.pk %}" method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="status" id="statusModalId">
+                    <p class="mb-3 text-muted" style="font-size:var(--fs-sm);">هل أنت متأكد من تغيير حالة الوحدة إلى <strong id="statusModalName" class="text-dark"></strong>؟</p>
+                    
+                    <div class="mb-3 d-none" id="clientSelectDiv">
+                        <label class="form-label" style="font-size:var(--fs-sm);font-weight:600;">العميل المرتبط <span class="text-danger">*</span></label>
+                        <select name="client" id="clientSelect" class="form-select form-select-sm">
+                            <option value="">اختر العميل...</option>
+                            {% for lead in leads %}
+                            <option value="{{ lead.id }}" {% if unit.client_id == lead.id %}selected{% endif %}>{{ lead.name }} - {{ lead.phone }}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="form-text" style="font-size:0.7rem;">اختر العميل الذي تم حجز/بيع الوحدة له.</div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary-custom w-100">تأكيد التغيير</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Upload Attachment Modal -->
+<div class="modal fade" id="uploadAttachmentModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border-radius:var(--radius-lg); border:none;">
+            <div class="modal-header border-0 pb-0">
+                <h6 class="modal-title fw-bold">رفع مرفقات (PDF, صور)</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form action="{% url 'unit_attachment_upload' pk=unit.pk %}" method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label" style="font-size:var(--fs-sm);font-weight:600;">الملفات</label>
+                        <input type="file" name="attachments" class="form-control" multiple required>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label" style="font-size:var(--fs-sm);font-weight:600;">عنوان اختياري</label>
+                        <input type="text" name="title" class="form-control" placeholder="مثال: مخطط الوحدة">
+                    </div>
+                    <button type="submit" class="btn btn-primary-custom w-100">رفع المرفقات</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+
+{% block extra_js %}
+<style>
+.icon-pick-box {
+    width: 38px; height: 38px;
+    border-radius: var(--radius-sm);
+    border: 2px solid var(--neutral-200);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1rem;
+    color: var(--neutral-500);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+.icon-pick-box:hover { border-color: var(--primary-300); color: var(--primary-600); }
+.icon-pick-item input:checked + .icon-pick-box {
+    border-color: var(--primary-500);
+    background: var(--primary-50);
+    color: var(--primary-600);
+}
+</style>
+<script>
+// ── Tabs ──
+document.querySelectorAll('.unit-tabs__btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        document.querySelectorAll('.unit-tabs__btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+        this.classList.add('active');
+        document.getElementById('tab-' + this.dataset.tab).classList.add('active');
+    });
+});
+
+// ── Lightbox ──
+const images = [{% for img in unit.images.all %}"{{ img.image.url }}"{% if not forloop.last %},{% endif %}{% endfor %}];
+let currentIdx = 0;
+
+function openLightbox(idx) {
+    currentIdx = idx;
+    document.getElementById('lightboxImg').src = images[idx];
+    document.getElementById('lightbox').classList.add('active');
+    document.body.style.overflow = 'hidden';
+}
+function closeLightbox(e) {
+    if (e.target.closest('.lightbox__nav')) return;
+    document.getElementById('lightbox').classList.remove('active');
+    document.body.style.overflow = '';
+}
+function navigateLightbox(e, dir) {
+    e.stopPropagation();
+    currentIdx = (currentIdx + dir + images.length) % images.length;
+    document.getElementById('lightboxImg').src = images[currentIdx];
+}
+document.addEventListener('keydown', function(e) {
+    if (!document.getElementById('lightbox').classList.contains('active')) return;
+    if (e.key === 'Escape') closeLightbox(e);
+    if (e.key === 'ArrowRight') navigateLightbox(e, -1);
+    if (e.key === 'ArrowLeft') navigateLightbox(e, 1);
+});
+
+// ── Calculator ──
+const basePriceInput = document.getElementById('calcBasePrice');
+const markupTypeSelect = document.getElementById('calcMarkupType');
+const markupInput = document.getElementById('calcMarkup');
+const priceAfterMarkupInput = document.getElementById('calcPriceAfterMarkup');
+const discTypeSelect = document.getElementById('calcDiscType');
+const discountInput = document.getElementById('calcDiscount');
+const finalPriceInput = document.getElementById('calcFinalPrice');
+const planSelect = document.getElementById('calcPlan');
+const downTypeSelect = document.getElementById('calcDownType');
+const downInput = document.getElementById('calcDown');
+const interestInput = document.getElementById('calcInterest');
+const instInfoInput = document.getElementById('calcInstInfo');
+const installmentRow = document.getElementById('calcInstallmentRow');
+const calcResult = document.getElementById('calcResult');
+const createBtn = document.getElementById('createInvoiceBtn');
+const currency = '{{ sys_currency_symbol }}';
+
+function fmt(n) { return Math.round(n).toLocaleString('en'); }
+
+// When plan changes, auto-fill down payment and interest from template
+planSelect.addEventListener('change', function() {
+    const opt = this.selectedOptions[0];
+    if (this.value && opt.dataset.downType) {
+        installmentRow.style.display = '';
+        downTypeSelect.value = opt.dataset.downType;
+        downInput.value = parseFloat(opt.dataset.downValue) || 0;
+        interestInput.value = parseFloat(opt.dataset.interest) || 0;
+        const numInst = parseInt(opt.dataset.numInst) || 0;
+        const interval = parseInt(opt.dataset.interval) || 1;
+        instInfoInput.value = `${numInst} قسط كل ${interval} ${interval===1?'شهر':'أشهر'} = ${numInst*interval} شهر`;
+    } else {
+        installmentRow.style.display = 'none';
+        downInput.value = 0;
+        interestInput.value = 0;
+        instInfoInput.value = '';
+    }
+    calculate();
+});
+
+function calculate() {
+    const basePrice = parseFloat(basePriceInput.value) || 0;
+
+    // 1. Markup
+    const markupType = markupTypeSelect.value;
+    const markupVal = parseFloat(markupInput.value) || 0;
+    let markupAmt = markupType === 'percentage' ? basePrice * markupVal / 100 : markupVal;
+    let priceAfterMarkup = basePrice + markupAmt;
+    priceAfterMarkupInput.value = fmt(priceAfterMarkup);
+
+    // 2. Discount
+    const discType = discTypeSelect.value;
+    const discVal = parseFloat(discountInput.value) || 0;
+    let discountAmt = discType === 'percentage' ? priceAfterMarkup * discVal / 100 : discVal;
+    let finalPrice = Math.max(priceAfterMarkup - discountAmt, 0);
+    finalPriceInput.value = fmt(finalPrice);
+
+    // 3. Build results HTML
+    let html = '';
+    html += `<div class="result-row"><span class="text-muted">السعر الأساسي</span><span class="fw-semibold" dir="ltr">${fmt(basePrice)} ${currency}</span></div>`;
+
+    if (markupAmt > 0) {
+        html += `<div class="result-row"><span class="text-muted">الزيادة ${markupType==='percentage'?'('+markupVal+'%)':''}</span><span class="text-success fw-semibold" dir="ltr">+ ${fmt(markupAmt)} ${currency}</span></div>`;
+    }
+    if (discountAmt > 0) {
+        html += `<div class="result-row"><span class="text-muted">الخصم ${discType==='percentage'?'('+discVal+'%)':''}</span><span class="text-warning fw-semibold" dir="ltr">- ${fmt(discountAmt)} ${currency}</span></div>`;
+    }
+
+    html += `<div class="result-row result-row--total"><span>السعر النهائي</span><span dir="ltr">${fmt(finalPrice)} ${currency}</span></div>`;
+
+    // 4. Installment plan
+    const opt = planSelect.selectedOptions[0];
+    let planId = planSelect.value;
+
+    if (planId && opt.dataset.downType) {
+        const downType = downTypeSelect.value;
+        const downVal = parseFloat(downInput.value) || 0;
+        const numInst = parseInt(opt.dataset.numInst) || 0;
+        const interval = parseInt(opt.dataset.interval) || 1;
+        const interestRate = parseFloat(interestInput.value) || 0;
+
+        let downAmt = downType === 'percentage' ? finalPrice * downVal / 100 : downVal;
+        let remaining = Math.max(finalPrice - downAmt, 0);
+
+        // Simple Interest
+        let totalMonths = numInst * interval;
+        let interestAmt = remaining * (interestRate / 100) * (totalMonths / 12);
+        let totalWithInterest = remaining + interestAmt;
+        let instAmt = numInst > 0 ? totalWithInterest / numInst : totalWithInterest;
+
+        html += `<hr class="my-2" style="border-color:var(--neutral-200);">`;
+        html += `<div class="result-row"><span class="text-muted">المقدم ${downType==='percentage'?'('+downVal+'%)':''}</span><span class="fw-semibold" dir="ltr">${fmt(downAmt)} ${currency}</span></div>`;
+        html += `<div class="result-row"><span class="text-muted">المتبقي بعد المقدم</span><span dir="ltr">${fmt(remaining)} ${currency}</span></div>`;
+
+        if (interestAmt > 0) {
+            let years = (totalMonths / 12);
+            html += `<div class="result-row"><span class="text-muted">الفائدة (${interestRate}% × ${years.toFixed(1)} سنة)</span><span class="text-danger fw-semibold" dir="ltr">+ ${fmt(interestAmt)} ${currency}</span></div>`;
+            html += `<div class="result-row"><span class="text-muted">إجمالي الأقساط مع الفائدة</span><span class="fw-bold" dir="ltr">${fmt(totalWithInterest)} ${currency}</span></div>`;
+        }
+
+        html += `<div class="result-row"><span class="text-muted">عدد الأقساط</span><span>${numInst} قسط كل ${interval} ${interval===1?'شهر':'أشهر'}</span></div>`;
+        html += `<div class="result-row result-row--inst"><span>قيمة القسط</span><span dir="ltr">${fmt(instAmt)} ${currency}</span></div>`;
+        html += `<div class="result-row"><span class="text-muted">المدة الإجمالية</span><span>${totalMonths} شهر</span></div>`;
+    } else {
+        html += `<div class="result-row mt-2"><span class="text-muted">طريقة الدفع</span><span class="fw-semibold">كاش — دفعة واحدة</span></div>`;
+    }
+
+    calcResult.innerHTML = html;
+
+    // 5. Build invoice URL with all params
+    let url = "{% url 'invoice_create' %}?unit={{ unit.pk }}&price=" + finalPrice
+        + "&markup=" + markupVal + "&markup_type=" + markupTypeSelect.value
+        + "&discount=" + discVal + "&discount_type=" + discType
+        + "&interest=" + (parseFloat(interestInput.value) || 0);
+    if (planId) url += "&plan=" + planId;
+    if (downInput.value) url += "&down_payment=" + downInput.value + "&down_payment_type=" + downTypeSelect.value;
+    createBtn.href = url;
+}
+
+// Bind events to all inputs
+[markupTypeSelect, markupInput, discTypeSelect, discountInput, planSelect, downTypeSelect, downInput, interestInput].forEach(el => {
+    el.addEventListener('change', calculate);
+    el.addEventListener('input', calculate);
+});
+
+calculate();
+
+function openStatusModal(id, nameEn, nameAr) {
+    document.getElementById('statusModalId').value = id;
+    document.getElementById('statusModalName').innerText = nameAr;
+    
+    var clientDiv = document.getElementById('clientSelectDiv');
+    var clientSelect = document.getElementById('clientSelect');
+    
+    // Show client dropdown if status is Reserved or Sold
+    if (['Reserved', 'Sold', 'محجوز', 'مباع'].includes(nameEn) || ['Reserved', 'Sold', 'محجوز', 'مباع'].includes(nameAr)) {
+        clientDiv.classList.remove('d-none');
+        clientSelect.required = true;
+    } else {
+        clientDiv.classList.add('d-none');
+        clientSelect.required = false;
+        clientSelect.value = '';
+    }
+    
+    var modal = new bootstrap.Modal(document.getElementById('statusModal'));
+    modal.show();
+}
+</script>
+{% endblock %}

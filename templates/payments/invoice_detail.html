@@ -1,0 +1,321 @@
+{% extends "base.html" %}
+{% block title %}{{ invoice.invoice_number }} | AQAR CRM{% endblock %}
+
+{% block breadcrumb %}
+<a href="{% url 'invoice_list' %}">الفواتير</a> <i class="bi bi-chevron-left mx-1" style="font-size:0.8em;color:var(--neutral-400);"></i>
+<span class="text-accent">{{ invoice.invoice_number }}</span>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Main Info -->
+    <div class="col-lg-8">
+        <!-- Invoice Header Card -->
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-receipt me-2"></i>{{ invoice.invoice_number }}</h5>
+                <div>
+                    {% if invoice.status == 'active' %}
+                    <span class="badge bg-primary fs-6">جارية</span>
+                    {% elif invoice.status == 'completed' %}
+                    <span class="badge bg-success fs-6">مكتملة</span>
+                    {% elif invoice.status == 'cancelled' %}
+                    <span class="badge bg-danger fs-6">ملغية</span>
+                    {% elif invoice.status == 'transferred' %}
+                    <span class="badge bg-info fs-6">تم التنازل</span>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <small class="text-neutral-400">العميل</small>
+                            <div class="fw-bold">
+                                <a href="{% url 'lead_detail' invoice.lead.pk %}" class="text-decoration-none">{{ invoice.lead.full_name }}</a>
+                                {% include "partials/_contact_buttons.html" with phone=invoice.lead.phone %}
+                            </div>
+                            {% if invoice.original_lead %}
+                            <small class="text-info">تنازل من: {{ invoice.original_lead.full_name }}</small>
+                            {% endif %}
+                        </div>
+                        <div class="mb-3">
+                            <small class="text-neutral-400">الوحدة</small>
+                            <div class="fw-bold"><a href="{% url 'unit_detail' invoice.unit.pk %}" class="text-decoration-none">{{ invoice.unit.project.name }} — {{ invoice.unit.unit_number }}</a></div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <small class="text-neutral-400">سعر الوحدة الأصلي</small>
+                            <div dir="ltr" class="text-end">{{ invoice.unit_price|floatformat:0 }} ج.م</div>
+                        </div>
+                        {% if invoice.discount_value %}
+                        <div class="mb-3">
+                            <small class="text-neutral-400">الخصم</small>
+                            <div dir="ltr" class="text-end text-warning">
+                                - {{ invoice.discount_amount|floatformat:0 }} ج.م
+                                {% if invoice.discount_type == 'percentage' %}({{ invoice.discount_value }}%){% endif %}
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if invoice.interest_amount %}
+                        <div class="mb-3">
+                            <small class="text-neutral-400">الفائدة ({{ invoice.interest_rate }}%)</small>
+                            <div dir="ltr" class="text-end text-danger">
+                                + {{ invoice.interest_amount|floatformat:0 }} ج.م
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if invoice.penalty_total %}
+                        <div class="mb-3">
+                            <small class="text-neutral-400">غرامات التأخير</small>
+                            <div dir="ltr" class="text-end text-danger">
+                                + {{ invoice.penalty_total|floatformat:0 }} ج.م
+                            </div>
+                        </div>
+                        {% endif %}
+                        <div class="mb-3">
+                            <small class="text-neutral-400">الإجمالي بعد الخصم</small>
+                            <div dir="ltr" class="text-end fw-bold fs-5">{{ invoice.total_amount|floatformat:0 }} ج.م</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Progress Bar -->
+                <div class="mt-3">
+                    <div class="d-flex justify-content-between mb-1">
+                        <small>المحصّل: <strong class="text-success">{{ invoice.paid_amount|floatformat:0 }}</strong> ج.م</small>
+                        <small>المتبقي: <strong class="text-danger">{{ invoice.remaining_amount|floatformat:0 }}</strong> ج.م</small>
+                    </div>
+                    <div class="progress" style="height: 10px;">
+                        {% widthratio invoice.paid_amount invoice.total_amount 100 as paid_pct %}
+                        <div class="progress-bar bg-success" style="width: {{ paid_pct }}%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Installments Table -->
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="bi bi-list-ol me-2"></i>جدول الأقساط</h6>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>الوصف</th>
+                            <th>المبلغ</th>
+                            <th>الغرامات</th>
+                            <th>المدفوع</th>
+                            <th>المتبقي</th>
+                            <th>تاريخ الاستحقاق</th>
+                            <th>الحالة</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for inst in installments %}
+                        <tr class="{% if inst.is_overdue %}table-danger{% elif inst.status == 'paid' %}table-success{% endif %}">
+                            <td>{{ inst.installment_number }}</td>
+                            <td><strong>{{ inst.label }}</strong></td>
+                            <td dir="ltr" class="text-end">{{ inst.amount|floatformat:0 }}</td>
+                            <td dir="ltr" class="text-end">
+                                {% if inst.penalty_amount %}
+                                <span class="text-danger fw-semibold">{{ inst.penalty_amount|floatformat:0 }}</span>
+                                {% else %}
+                                <span class="text-neutral-300">—</span>
+                                {% endif %}
+                            </td>
+                            <td dir="ltr" class="text-end text-success">{{ inst.paid_amount|floatformat:0 }}</td>
+                            <td dir="ltr" class="text-end text-danger">{{ inst.total_remaining|floatformat:0 }}</td>
+                            <td>
+                                {{ inst.due_date|date:"Y/m/d" }}
+                                {% if inst.is_overdue %}
+                                <div class="text-danger" style="font-size:0.65rem;font-weight:600;">
+                                    <i class="bi bi-exclamation-triangle"></i> متأخر {{ inst.due_date|timesince }}
+                                </div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if inst.status == 'paid' %}
+                                <span class="badge bg-success">مدفوع</span>
+                                {% elif inst.status == 'partial' %}
+                                <span class="badge bg-warning">جزئي</span>
+                                {% elif inst.is_overdue %}
+                                <span class="badge bg-danger">متأخر</span>
+                                {% else %}
+                                <span class="badge bg-secondary">قيد الانتظار</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if inst.status != 'paid' and invoice.status == 'active' %}
+                                <button class="btn btn-sm btn-accent" 
+                                        onclick="openPayModal({{ inst.pk }}, '{{ inst.label }}', {{ inst.remaining }})">
+                                    <i class="bi bi-cash-coin"></i> دفع
+                                </button>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        <!-- Payment records sub-row -->
+                        {% for pay in inst.payment_records.all %}
+                        <tr class="table-light">
+                            <td></td>
+                            <td colspan="2" class="small text-neutral-400">
+                                <i class="bi bi-arrow-return-left me-1"></i>
+                                {{ pay.payment_method }} — {{ pay.payment_date|date:"Y/m/d" }}
+                                {% if pay.receipt_number %} (إيصال: {{ pay.receipt_number }}){% endif %}
+                            </td>
+                            <td dir="ltr" class="text-end small text-success">{{ pay.amount|floatformat:0 }}</td>
+                            <td colspan="3" class="small text-neutral-400">{{ pay.notes }}</td>
+                            <td></td>
+                        </tr>
+                        {% endfor %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar Actions -->
+    <div class="col-lg-4">
+        {% if invoice.status == 'active' %}
+        <!-- Cash Settlement -->
+        <div class="card mb-3">
+            <div class="card-header"><h6 class="mb-0"><i class="bi bi-cash-stack me-2"></i>تسوية كاش</h6></div>
+            <div class="card-body">
+                <p class="text-neutral-400 small">ادفع باقي المبلغ كاش مع إمكانية خصم.</p>
+                <form method="POST" action="{% url 'invoice_settlement' pk=invoice.pk %}">
+                    {% csrf_token %}
+                    {% for field in settlement_form %}
+                    <div class="mb-2">
+                        <label class="form-label small">{{ field.label }}</label>
+                        {{ field }}
+                    </div>
+                    {% endfor %}
+                    <button type="submit" class="btn btn-success w-100" 
+                            onclick="return confirm('هل أنت متأكد من التسوية الكاش؟')">
+                        <i class="bi bi-check-lg me-1"></i> تسوية كاش
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Transfer -->
+        <div class="card mb-3">
+            <div class="card-header"><h6 class="mb-0"><i class="bi bi-arrow-left-right me-2"></i>التنازل لعميل آخر</h6></div>
+            <div class="card-body">
+                <form method="POST" action="{% url 'invoice_transfer' pk=invoice.pk %}">
+                    {% csrf_token %}
+                    {% for field in transfer_form %}
+                    <div class="mb-2">
+                        <label class="form-label small">{{ field.label }}</label>
+                        {{ field }}
+                    </div>
+                    {% endfor %}
+                    <button type="submit" class="btn btn-info w-100"
+                            onclick="return confirm('هل أنت متأكد من التنازل عن الفاتورة؟')">
+                        <i class="bi bi-arrow-left-right me-1"></i> تأكيد التنازل
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Cancel -->
+        <div class="card border-danger">
+            <div class="card-header bg-danger bg-opacity-10"><h6 class="mb-0 text-danger"><i class="bi bi-x-circle me-2"></i>إلغاء الفاتورة</h6></div>
+            <div class="card-body">
+                <p class="small text-neutral-400">إلغاء الفاتورة وإرجاع الوحدة للبيع.</p>
+                <form method="POST" action="{% url 'invoice_cancel' pk=invoice.pk %}">
+                    {% csrf_token %}
+                    <div class="mb-2">
+                        <label class="form-label small">سبب الإلغاء (إجباري)</label>
+                        <textarea name="cancellation_reason" class="form-control" rows="2" required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-danger w-100"
+                            onclick="return confirm('هل أنت متأكد من إلغاء الفاتورة وإرجاع الوحدة للبيع؟')">
+                        <i class="bi bi-x-lg me-1"></i> إلغاء الفاتورة
+                    </button>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if invoice.status == 'transferred' and invoice.transferred_to %}
+        <div class="card mb-3">
+            <div class="card-body text-center">
+                <i class="bi bi-arrow-left-right text-info fs-2 mb-2 d-block"></i>
+                <p>تم التنازل إلى فاتورة</p>
+                <a href="{% url 'invoice_detail' pk=invoice.transferred_to.pk %}" class="btn btn-info">
+                    {{ invoice.transferred_to.invoice_number }}
+                </a>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if invoice.status == 'cancelled' %}
+        <div class="card border-danger mb-3">
+            <div class="card-body">
+                <h6 class="text-danger"><i class="bi bi-x-circle me-2"></i>ملغية</h6>
+                <p class="small">{{ invoice.cancellation_reason }}</p>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Invoice Info -->
+        <div class="card mt-3">
+            <div class="card-body small text-neutral-400">
+                <div><strong>أنشئت بواسطة:</strong> {{ invoice.created_by.get_full_name|default:invoice.created_by.username }}</div>
+                <div><strong>تاريخ الإنشاء:</strong> {{ invoice.created_at|date:"Y/m/d H:i" }}</div>
+                {% if invoice.payment_plan %}
+                <div><strong>قالب السداد:</strong> {{ invoice.payment_plan.name_ar }}</div>
+                {% endif %}
+                {% if invoice.notes %}
+                <div class="mt-2"><strong>ملاحظات:</strong><br>{{ invoice.notes|linebreaksbr }}</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Payment Modal -->
+<div class="modal fade" id="payModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-cash-coin me-2"></i>تسجيل دفعة</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="payForm" method="POST" action="">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <p class="text-neutral-400" id="payModalLabel"></p>
+                    {% for field in pay_form %}
+                    <div class="mb-3">
+                        <label class="form-label">{{ field.label }}</label>
+                        {{ field }}
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-custom" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-accent">تأكيد الدفع</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function openPayModal(instPk, label, remaining) {
+    document.getElementById('payForm').action = '/payments/installment/' + instPk + '/pay/';
+    document.getElementById('payModalLabel').textContent = label + ' — المتبقي: ' + remaining.toLocaleString() + ' ج.م';
+    document.getElementById('id_pay_amount').max = remaining;
+    document.getElementById('id_pay_amount').placeholder = 'الحد الأقصى: ' + remaining.toLocaleString();
+    document.getElementById('id_pay_amount').value = remaining;
+    new bootstrap.Modal(document.getElementById('payModal')).show();
+}
+</script>
+{% endblock %}

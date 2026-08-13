@@ -8,6 +8,15 @@
         <span class="fw-bold fs-5">{{ lead.current_stage.name_ar }}</span>
     </div>
 
+    {% if lead.loss_reason and lead.current_stage.is_lost %}
+    <div class="mb-3 px-3 py-2 rounded-3" style="background:#fef2f2;border:1px solid #fecaca;">
+        <div style="font-size:var(--fs-xs);font-weight:600;color:var(--danger-600);margin-bottom:2px;">
+            <i class="bi bi-x-circle me-1"></i>سبب الخسارة
+        </div>
+        <div style="font-size:var(--fs-sm);color:var(--danger-700);">{{ lead.loss_reason }}</div>
+    </div>
+    {% endif %}
+
     <!-- Change Stage Dropdown -->
     <form method="post" action="{% url 'lead_change_stage' lead.pk %}"
           hx-post="{% url 'lead_change_stage' lead.pk %}"
@@ -15,14 +24,18 @@
           hx-swap="innerHTML">
         {% csrf_token %}
         <div class="mb-2">
-            <select name="stage_id" class="form-select form-select-sm">
+            <select name="stage_id" class="form-select form-select-sm" id="sidebarStageSelect">
                 {% for s in stages %}
-                <option value="{{ s.id }}" {% if s == lead.current_stage %}selected{% endif %}>{{ s.name_ar }}</option>
+                <option value="{{ s.id }}" data-is-lost="{{ s.is_lost }}" {% if s == lead.current_stage %}selected{% endif %}>{{ s.name_ar }}</option>
                 {% endfor %}
             </select>
         </div>
-        <div class="mb-2">
+        <div class="mb-2" id="sidebarNotesField">
             <input type="text" name="notes" class="form-control form-control-sm" placeholder="سبب التغيير (اختياري)">
+        </div>
+        <!-- Loss reason field (shown only when lost stage selected) -->
+        <div class="mb-2" id="sidebarLossField" style="display:none;">
+            <textarea name="loss_reason" class="form-control form-control-sm" rows="2" placeholder="سبب خسارة العميل (مطلوب)"></textarea>
         </div>
         <button type="submit" class="btn btn-sm btn-primary-custom w-100">
             <i class="bi bi-arrow-left-right me-1"></i>تغيير المرحلة
@@ -44,9 +57,26 @@
                     {{ entry.changed_by.get_full_name|default:"النظام" }} &bull; {{ entry.changed_at|timesince }} مضت
                 </div>
                 {% if entry.notes %}<div class="text-muted fst-italic">{{ entry.notes }}</div>{% endif %}
+                {% if entry.to_stage.is_lost and entry.notes %}
+                <div class="mt-1 px-2 py-1 rounded" style="background:#fef2f2;color:var(--danger-600);font-size:0.65rem;">
+                    <i class="bi bi-x-circle me-1"></i>{{ entry.notes }}
+                </div>
+                {% endif %}
             </div>
         </div>
         {% endfor %}
     </div>
     {% endif %}
 </div>
+
+<script>
+// Toggle loss reason field when lost stage selected
+const sidebarSelect = document.getElementById('sidebarStageSelect');
+if (sidebarSelect) {
+    sidebarSelect.addEventListener('change', function() {
+        const opt = this.options[this.selectedIndex];
+        const isLost = opt.dataset.isLost === 'True';
+        document.getElementById('sidebarLossField').style.display = isLost ? '' : 'none';
+    });
+}
+</script>

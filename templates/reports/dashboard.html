@@ -1,0 +1,134 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/reports.css' %}">{% endblock %}
+{% block title %}لوحة التقارير{% endblock %}
+{% block breadcrumb %}<a href="{% url 'reports_dashboard' %}">التقارير</a> / لوحة التقارير{% endblock %}
+{% block content %}
+<div class="report-header">
+    <div>
+        <h1 class="report-header__title">لوحة التقارير والإحصائيات</h1>
+        <p class="report-header__subtitle">نظرة شاملة على أداء المبيعات والمشاريع</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'reports_export' %}" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-excel me-1"></i>تصدير Excel</a>
+        <button onclick="ReportCharts.printReport()" class="btn btn-outline-custom btn-sm"><i class="bi bi-printer me-1"></i>طباعة</button>
+    </div>
+</div>
+
+{% include 'reports/partials/_report_filters.html' %}
+
+<!-- KPI Cards -->
+<div class="kpi-row">
+    <div class="kpi-card kpi-card--primary">
+        <div class="kpi-card__icon"><i class="bi bi-people-fill"></i></div>
+        <div>
+            <div class="kpi-card__value">{{ total_leads }}</div>
+            <div class="kpi-card__label">إجمالي العملاء</div>
+        </div>
+    </div>
+    <div class="kpi-card kpi-card--success">
+        <div class="kpi-card__icon"><i class="bi bi-trophy-fill"></i></div>
+        <div>
+            <div class="kpi-card__value">{{ won_count }}</div>
+            <div class="kpi-card__label">صفقات رابحة</div>
+        </div>
+    </div>
+    <div class="kpi-card kpi-card--info">
+        <div class="kpi-card__icon"><i class="bi bi-percent"></i></div>
+        <div>
+            <div class="kpi-card__value">{{ conversion_rate }}%</div>
+            <div class="kpi-card__label">نسبة التحويل</div>
+        </div>
+    </div>
+    <div class="kpi-card kpi-card--warning">
+        <div class="kpi-card__icon"><i class="bi bi-cash-stack"></i></div>
+        <div>
+            <div class="kpi-card__value">{{ total_revenue|floatformat:0 }}</div>
+            <div class="kpi-card__label">إجمالي الإيرادات</div>
+        </div>
+    </div>
+    <div class="kpi-card kpi-card--danger">
+        <div class="kpi-card__icon"><i class="bi bi-exclamation-triangle"></i></div>
+        <div>
+            <div class="kpi-card__value">{{ pending_payments|floatformat:0 }}</div>
+            <div class="kpi-card__label">دفعات معلقة</div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row 1 -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-5">
+        <div class="chart-card">
+            <div class="chart-card__header"><h5 class="chart-card__title"><i class="bi bi-pie-chart me-2"></i>العملاء حسب المرحلة</h5></div>
+            <div class="chart-card__body"><canvas id="stageDonut" style="max-height:280px;"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="chart-card">
+            <div class="chart-card__header"><h5 class="chart-card__title"><i class="bi bi-graph-up me-2"></i>عدد العملاء الجدد (آخر 6 أشهر)</h5></div>
+            <div class="chart-card__body"><canvas id="leadsLine" style="max-height:280px;"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row 2 -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="chart-card">
+            <div class="chart-card__header"><h5 class="chart-card__title"><i class="bi bi-megaphone me-2"></i>أفضل المصادر</h5></div>
+            <div class="chart-card__body"><canvas id="sourceBar" style="max-height:280px;"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="chart-card">
+            <div class="chart-card__header"><h5 class="chart-card__title"><i class="bi bi-houses me-2"></i>الوحدات حسب الحالة</h5></div>
+            <div class="chart-card__body">
+                {% if units_by_status %}
+                <ul class="list-group list-group-flush">
+                    {% for item in units_by_status %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <div class="d-flex align-items-center gap-2">
+                            <span style="width:12px;height:12px;border-radius:50%;background:{{ item.status__color }};"></span>
+                            {{ item.status__name_ar }}
+                        </div>
+                        <span class="badge bg-neutral-200 text-neutral-800 rounded-pill">{{ item.count }}</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <div class="text-center text-muted p-4">لا توجد بيانات</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="{% static 'js/reports.js' %}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Stage donut
+    ReportCharts.createDonut('stageDonut',
+        {{ stage_labels|safe }},
+        {{ stage_values|safe }},
+        {{ stage_colors|safe }}
+    );
+
+    // Leads trend line
+    ReportCharts.createLine('leadsLine',
+        {{ monthly_labels|safe }},
+        [{ label: 'عملاء جدد', data: {{ monthly_values|safe }}, color: '#6366f1' }]
+    );
+
+    // Source bar
+    ReportCharts.createBar('sourceBar',
+        {{ source_labels|safe }},
+        [{ label: 'عدد العملاء', data: {{ source_values|safe }}, color: '#06b6d4' }],
+        { horizontal: true }
+    );
+});
+</script>
+{% endblock %}

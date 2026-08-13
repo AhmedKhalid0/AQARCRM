@@ -1,37 +1,194 @@
-{% extends 'base.html' %}
-{% block title %}الإعدادات{% endblock %}
-{% block breadcrumb %}الإعدادات{% endblock %}
+{% extends "base.html" %}
+{% block title %}إعدادات النظام{% endblock %}
+{% block breadcrumb %}إعدادات النظام{% endblock %}
 {% block content %}
-<div class="page-header">
-    <h1 class="page-header__title">إعدادات النظام</h1>
+<!-- Messages -->
+{% if messages %}
+{% for msg in messages %}
+<div class="alert alert-{{ msg.tags }} alert-dismissible fade show" role="alert">{{ msg }}</div>
+{% endfor %}
+{% endif %}
+
+<!-- Company Settings Card -->
+<div class="card mb-4">
+    <div class="card-header d-flex align-items-center gap-2">
+        <i class="bi bi-building fs-5"></i>
+        <h5 class="mb-0">بيانات الشركة والإعدادات العامة</h5>
+    </div>
+    <div class="card-body">
+        <form method="POST" action="{% url 'settings_system_save' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="row g-3">
+                <div class="col-md-6">{{ settings_form.company_name.label_tag }} {{ settings_form.company_name }}</div>
+                <div class="col-md-6"><label class="form-label">شعار الشركة</label> {{ settings_form.company_logo }}</div>
+                <div class="col-md-4">{{ settings_form.company_phone.label_tag }} {{ settings_form.company_phone }}</div>
+                <div class="col-md-4">{{ settings_form.company_whatsapp.label_tag }} {{ settings_form.company_whatsapp }}</div>
+                <div class="col-md-4">{{ settings_form.company_email.label_tag }} {{ settings_form.company_email }}</div>
+                <div class="col-md-6">{{ settings_form.company_address.label_tag }} {{ settings_form.company_address }}</div>
+                <div class="col-md-6">{{ settings_form.company_website.label_tag }} {{ settings_form.company_website }}</div>
+                <div class="col-md-3">{{ settings_form.currency_code.label_tag }} {{ settings_form.currency_code }}</div>
+                <div class="col-md-3">{{ settings_form.currency_symbol.label_tag }} {{ settings_form.currency_symbol }}</div>
+                <div class="col-md-3">{{ settings_form.default_language.label_tag }} {{ settings_form.default_language }}</div>
+                <div class="col-md-3">{{ settings_form.items_per_page.label_tag }} {{ settings_form.items_per_page }}</div>
+                <div class="col-md-3"><div class="form-check mt-4">{{ settings_form.notification_enabled }} <label class="form-check-label">تفعيل الإشعارات</label></div></div>
+                <div class="col-md-3"><div class="form-check mt-4">{{ settings_form.auto_distribute_leads }} <label class="form-check-label">توزيع تلقائي للعملاء</label></div></div>
+            </div>
+            <div class="mt-3"><button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>حفظ الإعدادات</button></div>
+        </form>
+    </div>
 </div>
-<div class="row g-4">
-    <div class="col-lg-6">
+
+<!-- Tab Navigation -->
+<ul class="nav nav-pills mb-3 flex-wrap" id="settingsTabs">
+    <li class="nav-item"><a class="nav-link active" data-bs-toggle="pill" href="#tab-stages">المراحل</a></li>
+    <li class="nav-item"><a class="nav-link" data-bs-toggle="pill" href="#tab-unit-types">أنواع الوحدات</a></li>
+    <li class="nav-item"><a class="nav-link" data-bs-toggle="pill" href="#tab-unit-statuses">حالات الوحدات</a></li>
+    <li class="nav-item"><a class="nav-link" data-bs-toggle="pill" href="#tab-lead-sources">مصادر العملاء</a></li>
+    <li class="nav-item"><a class="nav-link" data-bs-toggle="pill" href="#tab-payment-plans">خطط السداد</a></li>
+    <li class="nav-item"><a class="nav-link" data-bs-toggle="pill" href="#tab-request-statuses">حالات الطلبات</a></li>
+    <li class="nav-item"><a class="nav-link" data-bs-toggle="pill" href="#tab-backup">النسخ الاحتياطي</a></li>
+</ul>
+
+<div class="tab-content">
+    <!-- ─── Stages ─────────────────────────────────────────────────── -->
+    <div class="tab-pane fade show active" id="tab-stages">
+        {% include "settings_app/_crud_table.html" with title="المراحل" items=stages add_url="settings_stage_add" edit_url_name="settings_stage_edit" delete_url_name="settings_stage_delete" cols="الاسم العربي,الاسم الإنجليزي,اللون,الترتيب,افتراضي,ربح,خسارة,نشط" form=stage_form field_names="name_ar,name,color,order,is_default,is_won,is_lost,is_active" has_color=True %}
+    </div>
+
+    <!-- ─── Unit Types ─────────────────────────────────────────────── -->
+    <div class="tab-pane fade" id="tab-unit-types">
+        {% include "settings_app/_crud_table.html" with title="أنواع الوحدات" items=unit_types add_url="settings_unittype_add" edit_url_name="settings_unittype_edit" delete_url_name="settings_unittype_delete" cols="الاسم العربي,الاسم الإنجليزي,نشط" form=unit_type_form field_names="name_ar,name,is_active" %}
+    </div>
+
+    <!-- ─── Unit Statuses ──────────────────────────────────────────── -->
+    <div class="tab-pane fade" id="tab-unit-statuses">
+        {% include "settings_app/_crud_table.html" with title="حالات الوحدات" items=unit_statuses add_url="settings_unitstatus_add" edit_url_name="settings_unitstatus_edit" delete_url_name="settings_unitstatus_delete" cols="الاسم العربي,الاسم الإنجليزي,اللون,الترتيب,نشط" form=unit_status_form field_names="name_ar,name,color,order,is_active" has_color=True %}
+    </div>
+
+    <!-- ─── Lead Sources ───────────────────────────────────────────── -->
+    <div class="tab-pane fade" id="tab-lead-sources">
+        {% include "settings_app/_crud_table.html" with title="مصادر العملاء" items=lead_sources add_url="settings_leadsource_add" edit_url_name="settings_leadsource_edit" delete_url_name="settings_leadsource_delete" cols="الاسم العربي,الاسم الإنجليزي,نشط" form=lead_source_form field_names="name_ar,name,is_active" %}
+    </div>
+
+    <!-- ─── Payment Plans ──────────────────────────────────────────── -->
+    <div class="tab-pane fade" id="tab-payment-plans">
         <div class="card">
-            <div class="card-header"><h5 class="card-header__title"><i class="bi bi-gear-fill me-2"></i>الإعدادات العامة</h5></div>
-            <div class="card-body">
-                <div class="mb-3"><label class="form-label">اسم الشركة</label><input type="text" class="form-control" value="{{ sys_settings.company_name }}" readonly></div>
-                <div class="mb-3"><label class="form-label">رمز العملة</label><input type="text" class="form-control" value="{{ sys_settings.currency_code }} ({{ sys_settings.currency_symbol }})" readonly></div>
-                <div class="mb-3"><label class="form-label">عناصر لكل صفحة</label><input type="text" class="form-control" value="{{ sys_settings.items_per_page }}" readonly></div>
-                <p class="text-muted small">يمكنك تعديل الإعدادات من <a href="/admin/settings_app/systemsettings/1/change/">لوحة الأدمن</a></p>
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h6 class="mb-0">خطط السداد</h6>
+                <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addPaymentPlanModal">
+                    <i class="bi bi-plus me-1"></i>إضافة
+                </button>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>المشروع</th><th>الاسم</th><th>نوع المقدم</th><th>قيمة المقدم</th><th>عدد الأقساط</th><th>الفترة (شهر)</th><th>نشط</th><th></th></tr></thead>
+                    <tbody>
+                        {% for item in payment_plans %}
+                        <tr>
+                            <td>{{ item.project.name|default:"-" }}</td>
+                            <td>{{ item.name_ar }}</td>
+                            <td>{{ item.get_down_payment_type_display }}</td>
+                            <td>{{ item.down_payment_value }}</td>
+                            <td>{{ item.num_installments }}</td>
+                            <td>{{ item.installment_interval_months }}</td>
+                            <td>{% if item.is_active %}<i class="bi bi-check-circle text-success"></i>{% else %}<i class="bi bi-x-circle text-danger"></i>{% endif %}</td>
+                            <td>
+                                <form method="POST" action="{% url 'settings_paymentplan_delete' item.pk %}" style="display:inline;" onsubmit="return confirm('هل أنت متأكد من الحذف؟')">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash3"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="8" class="text-center text-muted py-3">لا توجد خطط سداد</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Payment Plan Add Modal -->
+        <div class="modal fade" id="addPaymentPlanModal" tabindex="-1">
+            <div class="modal-dialog">
+                <form method="POST" action="{% url 'settings_paymentplan_add' %}">
+                    {% csrf_token %}
+                    <div class="modal-content">
+                        <div class="modal-header"><h6 class="modal-title">إضافة خطة سداد</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                        <div class="modal-body">
+                            {% for field in payment_plan_form %}
+                            <div class="mb-2">{{ field.label_tag }} {{ field }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="modal-footer"><button type="submit" class="btn btn-primary">حفظ</button></div>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
-    <div class="col-lg-6">
-        <div class="card">
-            <div class="card-header"><h5 class="card-header__title"><i class="bi bi-link-45deg me-2"></i>روابط سريعة</h5></div>
-            <div class="card-body">
-                <a href="{% url 'user_list' %}" class="quick-action mb-3 d-flex flex-row gap-3 align-items-center">
-                    <i class="bi bi-person-gear"></i><span>إدارة المستخدمين</span>
-                </a>
-                <a href="{% url 'audit_log' %}" class="quick-action mb-3 d-flex flex-row gap-3 align-items-center">
-                    <i class="bi bi-clock-history"></i><span>سجل التغييرات</span>
-                </a>
-                <a href="/admin/" class="quick-action d-flex flex-row gap-3 align-items-center">
-                    <i class="bi bi-shield-lock"></i><span>لوحة تحكم Django</span>
-                </a>
+
+    <!-- ─── Request Statuses ───────────────────────────────────────── -->
+    <div class="tab-pane fade" id="tab-request-statuses">
+        {% include "settings_app/_crud_table.html" with title="حالات الطلبات" items=request_statuses add_url="settings_requeststatus_add" edit_url_name="settings_requeststatus_edit" delete_url_name="settings_requeststatus_delete" cols="الاسم العربي,الاسم الإنجليزي,اللون,الترتيب,نشط" form=request_status_form field_names="name_ar,name,color,order,is_active" has_color=True %}
+    </div>
+
+    <!-- ─── Backup ─────────────────────────────────────────────────── -->
+    <div class="tab-pane fade" id="tab-backup">
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <div class="card">
+                    <div class="card-header"><h6 class="mb-0"><i class="bi bi-download me-2"></i>إنشاء نسخة احتياطية</h6></div>
+                    <div class="card-body">
+                        <p class="text-muted">تحميل نسخة احتياطية كاملة (قاعدة البيانات + الملفات).</p>
+                        <a href="{% url 'settings_backup_download' %}" class="btn btn-primary">
+                            <i class="bi bi-cloud-download me-1"></i> تحميل نسخة احتياطية
+                        </a>
+                        <div class="mt-2 text-muted" style="font-size:var(--fs-sm);">
+                            <i class="bi bi-info-circle me-1"></i> يتم الاحتفاظ بآخر 5 نسخ تلقائياً
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="card">
+                    <div class="card-header"><h6 class="mb-0"><i class="bi bi-upload me-2"></i>استعادة من نسخة احتياطية</h6></div>
+                    <div class="card-body">
+                        <form method="POST" action="{% url 'settings_backup_restore' %}" enctype="multipart/form-data"
+                              onsubmit="return confirm('هل أنت متأكد؟ سيتم استبدال جميع البيانات الحالية!')">
+                            {% csrf_token %}
+                            <input type="file" name="backup_file" class="form-control mb-2" accept=".zip" required>
+                            <button type="submit" class="btn btn-warning"><i class="bi bi-arrow-counterclockwise me-1"></i>استعادة</button>
+                        </form>
+                    </div>
+                </div>
             </div>
         </div>
+
+        {% if backups %}
+        <div class="card mt-4">
+            <div class="card-header"><h6 class="mb-0">النسخ الاحتياطية المتاحة</h6></div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>الملف</th><th>الحجم</th><th>التاريخ</th><th></th></tr></thead>
+                    <tbody>
+                        {% for b in backups %}
+                        <tr>
+                            <td><i class="bi bi-file-zip me-1"></i>{{ b.name }}</td>
+                            <td>{{ b.size_mb }} MB</td>
+                            <td>{{ b.created }}</td>
+                            <td>
+                                <form method="POST" action="{% url 'settings_backup_delete' b.name %}" style="display:inline;"
+                                      onsubmit="return confirm('حذف النسخة الاحتياطية؟')">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash3"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
     </div>
 </div>
 {% endblock %}

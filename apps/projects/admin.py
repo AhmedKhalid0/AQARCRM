@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Project, ProjectImage, Unit, UnitType, UnitStatus
+from .models import UnitAttachment, Project, ProjectImage, Unit, UnitType, UnitStatus, UnitFeature
 
 
 class ProjectImageInline(admin.TabularInline):
@@ -15,11 +15,22 @@ class ProjectAdmin(admin.ModelAdmin):
     inlines = [ProjectImageInline]
 
 
+class UnitAttachmentInline(admin.TabularInline):
+    model = UnitAttachment
+    extra = 1
+    fields = ('title', 'file')
+
+class UnitFeatureInline(admin.TabularInline):
+    model = UnitFeature
+    extra = 1
+
+
 @admin.register(Unit)
 class UnitAdmin(admin.ModelAdmin):
     list_display = ['unit_number', 'project', 'unit_type', 'status', 'area', 'price']
     list_filter = ['project', 'unit_type', 'status']
     search_fields = ['unit_number', 'project__name']
+    inlines = [UnitFeatureInline]
 
 
 @admin.register(UnitType)

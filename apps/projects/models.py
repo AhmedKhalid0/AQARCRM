@@ -104,6 +104,47 @@ class ProjectImage(models.Model):
         return f'{self.project.name} - {self.caption or "صورة"}'
 
 
+class ProjectFile(models.Model):
+    """ملفات المشروع — مخططات، PDF، عقود، إلخ"""
+    FILE_TYPE_CHOICES = [
+        ('masterplan', 'مخطط رئيسي'),
+        ('brochure', 'بروشور'),
+        ('contract', 'عقد نموذجي'),
+        ('pricelist', 'قائمة أسعار'),
+        ('other', 'أخرى'),
+    ]
+    project = models.ForeignKey(Project, on_delete=models.CASCADE,
+                                related_name='files', verbose_name='المشروع')
+    file = models.FileField(upload_to='projects/files/', verbose_name='الملف')
+    title = models.CharField(max_length=200, verbose_name='عنوان الملف')
+    file_type = models.CharField(max_length=20, choices=FILE_TYPE_CHOICES,
+                                  default='other', verbose_name='نوع الملف')
+    uploaded_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True,
+                                     verbose_name='رفع بواسطة')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'ملف مشروع'
+        verbose_name_plural = 'ملفات المشاريع'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.project.name} - {self.title}'
+
+    @property
+    def extension(self):
+        import os
+        return os.path.splitext(self.file.name)[1].lower()
+
+    @property
+    def is_image(self):
+        return self.extension in ['.jpg', '.jpeg', '.png', '.gif', '.webp']
+
+    @property
+    def is_pdf(self):
+        return self.extension == '.pdf'
+
+
 class Unit(models.Model):
     """وحدة عقارية"""
     project = models.ForeignKey(Project, on_delete=models.CASCADE,
@@ -115,7 +156,7 @@ class Unit(models.Model):
                                related_name='units', verbose_name='الحالة')
     area = models.DecimalField(max_digits=10, decimal_places=2,
                                verbose_name='المساحة (م²)')
-    price = models.DecimalField(max_digits=12, decimal_places=2,
+    price = models.DecimalField(max_digits=12, decimal_places=0,
                                 verbose_name='السعر')
     bedrooms = models.PositiveIntegerField(default=0, verbose_name='غرف النوم')
     bathrooms = models.PositiveIntegerField(default=0, verbose_name='الحمامات')
@@ -123,6 +164,10 @@ class Unit(models.Model):
     view = models.CharField(max_length=100, blank=True, verbose_name='الإطلالة')
     description = models.TextField(blank=True, verbose_name='الوصف')
     is_active = models.BooleanField(default=True, verbose_name='نشط')
+    is_public = models.BooleanField(default=False, verbose_name='عرض عام',
+                                     help_text='السماح بعرض الوحدة في الروابط العامة')
+    client = models.ForeignKey('leads.Lead', on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name='units', verbose_name='العميل المرتبط')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -138,4 +183,105 @@ class Unit(models.Model):
         ]
 
     def __str__(self):
-        return f'{self.project.name} - {self.unit_number}'
+        return f'{self.unit_number} - {self.project.name}'
+
+
+class UnitPricing(models.Model):
+    """أسعار الوحدة حسب طريقة الدفع — كاش / تقسيط / تقسيط طويل"""
+    unit = models.ForeignKey(Unit, on_delete=models.CASCADE,
+                             related_name='pricing_plans', verbose_name='الوحدة')
+    label = models.CharField(max_length=100, verbose_name='وصف السعر',
+                             help_text='مثال: كاش، تقسيط 3 سنوات، تقسيط 5 سنوات')
+    price = models.DecimalField(max_digits=14, decimal_places=0, verbose_name='السعر')
+    is_default = models.BooleanField(default=False, verbose_name='السعر الافتراضي')
+    is_active = models.BooleanField(default=True, verbose_name='نشط')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'سعر وحدة'
+        verbose_name_plural = 'أسعار الوحدات'
+        ordering = ['price']
+
+    def __str__(self):
+        return f'{self.unit} - {self.label}: {self.price}'
+
+
+class UnitImage(models.Model):
+    """صور الوحدة"""
+    unit = models.ForeignKey(Unit, on_delete=models.CASCADE,
+                             related_name='images', verbose_name='الوحدة')
+    image = models.ImageField(upload_to='units/images/', verbose_name='الصورة')
+    caption = models.CharField(max_length=200, blank=True, verbose_name='التعليق')
+    is_primary = models.BooleanField(default=False, verbose_name='صورة رئيسية')
+    order = models.PositiveIntegerField(default=0, verbose_name='الترتيب')
+
+    class Meta:
+        verbose_name = 'صورة وحدة'
+        verbose_name_plural = 'صور الوحدات'
+        ordering = ['-is_primary', 'order']
+
+    def __str__(self):
+        return f'{self.unit} - {self.caption or "صورة"}'
+
+
+class UnitAttachment(models.Model):
+    """مرفقات الوحدة (ملفات PDF، مستندات، إلخ)"""
+    unit = models.ForeignKey(Unit, on_delete=models.CASCADE,
+                             related_name='attachments', verbose_name='الوحدة')
+    file = models.FileField(upload_to='units/attachments/', verbose_name='الملف')
+    title = models.CharField(max_length=200, verbose_name='عنوان الملف')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'مرفق وحدة'
+        verbose_name_plural = 'مرفقات الوحدات'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.unit} - {self.title}'
+
+    @property
+    def extension(self):
+        import os
+        return os.path.splitext(self.file.name)[1].lower()
+
+
+class UnitFeature(models.Model):
+    """مميزات الوحدة — التشطيب، الإطلالة، الموقع، إلخ."""
+
+    ICON_CHOICES = [
+        ('bi-brush', 'تشطيب'),
+        ('bi-eye', 'إطلالة'),
+        ('bi-geo-alt', 'موقع'),
+        ('bi-sun', 'إضاءة'),
+        ('bi-wind', 'تهوية'),
+        ('bi-shield-check', 'أمان'),
+        ('bi-car-front', 'مواقف'),
+        ('bi-tree', 'حديقة'),
+        ('bi-water', 'مسبح'),
+        ('bi-building', 'مرافق'),
+        ('bi-wifi', 'تقنية'),
+        ('bi-thermometer-half', 'تكييف'),
+        ('bi-door-open', 'مدخل'),
+        ('bi-hammer', 'بناء'),
+        ('bi-star', 'ميزة أخرى'),
+    ]
+
+    unit = models.ForeignKey(Unit, on_delete=models.CASCADE,
+                             related_name='features', verbose_name='الوحدة')
+    label = models.CharField(max_length=100, verbose_name='الميزة',
+                             help_text='مثال: التشطيب، الإطلالة، الموقع')
+    value = models.CharField(max_length=200, verbose_name='القيمة',
+                             help_text='مثال: سوبر لوكس، بحري، الحي الأول')
+    icon = models.CharField(max_length=30, default='bi-star', verbose_name='الأيقونة',
+                            choices=ICON_CHOICES)
+    order = models.PositiveIntegerField(default=0, verbose_name='الترتيب')
+
+    class Meta:
+        verbose_name = 'ميزة وحدة'
+        verbose_name_plural = 'مميزات الوحدات'
+        ordering = ['order', 'id']
+
+    def __str__(self):
+        return f'{self.unit} - {self.label}: {self.value}'
+

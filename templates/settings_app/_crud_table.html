@@ -1,0 +1,58 @@
+<!-- Generic CRUD table partial for settings tabs -->
+{# Usage: include "settings_app/_crud_table.html" with title=X items=Y add_url=Z edit_url_name=E delete_url_name=D form=F cols="col1,col2" field_names="f1,f2" #}
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">{{ title }}</h6>
+        <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#add{{ title|slugify }}Modal">
+            <i class="bi bi-plus me-1"></i>إضافة
+        </button>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    {% for col in cols|default:""|make_list %}
+                    <!-- Handled by JS below -->
+                    {% endfor %}
+                    <th>الإجراءات</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                <tr>
+                    {% if has_color %}<td>{{ item.name_ar }}</td><td>{{ item.name }}</td><td><span style="display:inline-block;width:20px;height:20px;border-radius:4px;background:{{ item.color }};"></span></td>{% if item.order is not None %}<td>{{ item.order }}</td>{% endif %}{% else %}<td>{{ item.name_ar }}</td><td>{{ item.name }}</td>{% endif %}
+                    <td>{% if item.is_active %}<i class="bi bi-check-circle text-success"></i>{% else %}<i class="bi bi-x-circle text-danger"></i>{% endif %}</td>
+                    <td>
+                        <form method="POST" action="{% url delete_url_name item.pk %}" style="display:inline;"
+                              onsubmit="return confirm('هل أنت متأكد من الحذف؟')">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash3"></i></button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="10" class="text-center text-muted py-3">لا توجد بيانات</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add Modal -->
+<div class="modal fade" id="add{{ title|slugify }}Modal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="POST" action="{% url add_url %}">
+            {% csrf_token %}
+            <div class="modal-content">
+                <div class="modal-header"><h6 class="modal-title">إضافة {{ title }}</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body">
+                    {% for field in form %}
+                    <div class="mb-2">{{ field.label_tag }} {{ field }}</div>
+                    {% endfor %}
+                </div>
+                <div class="modal-footer"><button type="submit" class="btn btn-primary">حفظ</button></div>
+            </div>
+        </form>
+    </div>
+</div>

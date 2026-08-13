@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block breadcrumb %}
+<a href="{% url 'request_list' %}">طلبات العملاء</a> <i class="bi bi-chevron-left mx-1" style="font-size:0.8em;color:var(--neutral-400);"></i> 
+{{ title }}
+{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1 class="page-header__title">{{ title }}</h1>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    
+                    <h5 class="fw-bold mb-3 fs-6">معلومات العميل والطلب</h5>
+                    <div class="row mb-4">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">العميل <span class="text-danger">*</span></label>
+                            {{ form.lead }}
+                            {% if form.lead.errors %}<div class="text-danger mt-1 fs-sm">{{ form.lead.errors.0 }}</div>{% endif %}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">حالة الطلب <span class="text-danger">*</span></label>
+                            {{ form.status }}
+                            {% if form.status.errors %}<div class="text-danger mt-1 fs-sm">{{ form.status.errors.0 }}</div>{% endif %}
+                        </div>
+                        <div class="col-12 mb-3">
+                            <label class="form-label">وصف الطلب بالتفصيل <span class="text-danger">*</span></label>
+                            {{ form.description }}
+                            {% if form.description.errors %}<div class="text-danger mt-1 fs-sm">{{ form.description.errors.0 }}</div>{% endif %}
+                        </div>
+                    </div>
+                    
+                    <h5 class="fw-bold mb-3 fs-6">الميزانية (العملة الافتراضية)</h5>
+                    <div class="row mb-4">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">الحد الأدنى</label>
+                            {{ form.budget_min }}
+                            {% if form.budget_min.errors %}<div class="text-danger mt-1 fs-sm">{{ form.budget_min.errors.0 }}</div>{% endif %}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">الحد الأقصى</label>
+                            {{ form.budget_max }}
+                            {% if form.budget_max.errors %}<div class="text-danger mt-1 fs-sm">{{ form.budget_max.errors.0 }}</div>{% endif %}
+                        </div>
+                    </div>
+
+                    <h5 class="fw-bold mb-3 fs-6">المواصفات المفضلة</h5>
+                    <div class="row mb-4">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">أقل مساحة (متر مربع)</label>
+                            {{ form.preferred_area_min }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">أقصى مساحة (متر مربع)</label>
+                            {{ form.preferred_area_max }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">عدد الغرف</label>
+                            {{ form.preferred_bedrooms }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">المنطقة المفضلة</label>
+                            {{ form.preferred_location }}
+                        </div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label class="form-label">ملاحظات إضافية</label>
+                        {{ form.notes }}
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+                        <a href="{% url 'request_list' %}" class="btn btn-outline-custom">إلغاء</a>
+                        <button type="submit" class="btn btn-primary-custom">
+                            {% if is_create %}حفظ الطلب{% else %}تحديث الطلب{% endif %}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

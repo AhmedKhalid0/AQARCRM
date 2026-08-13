@@ -34,6 +34,8 @@
 
             {% if not is_create %}
             <div class="col-12"><div class="form-check">{{ form.is_active }}<label class="form-check-label" for="id_is_active">{{ form.is_active.label }}</label></div></div>
+            {% else %}
+            <div class="d-none">{{ form.is_active }}</div>
             {% endif %}
 
             <div class="col-12 d-flex gap-2 mt-4">

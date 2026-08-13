@@ -15,14 +15,14 @@ class ActivityForm(forms.ModelForm):
             'is_completed', 'outcome',
         ]
         widgets = {
-            'lead': forms.Select(attrs={'class': 'form-select'}),
+            'lead': forms.Select(attrs={'class': 'form-select searchable-select'}),
             'activity_type': forms.Select(attrs={'class': 'form-select'}),
             'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'عنوان النشاط'}),
             'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
             'scheduled_at': forms.DateTimeInput(attrs={
                 'class': 'form-control', 'type': 'datetime-local', 'dir': 'ltr',
             }),
-            'assigned_to': forms.Select(attrs={'class': 'form-select'}),
+            'assigned_to': forms.Select(attrs={'class': 'form-select searchable-select'}),
             'reminder_before': forms.NumberInput(attrs={
                 'class': 'form-control', 'dir': 'ltr', 'placeholder': 'دقائق',
             }),

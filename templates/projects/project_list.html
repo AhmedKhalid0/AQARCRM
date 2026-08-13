@@ -1,78 +1,331 @@
 {% extends 'base.html' %}
+{% load static %}
 {% block title %}المشاريع{% endblock %}
 {% block breadcrumb %}المشاريع{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* ── Dashboard Stats ── */
+    .dash-stat {
+        background: var(--card-bg);
+        border: 1px solid var(--card-border);
+        border-radius: var(--radius-lg);
+        padding: 1.25rem 1.5rem;
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        transition: all var(--transition-fast);
+    }
+    .dash-stat:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.08); }
+    .dash-stat__icon {
+        width: 48px; height: 48px;
+        border-radius: var(--radius-md);
+        display: flex; align-items: center; justify-content: center;
+        font-size: 1.3rem; color: #fff;
+    }
+    .dash-stat__value { font-size: 1.5rem; font-weight: 800; line-height: 1; }
+    .dash-stat__label { font-size: var(--fs-xs); color: var(--neutral-500); margin-top: 2px; }
+
+    /* ── Project Cards ── */
+    .project-card {
+        background: var(--card-bg);
+        border: 1px solid var(--card-border);
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+        transition: all 0.3s cubic-bezier(.25,.8,.25,1);
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+    }
+    .project-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 12px 40px rgba(99,102,241,0.12);
+        border-color: var(--primary-300);
+    }
+    .project-card__cover {
+        height: 180px;
+        background: linear-gradient(135deg, var(--primary-600), var(--accent-500));
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .project-card__cover img {
+        width: 100%; height: 100%;
+        object-fit: cover;
+    }
+    .project-card__cover-placeholder {
+        font-size: 3rem;
+        color: rgba(255,255,255,0.3);
+    }
+    .project-card__badge {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        background: rgba(0,0,0,0.5);
+        backdrop-filter: blur(8px);
+        color: #fff;
+        padding: 4px 10px;
+        border-radius: 50px;
+        font-size: 0.7rem;
+        font-weight: 600;
+    }
+    .project-card__files-badge {
+        position: absolute;
+        bottom: 12px;
+        right: 12px;
+        background: rgba(0,0,0,0.5);
+        backdrop-filter: blur(8px);
+        color: #fff;
+        padding: 4px 10px;
+        border-radius: 50px;
+        font-size: 0.7rem;
+    }
+    .project-card__body {
+        padding: 1.25rem;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+    }
+    .project-card__title {
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: var(--neutral-800);
+        margin-bottom: 4px;
+        text-decoration: none;
+    }
+    .project-card__title:hover { color: var(--primary-600); }
+    .project-card__location {
+        font-size: var(--fs-xs);
+        color: var(--neutral-500);
+        margin-bottom: 0.75rem;
+    }
+    .project-card__developer {
+        font-size: var(--fs-xs);
+        color: var(--neutral-400);
+        margin-bottom: 1rem;
+    }
+    .project-card__stats {
+        display: flex;
+        gap: 0;
+        margin-top: auto;
+        border-top: 1px solid var(--neutral-200);
+        padding-top: 0.75rem;
+    }
+    .project-card__stat {
+        flex: 1;
+        text-align: center;
+        padding: 0 0.25rem;
+    }
+    .project-card__stat + .project-card__stat {
+        border-right: 1px solid var(--neutral-200);
+    }
+    .project-card__stat-value {
+        font-size: 1.1rem;
+        font-weight: 800;
+    }
+    .project-card__stat-label {
+        font-size: 0.65rem;
+        color: var(--neutral-500);
+        margin-top: 2px;
+    }
+    .project-card__progress {
+        height: 4px;
+        background: var(--neutral-200);
+        border-radius: 2px;
+        margin-top: 0.75rem;
+        overflow: hidden;
+    }
+    .project-card__progress-bar {
+        height: 100%;
+        border-radius: 2px;
+        transition: width 0.6s ease;
+    }
+
+    /* ── Filter Chips ── */
+    .filter-chip {
+        display: inline-flex; align-items: center; gap: 4px;
+        padding: 6px 14px;
+        border-radius: 50px;
+        font-size: var(--fs-xs);
+        font-weight: 600;
+        border: 1px solid var(--neutral-300);
+        background: var(--card-bg);
+        color: var(--neutral-600);
+        text-decoration: none;
+        transition: all var(--transition-fast);
+    }
+    .filter-chip:hover, .filter-chip.active {
+        background: var(--primary-500);
+        color: #fff;
+        border-color: var(--primary-500);
+    }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="page-header">
     <div>
         <h1 class="page-header__title">المشاريع</h1>
-        <p class="page-header__subtitle">{{ projects.count }} مشروع</p>
+        <p class="page-header__subtitle">لوحة إدارة المشاريع العقارية</p>
     </div>
-    {% if request.user.profile.is_manager %}
-    <div class="page-header__actions">
+    <div class="page-header__actions d-flex gap-2">
+        {% if request.user.profile.is_manager %}
         <a href="{% url 'project_create' %}" class="btn btn-primary-custom">
-            <i class="bi bi-plus-lg me-1"></i> إضافة مشروع
+            <i class="bi bi-plus-lg me-1"></i> مشروع جديد
         </a>
-    </div>
-    {% endif %}
-</div>
-<div class="card">
-    <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
-        <form method="get" class="search-bar">
-            <i class="bi bi-search search-bar__icon"></i>
-            <input type="text" name="search" value="{{ search }}" class="form-control search-bar__input" placeholder="بحث بالاسم أو الموقع...">
-        </form>
-        <form method="get" class="d-flex gap-2">
-            {% if search %}<input type="hidden" name="search" value="{{ search }}">{% endif %}
-            <select name="ownership" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
-                <option value="">كل المشاريع</option>
-                <option value="own" {% if ownership == 'own' %}selected{% endif %}>مشاريعنا</option>
-                <option value="external" {% if ownership == 'external' %}selected{% endif %}>مشاريع خارجية</option>
-            </select>
-        </form>
-    </div>
-    <div class="card-body p-0">
-        {% if projects %}
-        <table class="data-table">
-            <thead>
-                <tr>
-                    <th>المشروع</th>
-                    <th>الموقع</th>
-                    <th>المطور</th>
-                    <th>الوحدات</th>
-                    <th>المتاحة</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for project in projects %}
-                <tr>
-                    <td>
-                        <a href="{% url 'project_detail' project.pk %}" class="fw-semibold">{{ project.name }}</a>
-                        {% if project.is_own_project %}<span class="badge bg-primary-subtle text-primary ms-1">شركتنا</span>{% endif %}
-                    </td>
-                    <td>{{ project.location }}</td>
-                    <td>{{ project.developer|default:"-" }}</td>
-                    <td>{{ project.total_units }}</td>
-                    <td><span class="text-success fw-semibold">{{ project.available_units }}</span></td>
-                    <td>
-                        <a href="{% url 'project_detail' project.pk %}" class="btn btn-sm btn-outline-custom">
-                            <i class="bi bi-eye"></i>
-                        </a>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-        {% else %}
-        <div class="empty-state">
-            <div class="empty-state__icon"><i class="bi bi-building"></i></div>
-            <div class="empty-state__title">لا يوجد مشاريع</div>
-            <div class="empty-state__text">ابدأ بإضافة مشروعك الأول</div>
-            {% if request.user.profile.is_manager %}
-            <a href="{% url 'project_create' %}" class="btn btn-primary-custom">إضافة مشروع</a>
-            {% endif %}
-        </div>
         {% endif %}
     </div>
 </div>
+
+<!-- ── Global Stats ── -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="dash-stat">
+            <div class="dash-stat__icon" style="background: linear-gradient(135deg, var(--primary-500), var(--primary-700));">
+                <i class="bi bi-building"></i>
+            </div>
+            <div>
+                <div class="dash-stat__value">{{ total_projects }}</div>
+                <div class="dash-stat__label">إجمالي المشاريع</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="dash-stat">
+            <div class="dash-stat__icon" style="background: linear-gradient(135deg, var(--accent-500), var(--accent-600));">
+                <i class="bi bi-houses"></i>
+            </div>
+            <div>
+                <div class="dash-stat__value">{{ total_all_units }}</div>
+                <div class="dash-stat__label">إجمالي الوحدات</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="dash-stat">
+            <div class="dash-stat__icon" style="background: linear-gradient(135deg, var(--success-500), var(--success-600));">
+                <i class="bi bi-check-circle"></i>
+            </div>
+            <div>
+                <div class="dash-stat__value text-success">{{ total_available }}</div>
+                <div class="dash-stat__label">وحدات متاحة</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="dash-stat">
+            <div class="dash-stat__icon" style="background: linear-gradient(135deg, var(--danger-500), var(--danger-600));">
+                <i class="bi bi-bag-check"></i>
+            </div>
+            <div>
+                <div class="dash-stat__value text-danger">{{ total_sold }}</div>
+                <div class="dash-stat__label">وحدات مباعة</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── Search & Filter ── -->
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4">
+    <form method="get" class="d-flex gap-2 align-items-center flex-wrap">
+        <div class="input-group" style="width: 280px;">
+            <span class="input-group-text"><i class="bi bi-search"></i></span>
+            <input type="text" name="search" value="{{ search }}" class="form-control" placeholder="بحث بالاسم أو الموقع...">
+        </div>
+        <a href="?ownership=" class="filter-chip {% if not ownership %}active{% endif %}">الكل</a>
+        <a href="?ownership=own{% if search %}&search={{ search }}{% endif %}" class="filter-chip {% if ownership == 'own' %}active{% endif %}">
+            <i class="bi bi-star-fill"></i> مشاريعنا
+        </a>
+        <a href="?ownership=external{% if search %}&search={{ search }}{% endif %}" class="filter-chip {% if ownership == 'external' %}active{% endif %}">
+            <i class="bi bi-share"></i> خارجية
+        </a>
+    </form>
+</div>
+
+<!-- ── Project Cards Grid ── -->
+{% if projects %}
+<div class="row g-4">
+    {% for project in projects %}
+    <div class="col-sm-6 col-lg-4 col-xl-3">
+        <div class="project-card">
+            <!-- Cover Image -->
+            <div class="project-card__cover">
+                {% with primary_img=project.images.all|first %}
+                {% if project.logo %}
+                    <img src="{{ project.logo.url }}" alt="{{ project.name }}">
+                {% elif primary_img %}
+                    <img src="{{ primary_img.image.url }}" alt="{{ project.name }}">
+                {% else %}
+                    <i class="bi bi-building project-card__cover-placeholder"></i>
+                {% endif %}
+                {% endwith %}
+                {% if project.is_own_project %}
+                <span class="project-card__badge"><i class="bi bi-star-fill me-1"></i>شركتنا</span>
+                {% endif %}
+                {% if project.files.count > 0 %}
+                <span class="project-card__files-badge">
+                    <i class="bi bi-paperclip me-1"></i>{{ project.files.count }} ملف
+                </span>
+                {% endif %}
+            </div>
+
+            <!-- Body -->
+            <div class="project-card__body">
+                <a href="{% url 'project_detail' project.pk %}" class="project-card__title">
+                    {{ project.name }}
+                </a>
+                <div class="project-card__location">
+                    <i class="bi bi-geo-alt me-1"></i>{{ project.location }}
+                </div>
+                {% if project.developer %}
+                <div class="project-card__developer">
+                    <i class="bi bi-person-workspace me-1"></i>{{ project.developer }}
+                </div>
+                {% endif %}
+
+                <!-- Unit Stats -->
+                <div class="project-card__stats">
+                    <div class="project-card__stat">
+                        <div class="project-card__stat-value text-primary">{{ project.total_units }}</div>
+                        <div class="project-card__stat-label">الوحدات</div>
+                    </div>
+                    <div class="project-card__stat">
+                        <div class="project-card__stat-value text-success">{{ project.available_units }}</div>
+                        <div class="project-card__stat-label">متاحة</div>
+                    </div>
+                    <div class="project-card__stat">
+                        <div class="project-card__stat-value text-danger">{{ project.sold_units }}</div>
+                        <div class="project-card__stat-label">مباعة</div>
+                    </div>
+                </div>
+
+                <!-- Sold Progress -->
+                {% if project.total_units > 0 %}
+                <div class="project-card__progress">
+                    {% widthratio project.sold_units project.total_units 100 as sold_pct %}
+                    {% widthratio project.available_units project.total_units 100 as avail_pct %}
+                    <div class="project-card__progress-bar" style="width: {{ sold_pct }}%; background: linear-gradient(90deg, var(--danger-500), var(--warning-500));"></div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card">
+    <div class="card-body text-center py-5">
+        <div style="font-size:3rem;color:var(--neutral-300);margin-bottom:1rem;"><i class="bi bi-building"></i></div>
+        <h5 class="text-neutral-500">لا يوجد مشاريع</h5>
+        <p class="text-neutral-400">ابدأ بإضافة مشروعك الأول</p>
+        {% if request.user.profile.is_manager %}
+        <a href="{% url 'project_create' %}" class="btn btn-primary-custom mt-2">
+            <i class="bi bi-plus-lg me-1"></i> إضافة مشروع
+        </a>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
 {% endblock %}

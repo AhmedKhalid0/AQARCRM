@@ -35,10 +35,10 @@ class UnitForm(forms.ModelForm):
                   'bedrooms', 'bathrooms', 'floor', 'view', 'description']
         widgets = {
             'unit_number': forms.TextInput(attrs={'class': 'form-control', 'dir': 'ltr'}),
-            'unit_type': forms.Select(attrs={'class': 'form-select'}),
-            'status': forms.Select(attrs={'class': 'form-select'}),
+            'unit_type': forms.Select(attrs={'class': 'form-select searchable-select'}),
+            'status': forms.Select(attrs={'class': 'form-select searchable-select'}),
             'area': forms.NumberInput(attrs={'class': 'form-control', 'dir': 'ltr', 'step': '0.01'}),
-            'price': forms.NumberInput(attrs={'class': 'form-control', 'dir': 'ltr', 'step': '0.01'}),
+            'price': forms.NumberInput(attrs={'class': 'form-control', 'dir': 'ltr', 'step': '1'}),
             'bedrooms': forms.NumberInput(attrs={'class': 'form-control', 'dir': 'ltr'}),
             'bathrooms': forms.NumberInput(attrs={'class': 'form-control', 'dir': 'ltr'}),
             'floor': forms.TextInput(attrs={'class': 'form-control', 'dir': 'ltr'}),

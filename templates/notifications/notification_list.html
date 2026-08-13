@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}الإشعارات{% endblock %}
+{% block breadcrumb %}الإشعارات{% endblock %}
+{% block content %}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="bi bi-bell me-2"></i>الإشعارات</h5>
+        <form method="POST" action="{% url 'notification_mark_all_read' %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm btn-outline-custom">
+                <i class="bi bi-check-all me-1"></i>تحديد الكل كمقروء
+            </button>
+        </form>
+    </div>
+    <div class="card-body p-0">
+        {% for notif in notifications %}
+        <a href="{% url 'notification_read' notif.pk %}"
+           class="d-block text-decoration-none px-4 py-3 border-bottom {% if not notif.is_read %}bg-primary bg-opacity-10{% endif %}"
+           style="transition:background 0.2s;">
+            <div class="d-flex align-items-start gap-3">
+                <div class="flex-shrink-0 mt-1">
+                    {% if notif.notification_type == 'lead_assigned' %}
+                    <i class="bi bi-person-plus fs-5 text-primary"></i>
+                    {% elif notif.notification_type == 'stage_changed' %}
+                    <i class="bi bi-arrow-left-right fs-5 text-warning"></i>
+                    {% elif notif.notification_type == 'activity_assigned' %}
+                    <i class="bi bi-calendar-check fs-5 text-success"></i>
+                    {% elif notif.notification_type == 'payment_due' %}
+                    <i class="bi bi-cash-coin fs-5 text-danger"></i>
+                    {% else %}
+                    <i class="bi bi-bell fs-5 text-muted"></i>
+                    {% endif %}
+                </div>
+                <div class="flex-grow-1">
+                    <div class="fw-semibold" style="color:var(--neutral-900);">{{ notif.title }}</div>
+                    <div class="text-muted" style="font-size:var(--fs-sm);">{{ notif.message }}</div>
+                    <div class="text-muted mt-1" style="font-size:var(--fs-xs);">
+                        <i class="bi bi-clock me-1"></i>{{ notif.created_at|timesince }} مضت
+                    </div>
+                </div>
+                {% if not notif.is_read %}
+                <span class="badge bg-primary" style="font-size:0.6rem;">جديد</span>
+                {% endif %}
+            </div>
+        </a>
+        {% empty %}
+        <div class="empty-state">
+            <div class="empty-state__icon"><i class="bi bi-bell-slash"></i></div>
+            <div class="empty-state__title">لا توجد إشعارات</div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

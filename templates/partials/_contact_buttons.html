@@ -1,0 +1,12 @@
+{# Contact buttons partial — use with: include "partials/_contact_buttons.html" with phone=lead.phone #}
+{% if phone %}
+<div class="d-inline-flex gap-1">
+    <a href="tel:{{ phone }}" class="btn btn-sm btn-outline-primary" title="اتصال">
+        <i class="bi bi-telephone-fill"></i>
+    </a>
+    <a href="https://wa.me/{{ phone|cut:'+' }}?text=أهلاً" target="_blank"
+       class="btn btn-sm btn-outline-success" title="واتساب">
+        <i class="bi bi-whatsapp"></i>
+    </a>
+</div>
+{% endif %}

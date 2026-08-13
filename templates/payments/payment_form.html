@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block breadcrumb %}
+<a href="{% url 'payment_list' %}">المدفوعات</a> <i class="bi bi-chevron-left mx-1" style="font-size:0.8em;color:var(--neutral-400);"></i> 
+{{ title }}
+{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1 class="page-header__title">{{ title }}</h1>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    
+                    <h5 class="fw-bold mb-3 fs-6">معلومات الدفعة الأساسية</h5>
+                    <div class="row mb-4">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">العميل <span class="text-danger">*</span></label>
+                            {{ form.lead }}
+                            {% if form.lead.errors %}<div class="text-danger mt-1 fs-sm">{{ form.lead.errors.0 }}</div>{% endif %}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">الوحدة <span class="text-danger">*</span></label>
+                            {{ form.unit }}
+                            {% if form.unit.errors %}<div class="text-danger mt-1 fs-sm">{{ form.unit.errors.0 }}</div>{% endif %}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">المبلغ <span class="text-danger">*</span></label>
+                            {{ form.amount }}
+                            {% if form.amount.errors %}<div class="text-danger mt-1 fs-sm">{{ form.amount.errors.0 }}</div>{% endif %}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">الحالة <span class="text-danger">*</span></label>
+                            {{ form.status }}
+                            {% if form.status.errors %}<div class="text-danger mt-1 fs-sm">{{ form.status.errors.0 }}</div>{% endif %}
+                        </div>
+                    </div>
+                    
+                    <h5 class="fw-bold mb-3 fs-6">تفاصيل وتواريخ الدفع</h5>
+                    <div class="row mb-4">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">نوع الدفعة (عربون، قسط...)</label>
+                            {{ form.payment_type }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">طريقة الدفع (كاش، تحويل...)</label>
+                            {{ form.payment_method }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">تاريخ الاستحقاق <span class="text-danger">*</span></label>
+                            {{ form.due_date }}
+                            {% if form.due_date.errors %}<div class="text-danger mt-1 fs-sm">{{ form.due_date.errors.0 }}</div>{% endif %}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">تاريخ الدفع الفعلي</label>
+                            {{ form.paid_date }}
+                        </div>
+                    </div>
+
+                    <h5 class="fw-bold mb-3 fs-6">معلومات إضافية</h5>
+                    <div class="row mb-4">
+                        <div class="col-12 mb-3">
+                            <label class="form-label">رقم الإيصال / المرجع</label>
+                            {{ form.receipt_number }}
+                        </div>
+                        <div class="col-12 mb-3">
+                            <label class="form-label">ملاحظات</label>
+                            {{ form.notes }}
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+                        <a href="{% url 'payment_list' %}" class="btn btn-outline-custom">إلغاء</a>
+                        <button type="submit" class="btn btn-primary-custom">
+                            {% if is_create %}تسجيل الدفعة{% else %}تحديث الدفعة{% endif %}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

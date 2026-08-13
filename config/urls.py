@@ -5,10 +5,14 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
+from apps.leads.views import check_phone_api
 
 urlpatterns = [
     # Django Admin
     path('admin/', admin.site.urls),
+
+    # i18n
+    path('i18n/', include('django.conf.urls.i18n')),
 
     # Web URLs
     path('', include('apps.accounts.urls')),
@@ -16,13 +20,23 @@ urlpatterns = [
     path('leads/', include('apps.leads.urls')),
     path('pipeline/', include('apps.pipeline.urls')),
     path('activities/', include('apps.activities.urls')),
+    path('requests/', include('apps.client_requests.urls')),
+    path('payments/', include('apps.payments.urls')),
+    path('reports/', include('apps.reports.urls')),
     path('settings/', include('apps.settings_app.urls')),
     path('audit/', include('apps.audit.urls')),
+    path('notifications/', include('apps.notifications.urls')),
 
     # API URLs
     path('api/v1/auth/', include('apps.accounts.api_urls')),
     path('api/v1/projects/', include('apps.projects.api_urls')),
     path('api/v1/settings/', include('apps.settings_app.api_urls')),
+    path('api/v1/leads/', include('apps.leads.api_urls')),
+    path('api/v1/pipeline/', include('apps.pipeline.api_urls')),
+    path('api/v1/activities/', include('apps.activities.api_urls')),
+
+    # Utility APIs
+    path('api/check-phone/', check_phone_api, name='check_phone_api'),
 ]
 
 # Serve media files in development

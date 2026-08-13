@@ -1,86 +1,97 @@
 {% extends 'base.html' %}
+{% load static %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/reports.css' %}">{% endblock %}
 {% block title %}لوحة التحكم{% endblock %}
 {% block breadcrumb %}لوحة التحكم{% endblock %}
 {% block content %}
 <!-- Welcome -->
-<div class="mb-4 text-end">
-    <h2 class="fw-bold">مرحباً {{ request.user.first_name }} 👋</h2>
-    <p class="text-muted">{{ today|date:"l, j F Y" }}</p>
+<div class="mb-4 d-flex justify-content-between align-items-start flex-wrap gap-3">
+    <div>
+        <h2 class="fw-bold mb-1">مرحباً {{ request.user.first_name }} 👋</h2>
+        <p class="text-muted mb-0">{{ today|date:"l, j F Y" }}</p>
+    </div>
+    {% if overdue_count > 0 %}
+    <a href="{% url 'activity_list' %}?status=overdue" class="d-flex align-items-center gap-2 px-3 py-2 rounded-3 text-decoration-none" style="background:#fef2f2;border:1px solid #fecaca;">
+        <i class="bi bi-exclamation-circle-fill text-danger"></i>
+        <span class="fw-bold text-danger">{{ overdue_count }}</span>
+        <span style="font-size:var(--fs-sm);color:var(--danger-600);">أنشطة متأخرة</span>
+    </a>
+    {% endif %}
 </div>
 
 <!-- Stats Cards -->
 <div class="row g-3 mb-4">
-    <div class="col-6 col-md-3">
-        <div class="stat-card">
-            <div class="stat-card__content">
-                <div class="stat-card__value">{{ total_projects }}</div>
-                <div class="stat-card__label">المشاريع</div>
-            </div>
-            <div class="stat-card__icon" style="color:var(--primary-500);background:var(--primary-50);">
-                <i class="bi bi-building"></i>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card kpi-card--primary">
+            <div class="kpi-card__icon"><i class="bi bi-people-fill"></i></div>
+            <div>
+                <div class="kpi-card__value">{{ total_leads|default:0 }}</div>
+                <div class="kpi-card__label">العملاء</div>
             </div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
-        <div class="stat-card">
-            <div class="stat-card__content">
-                <div class="stat-card__value">{{ total_units }}</div>
-                <div class="stat-card__label">الوحدات</div>
-            </div>
-            <div class="stat-card__icon" style="color:var(--accent-500);background:var(--accent-50);">
-                <i class="bi bi-house-door"></i>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card kpi-card--success">
+            <div class="kpi-card__icon"><i class="bi bi-trophy-fill"></i></div>
+            <div>
+                <div class="kpi-card__value">{{ won_count|default:0 }}</div>
+                <div class="kpi-card__label">صفقات رابحة</div>
             </div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
-        <div class="stat-card">
-            <div class="stat-card__content">
-                <div class="stat-card__value">{{ total_leads|default:0 }}</div>
-                <div class="stat-card__label">العملاء</div>
-            </div>
-            <div class="stat-card__icon" style="color:var(--success-500);background:#ecfdf5;">
-                <i class="bi bi-people-fill"></i>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card kpi-card--info">
+            <div class="kpi-card__icon"><i class="bi bi-percent"></i></div>
+            <div>
+                <div class="kpi-card__value">{{ conversion_rate|default:0 }}%</div>
+                <div class="kpi-card__label">نسبة التحويل</div>
             </div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
-        <div class="stat-card">
-            <div class="stat-card__content">
-                <div class="stat-card__value">{{ total_sales_agents }}</div>
-                <div class="stat-card__label">فريق المبيعات</div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card kpi-card--warning">
+            <div class="kpi-card__icon"><i class="bi bi-building"></i></div>
+            <div>
+                <div class="kpi-card__value">{{ total_projects }}</div>
+                <div class="kpi-card__label">المشاريع</div>
             </div>
-            <div class="stat-card__icon" style="color:var(--warning-600);background:#fffbeb;">
-                <i class="bi bi-person-badge"></i>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- Pipeline Donut Chart -->
+    <div class="col-lg-4">
+        <div class="chart-card h-100">
+            <div class="chart-card__header">
+                <h5 class="chart-card__title"><i class="bi bi-pie-chart me-2"></i>مراحل البيع</h5>
+                <a href="{% url 'pipeline' %}" class="btn btn-sm btn-outline-custom">Kanban</a>
+            </div>
+            <div class="chart-card__body">
+                <canvas id="stagePie" style="max-height:240px;"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Weekly Trend -->
+    <div class="col-lg-8">
+        <div class="row g-4">
+            <!-- Trend Chart -->
+            <div class="col-12">
+                <div class="chart-card">
+                    <div class="chart-card__header">
+                        <h5 class="chart-card__title"><i class="bi bi-graph-up me-2"></i>عملاء جدد (أسبوعي)</h5>
+                    </div>
+                    <div class="chart-card__body"><canvas id="weeklyLine" style="max-height:200px;"></canvas></div>
+                </div>
             </div>
         </div>
     </div>
 </div>
 
 <div class="row g-4">
-    <!-- Pipeline Overview -->
-    <div class="col-lg-4">
-        <div class="card h-100">
-            <div class="card-header d-flex align-items-center justify-content-between">
-                <h5 class="card-header__title"><i class="bi bi-kanban me-2"></i>مراحل البيع</h5>
-                <a href="{% url 'pipeline' %}" class="btn btn-sm btn-outline-custom">Kanban</a>
-            </div>
-            <div class="card-body">
-                {% for item in stage_data %}
-                <div class="d-flex align-items-center justify-content-between mb-3">
-                    <div class="d-flex align-items-center gap-2">
-                        <span style="width:10px;height:10px;border-radius:50%;background:{{ item.stage.color }};"></span>
-                        <span>{{ item.stage.name_ar }}</span>
-                    </div>
-                    <span class="fw-bold">{{ item.count }}</span>
-                </div>
-                {% endfor %}
-            </div>
-        </div>
-    </div>
-
-    <!-- Quick Actions + Today's Activities -->
+    <!-- Quick Actions -->
     <div class="col-lg-8">
-        <!-- Quick Actions -->
         <div class="card mb-4">
             <div class="card-header"><h5 class="card-header__title"><i class="bi bi-lightning me-2"></i>إجراءات سريعة</h5></div>
             <div class="card-body">
@@ -117,9 +128,9 @@
                     </div>
                     {% if request.user.profile.is_manager %}
                     <div class="col-6 col-md-4">
-                        <a href="{% url 'audit_log' %}" class="quick-action-card">
-                            <i class="bi bi-clock-history" style="font-size:1.5rem;color:var(--neutral-600);"></i>
-                            <span>سجل التغييرات</span>
+                        <a href="{% url 'reports_dashboard' %}" class="quick-action-card">
+                            <i class="bi bi-bar-chart-line" style="font-size:1.5rem;color:var(--danger-500);"></i>
+                            <span>التقارير</span>
                         </a>
                     </div>
                     {% endif %}
@@ -127,8 +138,38 @@
             </div>
         </div>
 
-        <!-- Today's Activities -->
-        <div class="card">
+        <!-- Recent Leads -->
+        {% if recent_leads %}
+        <div class="card mb-4">
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <h5 class="card-header__title"><i class="bi bi-clock-history me-2"></i>أحدث العملاء</h5>
+                <a href="{% url 'lead_list' %}" class="btn btn-sm btn-outline-custom">عرض الكل</a>
+            </div>
+            <div class="card-body p-0">
+                <table class="data-table">
+                    <thead><tr><th>العميل</th><th>المرحلة</th><th>المصدر</th><th>التاريخ</th><th></th></tr></thead>
+                    <tbody>
+                        {% for lead in recent_leads %}
+                        <tr>
+                            <td class="fw-semibold">{{ lead.full_name }}</td>
+                            <td>
+                                <span class="status-badge" style="background:{{ lead.current_stage.color }}15;color:{{ lead.current_stage.color }};">{{ lead.current_stage.name_ar }}</span>
+                            </td>
+                            <td style="font-size:var(--fs-xs);">{{ lead.source.name_ar|default:"—" }}</td>
+                            <td style="font-size:var(--fs-xs);color:var(--neutral-500);">{{ lead.created_at|timesince }} مضت</td>
+                            <td><a href="{% url 'lead_detail' lead.pk %}" class="btn btn-sm btn-outline-custom"><i class="bi bi-eye"></i></a></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Sidebar: Today's Activities -->
+    <div class="col-lg-4">
+        <div class="card h-100">
             <div class="card-header d-flex align-items-center justify-content-between">
                 <h5 class="card-header__title"><i class="bi bi-clock me-2"></i>أنشطة اليوم</h5>
                 <a href="{% url 'activity_list' %}" class="btn btn-sm btn-outline-custom">عرض الكل</a>
@@ -161,4 +202,28 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="{% static 'js/reports.js' %}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Stage pie chart
+    ReportCharts.createDonut('stagePie',
+        {{ stage_labels|safe }},
+        {{ stage_values|safe }},
+        {{ stage_colors|safe }}
+    );
+
+    // Weekly trend
+    var weeklyLabels = {{ weekly_labels|safe }};
+    var weeklyValues = {{ weekly_values|safe }};
+    if (weeklyLabels.length > 0) {
+        ReportCharts.createLine('weeklyLine', weeklyLabels,
+            [{ label: 'عملاء جدد', data: weeklyValues, color: '#6366f1' }]
+        );
+    }
+});
+</script>
 {% endblock %}

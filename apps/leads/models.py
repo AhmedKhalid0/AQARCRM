@@ -46,7 +46,10 @@ class Lead(models.Model):
                                             verbose_name='أكبر مساحة')
     preferred_bedrooms = models.PositiveIntegerField(null=True, blank=True, verbose_name='غرف النوم المفضلة')
     preferred_location = models.CharField(max_length=200, blank=True, verbose_name='الموقع المفضل')
+    monthly_income = models.DecimalField(max_digits=12, decimal_places=0, null=True, blank=True,
+                                         verbose_name='الدخل الشهري')
     notes = models.TextField(blank=True, verbose_name='ملاحظات')
+    loss_reason = models.TextField(blank=True, verbose_name='سبب الخسارة')
     is_active = models.BooleanField(default=True, verbose_name='نشط')
     created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True,
                                    related_name='created_leads', verbose_name='أضيف بواسطة')
@@ -65,3 +68,18 @@ class Lead(models.Model):
 
     def __str__(self):
         return self.full_name
+
+class LeadDocument(models.Model):
+    lead = models.ForeignKey(Lead, on_delete=models.CASCADE, related_name='documents')
+    title = models.CharField(max_length=200, verbose_name='اسم المستند')
+    file = models.FileField(upload_to='lead_documents/%Y/%m/', verbose_name='الملف')
+    uploaded_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+    
+    class Meta:
+        verbose_name = 'مستند العميل'
+        verbose_name_plural = 'مستندات العملاء'
+        ordering = ['-uploaded_at']
+        
+    def __str__(self):
+        return self.title

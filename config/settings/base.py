@@ -85,6 +85,7 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'django.template.context_processors.i18n',
                 'apps.settings_app.context_processors.system_settings',
+                'apps.notifications.context_processors.unread_notifications',
             ],
         },
     },
@@ -111,18 +112,24 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 # Internationalization
-LANGUAGE_CODE = config('LANGUAGE_CODE', default='ar')
-TIME_ZONE = 'Asia/Dubai'
-USE_I18N = True
-USE_L10N = True
-USE_TZ = True
+LANGUAGE_CODE = 'ar'
 
 LANGUAGES = [
-    ('ar', 'العربية'),
+    ('ar', 'Arabic'),
     ('en', 'English'),
 ]
 
-LOCALE_PATHS = [BASE_DIR / 'locale']
+LOCALE_PATHS = [
+    os.path.join(BASE_DIR, 'locale'),
+]
+
+TIME_ZONE = 'Asia/Dubai'
+USE_I18N = True
+USE_L10N = True
+USE_THOUSAND_SEPARATOR = True
+USE_TZ = True
+
+
 
 # Static files
 STATIC_URL = '/static/'

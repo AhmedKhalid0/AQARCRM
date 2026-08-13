@@ -1,0 +1,277 @@
+/* AQAR CRM - Reports Module Styles */
+
+/* ===== REPORT HEADER ===== */
+.report-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+.report-header__title {
+    font-size: var(--fs-2xl);
+    font-weight: 700;
+    color: var(--neutral-900);
+    margin: 0;
+}
+.report-header__subtitle {
+    font-size: var(--fs-sm);
+    color: var(--neutral-500);
+    margin: 0.25rem 0 0;
+}
+
+/* ===== KPI ROW ===== */
+.kpi-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.kpi-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--card-radius);
+    padding: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    box-shadow: var(--card-shadow);
+    transition: all var(--transition-base);
+    position: relative;
+    overflow: hidden;
+}
+.kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--card-shadow-hover);
+}
+.kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 4px;
+    height: 100%;
+    border-radius: 0 var(--card-radius) var(--card-radius) 0;
+}
+.kpi-card--primary::before { background: var(--primary-500); }
+.kpi-card--success::before { background: var(--success-500); }
+.kpi-card--warning::before { background: var(--warning-500); }
+.kpi-card--danger::before { background: var(--danger-500); }
+.kpi-card--info::before { background: var(--accent-500); }
+
+.kpi-card__icon {
+    width: 48px;
+    height: 48px;
+    border-radius: var(--radius-md);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    flex-shrink: 0;
+}
+.kpi-card--primary .kpi-card__icon { background: var(--primary-50); color: var(--primary-600); }
+.kpi-card--success .kpi-card__icon { background: #f0fdf4; color: var(--success-600); }
+.kpi-card--warning .kpi-card__icon { background: #fffbeb; color: var(--warning-600); }
+.kpi-card--danger .kpi-card__icon { background: #fef2f2; color: var(--danger-600); }
+.kpi-card--info .kpi-card__icon { background: #ecfeff; color: var(--accent-600); }
+
+.kpi-card__value {
+    font-size: var(--fs-2xl);
+    font-weight: 800;
+    color: var(--neutral-900);
+    line-height: 1;
+}
+.kpi-card__label {
+    font-size: var(--fs-xs);
+    color: var(--neutral-500);
+    margin-top: 0.25rem;
+}
+
+/* ===== CHART CARD ===== */
+.chart-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--card-radius);
+    box-shadow: var(--card-shadow);
+    overflow: hidden;
+    height: 100%;
+}
+.chart-card__header {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--neutral-100);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.chart-card__title {
+    font-size: var(--fs-base);
+    font-weight: 600;
+    color: var(--neutral-800);
+    margin: 0;
+}
+.chart-card__body {
+    padding: 1.25rem;
+    position: relative;
+}
+.chart-card__body canvas {
+    max-height: 320px;
+}
+
+/* ===== FUNNEL ===== */
+.funnel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 1rem;
+}
+.funnel__stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-sm);
+    color: #fff;
+    font-weight: 600;
+    font-size: var(--fs-sm);
+    text-align: center;
+    transition: all var(--transition-fast);
+    position: relative;
+}
+.funnel__stage:hover {
+    transform: scale(1.02);
+}
+.funnel__stage-label {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+.funnel__stage-count {
+    font-size: var(--fs-lg);
+    font-weight: 800;
+}
+.funnel__stage-name {
+    font-size: var(--fs-sm);
+    opacity: 0.9;
+}
+.funnel__dropoff {
+    font-size: var(--fs-xs);
+    color: var(--danger-500);
+    font-weight: 600;
+    text-align: center;
+    padding: 0.25rem 0;
+}
+
+/* ===== LEADERBOARD TABLE ===== */
+.leaderboard-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+.leaderboard-table thead th {
+    background: var(--neutral-50);
+    padding: 0.65rem 0.75rem;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--neutral-500);
+    border-bottom: 2px solid var(--neutral-200);
+    white-space: nowrap;
+}
+.leaderboard-table tbody td {
+    padding: 0.65rem 0.75rem;
+    font-size: var(--fs-sm);
+    border-bottom: 1px solid var(--neutral-100);
+    vertical-align: middle;
+}
+.leaderboard-table tbody tr:hover {
+    background: var(--neutral-50);
+}
+.leaderboard-table .rank-badge {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-full);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: var(--fs-xs);
+}
+.rank-badge--gold { background: #fef3c7; color: #92400e; }
+.rank-badge--silver { background: #f1f5f9; color: #475569; }
+.rank-badge--bronze { background: #fed7aa; color: #9a3412; }
+.rank-badge--default { background: var(--neutral-100); color: var(--neutral-600); }
+
+/* ===== REPORT FILTERS BAR ===== */
+.report-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+    margin-bottom: 1.5rem;
+    padding: 1rem 1.25rem;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--card-radius);
+}
+.report-filters__label {
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: var(--neutral-500);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+.report-filters .form-select,
+.report-filters .form-control {
+    font-size: var(--fs-sm);
+    min-width: 140px;
+    border-radius: var(--radius-sm);
+}
+.report-filters .btn-filter {
+    font-size: var(--fs-sm);
+    padding: 0.375rem 1rem;
+}
+
+/* ===== PROGRESS BAR ===== */
+.progress-bar-custom {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--neutral-100);
+    overflow: hidden;
+}
+.progress-bar-custom__fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width var(--transition-base);
+}
+
+/* ===== AGING TABLE ===== */
+.aging-badge {
+    padding: 0.2rem 0.6rem;
+    border-radius: 50px;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+}
+.aging-badge--30 { background: #fef3c7; color: #92400e; }
+.aging-badge--60 { background: #fed7aa; color: #9a3412; }
+.aging-badge--90 { background: #fecaca; color: #991b1b; }
+
+/* ===== PRINT ===== */
+@media print {
+    .sidebar, .top-navbar, .report-filters, .page-header__actions, .btn {
+        display: none !important;
+    }
+    .main-content {
+        margin: 0 !important;
+    }
+    .page-content {
+        padding: 0 !important;
+    }
+    .card, .chart-card, .kpi-card {
+        box-shadow: none !important;
+        border: 1px solid #ddd !important;
+        break-inside: avoid;
+    }
+}

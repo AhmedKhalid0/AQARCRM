@@ -1,17 +1,37 @@
 <div class="lead-card" data-lead-id="{{ lead.id }}">
-    <div class="lead-card__name">
-        <a href="{% url 'lead_detail' lead.pk %}">{{ lead.full_name }}</a>
+    <div class="d-flex align-items-start justify-content-between">
+        <div class="lead-card__name">
+            <a href="{% url 'lead_detail' lead.pk %}">{{ lead.full_name }}</a>
+        </div>
+        <div class="d-flex gap-1">
+            <a href="https://wa.me/{{ lead.phone|cut:'+' }}" target="_blank" title="واتساب"
+               style="width:22px;height:22px;border-radius:4px;background:#25D366;color:#fff;display:flex;align-items:center;justify-content:center;font-size:0.65rem;"
+               onclick="event.stopPropagation();">
+                <i class="bi bi-whatsapp"></i>
+            </a>
+            <a href="tel:{{ lead.phone }}" title="اتصال"
+               style="width:22px;height:22px;border-radius:4px;background:var(--primary-50);color:var(--primary-500);display:flex;align-items:center;justify-content:center;font-size:0.65rem;"
+               onclick="event.stopPropagation();">
+                <i class="bi bi-telephone"></i>
+            </a>
+        </div>
     </div>
     <div class="lead-card__meta">
         <i class="bi bi-telephone"></i>
         <span dir="ltr">{{ lead.phone }}</span>
     </div>
-    {% if lead.source %}
+    {% if lead.budget_min or lead.budget_max %}
+    <div class="lead-card__meta mt-1">
+        <i class="bi bi-wallet2" style="color:var(--success-500);"></i>
+        <span style="color:var(--success-600);font-weight:600;">
+            {{ lead.budget_min|floatformat:0|default:"?" }} - {{ lead.budget_max|floatformat:0|default:"?" }}
+        </span>
+    </div>
+    {% endif %}
+    {% if lead.source or lead.preferred_project %}
     <div class="lead-card__tags">
-        <span class="lead-card__tag">{{ lead.source.name_ar }}</span>
-        {% if lead.preferred_project %}
-        <span class="lead-card__tag">{{ lead.preferred_project.name }}</span>
-        {% endif %}
+        {% if lead.source %}<span class="lead-card__tag">{{ lead.source.name_ar }}</span>{% endif %}
+        {% if lead.preferred_project %}<span class="lead-card__tag">{{ lead.preferred_project.name }}</span>{% endif %}
     </div>
     {% endif %}
     <div class="lead-card__footer">
@@ -25,4 +45,9 @@
         {% endif %}
         <span style="font-size:0.65rem;color:var(--neutral-400);">{{ lead.created_at|timesince }} مضت</span>
     </div>
+    {% if lead.loss_reason and lead.current_stage.is_lost %}
+    <div style="margin-top:6px;padding:4px 8px;background:#fef2f2;border-radius:4px;font-size:0.65rem;color:var(--danger-600);">
+        <i class="bi bi-x-circle me-1"></i>{{ lead.loss_reason|truncatewords:10 }}
+    </div>
+    {% endif %}
 </div>

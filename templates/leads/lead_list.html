@@ -8,6 +8,7 @@
         <p class="page-header__subtitle">{{ total_count }} عميل</p>
     </div>
     <div class="page-header__actions">
+        <a href="{% url 'lead_export' %}" class="btn btn-outline-success"><i class="bi bi-file-earmark-excel me-1"></i>تصدير</a>
         <a href="{% url 'pipeline' %}" class="btn btn-outline-custom"><i class="bi bi-kanban me-1"></i>Kanban</a>
         <a href="{% url 'lead_create' %}" class="btn btn-primary-custom"><i class="bi bi-plus-lg me-1"></i>إضافة عميل</a>
     </div>
@@ -26,6 +27,14 @@
                 <option value="{{ s.id }}" {% if stage_filter == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name_ar }}</option>
                 {% endfor %}
             </select>
+            {% if is_manager %}
+            <select name="assigned" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                <option value="">كل البائعين</option>
+                {% for a in agents %}
+                <option value="{{ a.id }}" {% if assigned_filter == a.id|stringformat:"s" %}selected{% endif %}>{{ a.get_full_name }}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
             <select name="source" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
                 <option value="">كل المصادر</option>
                 {% for s in sources %}
@@ -38,40 +47,50 @@
         {% if leads %}
         <table class="data-table">
             <thead>
-                <tr>
-                    <th>العميل</th>
-                    <th>الهاتف</th>
-                    <th>المرحلة</th>
-                    <th>المصدر</th>
-                    <th>البائع</th>
-                    <th>التاريخ</th>
-                    <th></th>
-                </tr>
+                <tr><th>العميل</th><th>الهاتف</th><th>المرحلة</th><th>المصدر</th><th>البائع</th><th>التاريخ</th><th>إجراءات</th></tr>
             </thead>
             <tbody>
                 {% for lead in leads %}
-                <tr>
+                <tr id="lead-row-{{ lead.pk }}">
                     <td>
                         <a href="{% url 'lead_detail' lead.pk %}" class="fw-semibold">{{ lead.full_name }}</a>
+                        {% if lead.loss_reason and lead.current_stage.is_lost %}
+                        <div style="font-size:var(--fs-xs);color:var(--danger-500);margin-top:2px;">
+                            <i class="bi bi-exclamation-circle me-1"></i>{{ lead.loss_reason|truncatewords:8 }}
+                        </div>
+                        {% endif %}
                     </td>
-                    <td dir="ltr">{{ lead.phone }}</td>
+                    <td dir="ltr">
+                        <div class="d-flex align-items-center gap-2">
+                            <span>{{ lead.phone }}</span>
+                            {% include "partials/_contact_buttons.html" with phone=lead.phone %}
+                        </div>
+                    </td>
                     <td>
-                        <span class="status-badge" style="background-color: {{ lead.current_stage.color }}15; color: {{ lead.current_stage.color }};">
-                            {{ lead.current_stage.name_ar }}
-                        </span>
+                        <select class="form-select form-select-sm inline-stage-select"
+                                data-lead-id="{{ lead.pk }}"
+                                style="width:auto;min-width:120px;font-size:var(--fs-xs);border-color:{{ lead.current_stage.color }};color:{{ lead.current_stage.color }};font-weight:600;">
+                            {% for s in stages %}
+                            <option value="{{ s.id }}" data-color="{{ s.color }}" data-is-lost="{{ s.is_lost }}" {% if s == lead.current_stage %}selected{% endif %}>{{ s.name_ar }}</option>
+                            {% endfor %}
+                        </select>
                     </td>
-                    <td>{{ lead.source.name_ar|default:"-" }}</td>
+                    <td style="font-size:var(--fs-xs);">{{ lead.source.name_ar|default:"-" }}</td>
                     <td>
                         {% if lead.assigned_to %}
                         <div class="d-flex align-items-center gap-1">
                             <span class="lead-card__avatar" style="width:24px;height:24px;font-size:0.6rem;">{{ lead.assigned_to.first_name|first }}</span>
-                            {{ lead.assigned_to.get_full_name }}
+                            <span style="font-size:var(--fs-xs);">{{ lead.assigned_to.get_full_name }}</span>
                         </div>
                         {% else %}-{% endif %}
                     </td>
                     <td style="font-size:var(--fs-xs);color:var(--neutral-500);">{{ lead.created_at|date:"Y/m/d" }}</td>
                     <td>
-                        <a href="{% url 'lead_detail' lead.pk %}" class="btn btn-sm btn-outline-custom"><i class="bi bi-eye"></i></a>
+                        <div class="d-flex gap-1">
+                            <a href="https://wa.me/{{ lead.phone|cut:'+' }}" target="_blank" class="btn btn-sm" style="background:#25D366;color:#fff;padding:2px 6px;" title="واتساب"><i class="bi bi-whatsapp"></i></a>
+                            <a href="tel:{{ lead.phone }}" class="btn btn-sm btn-outline-custom" style="padding:2px 6px;" title="اتصال"><i class="bi bi-telephone"></i></a>
+                            <a href="{% url 'lead_detail' lead.pk %}" class="btn btn-sm btn-outline-custom" style="padding:2px 6px;" title="التفاصيل"><i class="bi bi-eye"></i></a>
+                        </div>
                     </td>
                 </tr>
                 {% endfor %}
@@ -87,4 +106,95 @@
         {% endif %}
     </div>
 </div>
+{% include 'components/_pagination.html' %}
+
+<!-- Loss Reason Modal -->
+<div class="modal fade" id="lossReasonModal" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title"><i class="bi bi-x-circle me-1"></i>سبب الخسارة</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size:var(--fs-sm);">يرجى إدخال سبب خسارة هذا العميل:</p>
+                <textarea id="lossReasonText" class="form-control" rows="3" placeholder="سبب الخسارة..." required></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-custom" data-bs-dismiss="modal" id="lossReasonCancel">إلغاء</button>
+                <button type="button" class="btn btn-danger" id="lossReasonSubmit"><i class="bi bi-check-lg me-1"></i>تأكيد</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value
+        || '{{ csrf_token }}';
+    const lossModal = new bootstrap.Modal(document.getElementById('lossReasonModal'));
+    let pendingSelect = null;
+    let pendingOriginalValue = null;
+
+    document.querySelectorAll('.inline-stage-select').forEach(select => {
+        select.addEventListener('change', function() {
+            const leadId = this.dataset.leadId;
+            const opt = this.options[this.selectedIndex];
+            const isLost = opt.dataset.isLost === 'True';
+
+            if (isLost) {
+                pendingSelect = this;
+                pendingOriginalValue = Array.from(this.options).findIndex(o => o.defaultSelected);
+                document.getElementById('lossReasonText').value = '';
+                lossModal.show();
+                return;
+            }
+
+            submitStageChange(leadId, this.value, '', this);
+        });
+    });
+
+    document.getElementById('lossReasonSubmit').addEventListener('click', function() {
+        if (!pendingSelect) return;
+        const reason = document.getElementById('lossReasonText').value.trim();
+        if (!reason) { document.getElementById('lossReasonText').classList.add('is-invalid'); return; }
+        submitStageChange(pendingSelect.dataset.leadId, pendingSelect.value, reason, pendingSelect);
+        lossModal.hide();
+    });
+
+    document.getElementById('lossReasonCancel').addEventListener('click', function() {
+        if (pendingSelect && pendingOriginalValue >= 0) pendingSelect.selectedIndex = pendingOriginalValue;
+    });
+
+    document.getElementById('lossReasonModal').addEventListener('hidden.bs.modal', function() {
+        if (pendingSelect && pendingOriginalValue >= 0) {
+            // Only revert if not submitted
+            const opt = pendingSelect.options[pendingSelect.selectedIndex];
+            if (opt.dataset.isLost === 'True' && !pendingSelect.dataset.submitted) {
+                pendingSelect.selectedIndex = pendingOriginalValue;
+            }
+        }
+        delete pendingSelect?.dataset?.submitted;
+    });
+
+    function submitStageChange(leadId, stageId, lossReason, selectEl) {
+        const body = new URLSearchParams({ stage_id: stageId, loss_reason: lossReason });
+        fetch(`/leads/${leadId}/inline-stage/`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': csrfToken, 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: body,
+        }).then(r => r.json()).then(data => {
+            if (data.ok) {
+                selectEl.style.borderColor = data.stage_color;
+                selectEl.style.color = data.stage_color;
+                selectEl.dataset.submitted = 'true';
+                // Reset defaultSelected
+                Array.from(selectEl.options).forEach(o => o.defaultSelected = o.selected);
+            }
+        });
+    }
+});
+</script>
 {% endblock %}

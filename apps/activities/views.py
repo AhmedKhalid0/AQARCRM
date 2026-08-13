@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import JsonResponse, HttpResponse
 from django.template.loader import render_to_string
+from django.core.paginator import Paginator
 from django.utils import timezone
 
 from .models import Activity, ActivityType
@@ -45,14 +46,40 @@ def activity_list_view(request):
     if type_filter:
         activities = activities.filter(activity_type_id=type_filter)
 
+    # Agent/salesman filter (for managers)
+    from django.contrib.auth.models import User
+    role = request.user.profile.role.name
+    is_manager = role in ('admin', 'sales_manager')
+    agent_filter = request.GET.get('agent', '')
+    agents = User.objects.filter(is_active=True).order_by('first_name') if is_manager else []
+    if agent_filter and is_manager:
+        activities = activities.filter(assigned_to_id=agent_filter)
+
     activity_types = ActivityType.objects.filter(is_active=True)
 
+    total_count = activities.count()
+    paginator = Paginator(activities, 25)
+    page_obj = paginator.get_page(request.GET.get('page'))
+
+    # Leads for quick-add dropdown
+    from apps.leads.models import Lead
+    if is_manager:
+        leads_qs = Lead.objects.filter(is_active=True).order_by('-created_at')[:100]
+    else:
+        leads_qs = Lead.objects.filter(is_active=True, assigned_to=request.user).order_by('-created_at')[:100]
+
     context = {
-        'activities': activities[:100],
+        'activities': page_obj,
+        'page_obj': page_obj,
         'activity_types': activity_types,
         'status': status,
         'type_filter': type_filter,
-        'total_count': activities.count(),
+        'agent_filter': agent_filter,
+        'agents': agents,
+        'is_manager': is_manager,
+        'total_count': total_count,
+        'now': timezone.now(),
+        'leads': leads_qs,
     }
     return render(request, 'activities/activity_list.html', context)
 
@@ -76,8 +103,7 @@ def activity_create_view(request):
             return redirect('activity_list')
     else:
         form = ActivityForm(lead_id=lead_id)
-        if request.user.profile.role.name == 'sales_agent':
-            form.fields['assigned_to'].initial = request.user
+        form.fields['assigned_to'].initial = request.user
 
     return render(request, 'activities/activity_form.html', {
         'form': form, 'title': 'إضافة نشاط', 'is_create': True,

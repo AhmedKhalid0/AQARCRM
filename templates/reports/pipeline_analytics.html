@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/reports.css' %}">{% endblock %}
+{% block title %}تحليل Pipeline{% endblock %}
+{% block breadcrumb %}<a href="{% url 'reports_dashboard' %}">التقارير</a> / تحليل Pipeline{% endblock %}
+{% block content %}
+<div class="report-header">
+    <div>
+        <h1 class="report-header__title"><i class="bi bi-funnel me-2"></i>تحليل مسار المبيعات</h1>
+        <p class="report-header__subtitle">تتبع تدفق العملاء عبر المراحل وتحديد الاختناقات</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'export_pipeline' %}" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-excel me-1"></i>تصدير Excel</a>
+        <button onclick="ReportCharts.printReport()" class="btn btn-outline-custom btn-sm"><i class="bi bi-printer me-1"></i>طباعة</button>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- Funnel Visualization -->
+    <div class="col-lg-5">
+        <div class="chart-card">
+            <div class="chart-card__header"><h5 class="chart-card__title">قمع المبيعات</h5></div>
+            <div class="chart-card__body">
+                <div class="funnel">
+                    {% for f in funnel %}
+                    <div class="funnel__stage" style="background:{{ f.stage.color }};width:{% widthratio forloop.revcounter funnel|length 100 %}%;min-width:160px;">
+                        <div class="funnel__stage-label">
+                            <span class="funnel__stage-count">{{ f.count }}</span>
+                            <span class="funnel__stage-name">{{ f.stage.name_ar }}</span>
+                        </div>
+                    </div>
+                    {% if f.dropoff %}
+                    <div class="funnel__dropoff">↓ {{ f.dropoff }}% انخفاض</div>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="col-lg-7">
+        <div class="row g-4">
+            <div class="col-12">
+                <div class="chart-card">
+                    <div class="chart-card__header"><h5 class="chart-card__title">توزيع العملاء على المراحل</h5></div>
+                    <div class="chart-card__body"><canvas id="funnelBar" style="max-height:220px;"></canvas></div>
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="chart-card">
+                    <div class="chart-card__header"><h5 class="chart-card__title">متوسط الأيام في كل مرحلة</h5></div>
+                    <div class="chart-card__body"><canvas id="durationBar" style="max-height:220px;"></canvas></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Stale Leads -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="card-header__title"><i class="bi bi-exclamation-triangle text-warning me-2"></i>عملاء متوقفون (أكثر من 7 أيام بدون تحديث)</h5>
+        <span class="badge bg-warning text-dark">{{ stale_leads|length }}</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>العميل</th>
+                        <th>المرحلة الحالية</th>
+                        <th>البائع</th>
+                        <th>آخر تحديث</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for lead in stale_leads %}
+                    <tr>
+                        <td class="fw-semibold">{{ lead.full_name }}</td>
+                        <td>
+                            <span class="status-badge" style="background:{{ lead.current_stage.color }}20;color:{{ lead.current_stage.color }};">
+                                {{ lead.current_stage.name_ar }}
+                            </span>
+                        </td>
+                        <td>{{ lead.assigned_to.get_full_name|default:"—" }}</td>
+                        <td style="font-size:var(--fs-xs);color:var(--neutral-500);">{{ lead.updated_at|timesince }} مضت</td>
+                        <td><a href="{% url 'lead_detail' lead.pk %}" class="btn btn-sm btn-outline-custom"><i class="bi bi-eye"></i></a></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5" class="text-center text-muted p-4">لا يوجد عملاء متوقفون 🎉</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="{% static 'js/reports.js' %}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    ReportCharts.createBar('funnelBar',
+        {{ funnel_labels|safe }},
+        [{ label: 'العملاء', data: {{ funnel_values|safe }} }]
+    );
+    ReportCharts.createBar('durationBar',
+        {{ duration_labels|safe }},
+        [{ label: 'الأيام', data: {{ duration_values|safe }}, color: '#f59e0b' }],
+        { horizontal: true }
+    );
+});
+</script>
+{% endblock %}

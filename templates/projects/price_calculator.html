@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+{% block title %}حاسبة الأسعار{% endblock %}
+{% block breadcrumb %}حاسبة الأسعار{% endblock %}
+{% block content %}
+<div class="row g-4">
+    <!-- Calculator Form -->
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header"><h5 class="mb-0"><i class="bi bi-calculator me-2"></i>حاسبة الأسعار</h5></div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">المشروع</label>
+                    <select id="calc_project" class="form-select searchable-select">
+                        <option value="">-- اختر المشروع --</option>
+                        {% for p in projects %}
+                        <option value="{{ p.id }}">{{ p.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">الوحدة</label>
+                    <select id="calc_unit" class="form-select" disabled>
+                        <option value="">-- اختر الوحدة --</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">السعر الأساسي</label>
+                    <input type="number" id="calc_price" class="form-control" placeholder="ادخل السعر يدوياً أو اختر وحدة">
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label">نوع الخصم</label>
+                        <select id="calc_discount_type" class="form-select form-select-sm">
+                            <option value="fixed">مبلغ ثابت</option>
+                            <option value="percentage">نسبة %</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label">قيمة الخصم</label>
+                        <input type="number" id="calc_discount" class="form-control form-control-sm" value="0">
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">خطة السداد</label>
+                    <select id="calc_plan" class="form-select" disabled>
+                        <option value="">-- اختر خطة السداد --</option>
+                    </select>
+                </div>
+                <button id="calc_btn" class="btn btn-primary w-100" onclick="calculatePrice()">
+                    <i class="bi bi-calculator me-1"></i> احسب
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results -->
+    <div class="col-lg-7">
+        <div id="calc_results" style="display:none;">
+            <!-- Summary Cards -->
+            <div class="row g-3 mb-4">
+                <div class="col-6 col-md-3">
+                    <div class="card text-center p-3">
+                        <div class="text-muted" style="font-size:var(--fs-xs);">السعر الأصلي</div>
+                        <div class="fw-bold fs-5 text-primary" id="res_original">0</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="card text-center p-3">
+                        <div class="text-muted" style="font-size:var(--fs-xs);">الخصم</div>
+                        <div class="fw-bold fs-5 text-danger" id="res_discount">0</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="card text-center p-3">
+                        <div class="text-muted" style="font-size:var(--fs-xs);">الإجمالي</div>
+                        <div class="fw-bold fs-5 text-success" id="res_total">0</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="card text-center p-3">
+                        <div class="text-muted" style="font-size:var(--fs-xs);">المقدم</div>
+                        <div class="fw-bold fs-5" style="color:var(--warning-600);" id="res_down">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Installments Table -->
+            <div class="card">
+                <div class="card-header"><h6 class="mb-0">جدول الأقساط</h6></div>
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>القسط</th>
+                                <th>المبلغ</th>
+                                <th>تاريخ الاستحقاق</th>
+                            </tr>
+                        </thead>
+                        <tbody id="res_installments"></tbody>
+                        <tfoot>
+                            <tr class="table-light fw-bold">
+                                <td colspan="2">الإجمالي</td>
+                                <td id="res_installments_total">0</td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Action Button -->
+            <div class="mt-3">
+                <a id="create_invoice_link" href="#" class="btn btn-success">
+                    <i class="bi bi-receipt me-1"></i> إنشاء فاتورة بهذه البيانات
+                </a>
+            </div>
+        </div>
+
+        <div id="calc_placeholder" class="card p-5 text-center text-muted">
+            <i class="bi bi-calculator fs-1 d-block mb-3"></i>
+            <h5>اختر المشروع والوحدة وخطة السداد</h5>
+            <p>ثم اضغط "احسب" لعرض تفاصيل الأقساط</p>
+        </div>
+    </div>
+</div>
+
+<script>
+const ALL_UNITS = {{ units_json|safe }};
+const ALL_PLANS = {{ plans_json|safe }};
+
+document.getElementById('calc_project').addEventListener('change', function() {
+    const pid = parseInt(this.value);
+    const unitSelect = document.getElementById('calc_unit');
+    const planSelect = document.getElementById('calc_plan');
+
+    // Filter units
+    unitSelect.innerHTML = '<option value="">-- اختر الوحدة --</option>';
+    ALL_UNITS.filter(u => u.project_id === pid).forEach(u => {
+        unitSelect.innerHTML += `<option value="${u.id}" data-price="${u.price}">${u.unit_number} - ${u.unit_type} - ${u.area}م² (${u.status})</option>`;
+    });
+    unitSelect.disabled = !pid;
+
+    // Filter plans
+    planSelect.innerHTML = '<option value="">-- اختر خطة السداد --</option>';
+    ALL_PLANS.filter(p => p.project_id === pid).forEach(p => {
+        planSelect.innerHTML += `<option value="${p.id}" data-dp-type="${p.down_payment_type}" data-dp-val="${p.down_payment_value}" data-num="${p.num_installments}" data-interval="${p.installment_interval_months}">${p.name_ar}</option>`;
+    });
+    planSelect.disabled = !pid;
+});
+
+document.getElementById('calc_unit').addEventListener('change', function() {
+    const opt = this.options[this.selectedIndex];
+    if (opt.dataset.price) {
+        document.getElementById('calc_price').value = parseInt(opt.dataset.price);
+    }
+});
+
+function formatNum(n) { return Math.round(n).toLocaleString('ar-EG'); }
+
+function calculatePrice() {
+    const price = parseInt(document.getElementById('calc_price').value) || 0;
+    const discountType = document.getElementById('calc_discount_type').value;
+    const discountVal = parseInt(document.getElementById('calc_discount').value) || 0;
+    const planSelect = document.getElementById('calc_plan');
+    const planOpt = planSelect.options[planSelect.selectedIndex];
+
+    if (!price) { alert('يرجى إدخال السعر'); return; }
+
+    // Calculate discount
+    let discount = discountType === 'percentage' ? Math.round(price * discountVal / 100) : discountVal;
+    let total = price - discount;
+
+    document.getElementById('res_original').textContent = formatNum(price);
+    document.getElementById('res_discount').textContent = formatNum(discount);
+    document.getElementById('res_total').textContent = formatNum(total);
+
+    // Calculate installments
+    const tbody = document.getElementById('res_installments');
+    tbody.innerHTML = '';
+
+    if (planOpt && planOpt.value) {
+        const dpType = planOpt.dataset.dpType;
+        const dpVal = parseFloat(planOpt.dataset.dpVal);
+        const numInst = parseInt(planOpt.dataset.num);
+        const interval = parseInt(planOpt.dataset.interval);
+
+        let downPayment = dpType === 'percentage' ? Math.round(total * dpVal / 100) : Math.round(dpVal);
+        document.getElementById('res_down').textContent = formatNum(downPayment);
+
+        let remaining = total - downPayment;
+        let instAmount = Math.floor(remaining / numInst);
+
+        // Down payment row
+        tbody.innerHTML += `<tr class="table-warning"><td>0</td><td>مقدم حجز</td><td>${formatNum(downPayment)}</td><td>اليوم</td></tr>`;
+
+        let runningTotal = downPayment;
+        const today = new Date();
+
+        for (let i = 1; i <= numInst; i++) {
+            let amt = (i === numInst) ? remaining - (instAmount * (numInst - 1)) : instAmount;
+            runningTotal += amt;
+            let dueDate = new Date(today);
+            dueDate.setMonth(dueDate.getMonth() + interval * i);
+            tbody.innerHTML += `<tr><td>${i}</td><td>قسط ${i}</td><td>${formatNum(amt)}</td><td>${dueDate.toLocaleDateString('ar-EG')}</td></tr>`;
+        }
+
+        document.getElementById('res_installments_total').textContent = formatNum(runningTotal);
+    } else {
+        document.getElementById('res_down').textContent = formatNum(total);
+        tbody.innerHTML += `<tr><td>1</td><td>دفعة كاملة</td><td>${formatNum(total)}</td><td>اليوم</td></tr>`;
+        document.getElementById('res_installments_total').textContent = formatNum(total);
+    }
+
+    // Update create invoice link
+    const unitId = document.getElementById('calc_unit').value;
+    const planId = planSelect.value;
+    let url = `/payments/create/?price=${total}&discount=${discountVal}&discount_type=${discountType}`;
+    if (unitId) url += `&unit=${unitId}`;
+    if (planId) url += `&plan=${planId}`;
+    document.getElementById('create_invoice_link').href = url;
+
+    document.getElementById('calc_results').style.display = 'block';
+    document.getElementById('calc_placeholder').style.display = 'none';
+}
+</script>
+{% endblock %}

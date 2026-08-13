@@ -15,6 +15,15 @@ def main():
             "available on your PYTHONPATH environment variable? Did you "
             "forget to activate a virtual environment?"
         ) from exc
+    # Patch for Python 3.14 copy() bug on Django Contexts
+    import django.template.context
+    def patched_context_copy(self):
+        duplicate = object.__new__(self.__class__)
+        duplicate.__dict__.update(self.__dict__)
+        duplicate.dicts = self.dicts[:]
+        return duplicate
+    django.template.context.BaseContext.__copy__ = patched_context_copy
+
     execute_from_command_line(sys.argv)
 
 

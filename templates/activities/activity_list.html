@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load tz %}
 {% block title %}الأنشطة{% endblock %}
 {% block breadcrumb %}الأنشطة{% endblock %}
 {% block content %}
@@ -9,25 +10,67 @@
     </div>
     <div class="page-header__actions">
         <a href="{% url 'calendar' %}" class="btn btn-outline-custom"><i class="bi bi-calendar3 me-1"></i>التقويم</a>
-        <a href="{% url 'activity_create' %}" class="btn btn-primary-custom"><i class="bi bi-plus-lg me-1"></i>إضافة نشاط</a>
+        <button class="btn btn-primary-custom" type="button" data-bs-toggle="collapse" data-bs-target="#quickAddPanel">
+            <i class="bi bi-plus-lg me-1"></i>إضافة نشاط
+        </button>
+    </div>
+</div>
+
+<!-- Quick Add Panel (Collapsible) -->
+<div class="collapse mb-3" id="quickAddPanel">
+    <div class="card">
+        <div class="card-header"><h6 class="card-header__title mb-0"><i class="bi bi-lightning me-1"></i>إضافة نشاط سريع</h6></div>
+        <div class="card-body">
+            <form id="activityQuickAddForm" class="row g-3 align-items-end">
+                {% csrf_token %}
+                <div class="col-md-2">
+                    <label class="form-label" style="font-size:var(--fs-xs);">نوع النشاط</label>
+                    <select name="activity_type" class="form-select form-select-sm" required>
+                        {% for at in activity_types %}
+                        <option value="{{ at.id }}">{{ at.name_ar }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" style="font-size:var(--fs-xs);">العنوان</label>
+                    <input type="text" name="title" class="form-control form-control-sm" placeholder="مثال: متابعة عبر الهاتف" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" style="font-size:var(--fs-xs);">الموعد</label>
+                    <input type="datetime-local" name="scheduled_at" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" style="font-size:var(--fs-xs);">العميل</label>
+                    <select name="lead" class="form-select form-select-sm searchable-select" required>
+                        <option value="">-- اختر عميل --</option>
+                        {% for l in leads %}
+                        <option value="{{ l.id }}">{{ l.full_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary-custom btn-sm w-100"><i class="bi bi-check-lg me-1"></i>إضافة</button>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
 
 <!-- Status Tabs -->
 <div class="d-flex gap-2 mb-4 flex-wrap">
-    <a href="?status=upcoming{% if type_filter %}&type={{ type_filter }}{% endif %}"
+    <a href="?status=upcoming{% if type_filter %}&type={{ type_filter }}{% endif %}{% if agent_filter %}&agent={{ agent_filter }}{% endif %}"
        class="btn {% if status == 'upcoming' %}btn-primary-custom{% else %}btn-outline-custom{% endif %} btn-sm">
         <i class="bi bi-clock me-1"></i>القادمة
     </a>
-    <a href="?status=overdue{% if type_filter %}&type={{ type_filter }}{% endif %}"
+    <a href="?status=overdue{% if type_filter %}&type={{ type_filter }}{% endif %}{% if agent_filter %}&agent={{ agent_filter }}{% endif %}"
        class="btn {% if status == 'overdue' %}btn-primary-custom{% else %}btn-outline-custom{% endif %} btn-sm">
         <i class="bi bi-exclamation-triangle me-1"></i>متأخرة
     </a>
-    <a href="?status=completed{% if type_filter %}&type={{ type_filter }}{% endif %}"
+    <a href="?status=completed{% if type_filter %}&type={{ type_filter }}{% endif %}{% if agent_filter %}&agent={{ agent_filter }}{% endif %}"
        class="btn {% if status == 'completed' %}btn-primary-custom{% else %}btn-outline-custom{% endif %} btn-sm">
         <i class="bi bi-check-circle me-1"></i>مكتملة
     </a>
-    <a href="?status=all{% if type_filter %}&type={{ type_filter }}{% endif %}"
+    <a href="?status=all{% if type_filter %}&type={{ type_filter }}{% endif %}{% if agent_filter %}&agent={{ agent_filter }}{% endif %}"
        class="btn {% if status == 'all' %}btn-primary-custom{% else %}btn-outline-custom{% endif %} btn-sm">
         الكل
     </a>
@@ -36,7 +79,7 @@
 <div class="card">
     <div class="card-header d-flex align-items-center justify-content-between">
         <h5 class="card-header__title"><i class="bi bi-list-check me-2"></i>الأنشطة</h5>
-        <form method="get">
+        <form method="get" class="d-flex gap-2 align-items-center">
             <input type="hidden" name="status" value="{{ status }}">
             <select name="type" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
                 <option value="">كل الأنواع</option>
@@ -44,18 +87,39 @@
                 <option value="{{ at.id }}" {% if type_filter == at.id|stringformat:"s" %}selected{% endif %}>{{ at.name_ar }}</option>
                 {% endfor %}
             </select>
+            {% if is_manager %}
+            <select name="agent" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                <option value="">كل الموظفين</option>
+                {% for a in agents %}
+                <option value="{{ a.id }}" {% if agent_filter == a.id|stringformat:"s" %}selected{% endif %}>{{ a.get_full_name }}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
         </form>
     </div>
     <div class="card-body p-0">
         {% if activities %}
         <table class="data-table">
             <thead>
-                <tr><th>النشاط</th><th>النوع</th><th>العميل</th><th>الموعد</th><th>المسؤول</th><th>الحالة</th><th></th></tr>
+                <tr><th style="width:40px;"></th><th>النشاط</th><th>النوع</th><th>العميل</th><th>الموعد</th><th>المسؤول</th><th>الحالة</th><th></th></tr>
             </thead>
             <tbody>
                 {% for act in activities %}
-                <tr>
-                    <td class="fw-semibold">{{ act.title }}</td>
+                <tr id="activity-row-{{ act.pk }}" class="{% if act.is_completed %}opacity-50{% endif %}">
+                    <!-- Inline Complete Checkbox -->
+                    <td class="text-center">
+                        {% if not act.is_completed %}
+                        <button class="btn btn-sm p-0 complete-activity-btn" data-activity-id="{{ act.pk }}" title="إتمام النشاط"
+                                style="width:24px;height:24px;border:2px solid var(--neutral-300);border-radius:50%;display:flex;align-items:center;justify-content:center;background:transparent;cursor:pointer;transition:all 0.2s;">
+                        </button>
+                        {% else %}
+                        <i class="bi bi-check-circle-fill" style="color:var(--success-500);font-size:1.1rem;"></i>
+                        {% endif %}
+                    </td>
+                    <td class="fw-semibold {% if act.is_completed %}text-decoration-line-through{% endif %}">
+                        {{ act.title }}
+                        {% if act.outcome %}<div style="font-size:var(--fs-xs);color:var(--neutral-500);text-decoration:none;"><i class="bi bi-chat-left-text me-1"></i>{{ act.outcome|truncatewords:10 }}</div>{% endif %}
+                    </td>
                     <td>
                         <span style="color:{{ act.activity_type.color }};">
                             <i class="bi {{ act.activity_type.icon }} me-1"></i>{{ act.activity_type.name_ar }}
@@ -63,11 +127,21 @@
                     </td>
                     <td>
                         {% if act.lead %}
-                        <a href="{% url 'lead_detail' act.lead.pk %}">{{ act.lead.full_name }}</a>
+                        <a href="{% url 'lead_detail' act.lead.pk %}" class="fw-semibold">{{ act.lead.full_name }}</a>
                         {% else %}-{% endif %}
                     </td>
-                    <td style="font-size:var(--fs-xs);">{{ act.scheduled_at|date:"Y/m/d H:i"|default:"-" }}</td>
-                    <td>{{ act.assigned_to.get_full_name|default:"-" }}</td>
+                    <td style="font-size:var(--fs-xs);">
+                        {{ act.scheduled_at|date:"Y/m/d H:i"|default:"-" }}
+                        {% if not act.is_completed and act.scheduled_at %}
+
+                            {% if act.scheduled_at < now %}
+                            <div style="color:var(--danger-500);font-weight:600;font-size:0.65rem;">
+                                <i class="bi bi-exclamation-triangle"></i> متأخر {{ act.scheduled_at|timesince }}
+                            </div>
+                            {% endif %}
+                        {% endif %}
+                    </td>
+                    <td style="font-size:var(--fs-xs);">{{ act.assigned_to.get_full_name|default:"-" }}</td>
                     <td>
                         {% if act.is_completed %}
                         <span class="status-badge status-badge--active">مكتمل</span>
@@ -79,6 +153,18 @@
                         <a href="{% url 'activity_update' act.pk %}" class="btn btn-sm btn-outline-custom"><i class="bi bi-pencil"></i></a>
                     </td>
                 </tr>
+                <!-- Inline outcome row (hidden by default) -->
+                {% if not act.is_completed %}
+                <tr id="outcome-row-{{ act.pk }}" style="display:none;">
+                    <td colspan="8" style="background:var(--success-50);padding:8px 16px;">
+                        <form class="d-flex gap-2 align-items-center outcome-form" data-activity-id="{{ act.pk }}">
+                            <input type="text" name="outcome" class="form-control form-control-sm" placeholder="نتيجة النشاط (اختياري)" style="max-width:400px;">
+                            <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-check-lg me-1"></i>تأكيد الإتمام</button>
+                            <button type="button" class="btn btn-sm btn-outline-custom cancel-outcome">إلغاء</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endif %}
                 {% endfor %}
             </tbody>
         </table>
@@ -91,4 +177,88 @@
         {% endif %}
     </div>
 </div>
+{% include 'components/_pagination.html' %}
 {% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const csrfToken = '{{ csrf_token }}';
+
+    // Complete activity buttons
+    document.querySelectorAll('.complete-activity-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const actId = this.dataset.activityId;
+            const outcomeRow = document.getElementById(`outcome-row-${actId}`);
+            if (outcomeRow) {
+                outcomeRow.style.display = '';
+                this.closest('tr').querySelector('td:nth-child(2)').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        });
+    });
+
+    // Cancel outcome
+    document.querySelectorAll('.cancel-outcome').forEach(btn => {
+        btn.addEventListener('click', function() {
+            this.closest('tr').style.display = 'none';
+        });
+    });
+
+    // Submit outcome form
+    document.querySelectorAll('.outcome-form').forEach(form => {
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const actId = this.dataset.activityId;
+            const outcome = this.querySelector('[name=outcome]').value;
+            const body = new URLSearchParams({ outcome: outcome });
+
+            fetch(`/activities/${actId}/complete/`, {
+                method: 'POST',
+                headers: { 'X-CSRFToken': csrfToken, 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body,
+            }).then(r => {
+                if (r.ok) {
+                    const row = document.getElementById(`activity-row-${actId}`);
+                    // Update the row
+                    row.classList.add('opacity-50');
+                    row.querySelector('td:first-child').innerHTML = '<i class="bi bi-check-circle-fill" style="color:var(--success-500);font-size:1.1rem;"></i>';
+                    row.querySelector('td:nth-child(2)').classList.add('text-decoration-line-through');
+                    const statusCell = row.querySelector('td:nth-child(7)');
+                    statusCell.innerHTML = '<span class="status-badge status-badge--active">مكتمل</span>';
+                    // Hide outcome row
+                    document.getElementById(`outcome-row-${actId}`).style.display = 'none';
+                    // Add outcome text
+                    if (outcome) {
+                        const titleCell = row.querySelector('td:nth-child(2)');
+                        titleCell.insertAdjacentHTML('beforeend', `<div style="font-size:var(--fs-xs);color:var(--neutral-500);text-decoration:none;"><i class="bi bi-chat-left-text me-1"></i>${outcome}</div>`);
+                    }
+                }
+            });
+        });
+    });
+
+    // ===== QUICK ADD FORM (AJAX) =====
+    const quickForm = document.getElementById('activityQuickAddForm');
+    if (quickForm) {
+        quickForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const leadId = this.querySelector('[name=lead]').value;
+            if (!leadId) { alert('يرجى اختيار عميل'); return; }
+            const formData = new FormData(this);
+            fetch(`/activities/quick-add/${leadId}/`, {
+                method: 'POST',
+                headers: { 'X-CSRFToken': csrfToken },
+                body: formData,
+            }).then(r => {
+                if (r.ok) {
+                    this.reset();
+                    bootstrap.Collapse.getInstance(document.getElementById('quickAddPanel'))?.hide();
+                    window.location.reload();
+                }
+            });
+        });
+    }
+});
+</script>
+{% endblock %}
+

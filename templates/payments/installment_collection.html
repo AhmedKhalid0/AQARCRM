@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}تحصيل الأقساط | AQAR CRM{% endblock %}
+
+{% block breadcrumb %}
+<span class="text-accent">تحصيل الأقساط</span>
+{% endblock %}
+
+{% block content %}
+<!-- Tabs -->
+<div class="card mb-4">
+    <div class="card-body p-2">
+        <ul class="nav nav-pills">
+            <li class="nav-item">
+                <a class="nav-link {% if tab == 'overdue' %}active{% endif %}" href="?tab=overdue">
+                    <i class="bi bi-exclamation-triangle me-1"></i> متأخرة
+                    {% if overdue_count %}<span class="badge bg-danger ms-1">{{ overdue_count }}</span>{% endif %}
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if tab == 'today' %}active{% endif %}" href="?tab=today">
+                    <i class="bi bi-calendar-check me-1"></i> اليوم
+                    {% if today_count %}<span class="badge bg-primary ms-1">{{ today_count }}</span>{% endif %}
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if tab == 'week' %}active{% endif %}" href="?tab=week">
+                    <i class="bi bi-calendar-week me-1"></i> هذا الأسبوع
+                    {% if week_count %}<span class="badge bg-warning ms-1">{{ week_count }}</span>{% endif %}
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if tab == 'upcoming' %}active{% endif %}" href="?tab=upcoming">
+                    <i class="bi bi-calendar-event me-1"></i> القادمة
+                </a>
+            </li>
+        </ul>
+    </div>
+</div>
+
+<!-- Installments Table -->
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>الفاتورة</th>
+                    <th>العميل</th>
+                    <th>المشروع / الوحدة</th>
+                    <th>القسط</th>
+                    <th>المبلغ</th>
+                    <th>الغرامات</th>
+                    <th>المدفوع</th>
+                    <th>المتبقي</th>
+                    <th>تاريخ الاستحقاق</th>
+                    <th>الحالة</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for inst in installments %}
+                <tr class="{% if inst.is_overdue %}table-danger{% endif %}">
+                    <td>
+                        <a href="{% url 'invoice_detail' pk=inst.invoice.pk %}" class="text-accent">
+                            {{ inst.invoice.invoice_number }}
+                        </a>
+                    </td>
+                    <td>
+                        {{ inst.invoice.lead.full_name }}
+                        {% include "partials/_contact_buttons.html" with phone=inst.invoice.lead.phone %}
+                    </td>
+                    <td>{{ inst.invoice.unit.project.name }} — {{ inst.invoice.unit.unit_number }}</td>
+                    <td>{{ inst.label }}</td>
+                    <td dir="ltr" class="text-end">{{ inst.amount|floatformat:0 }}</td>
+                    <td dir="ltr" class="text-end">
+                        {% if inst.penalty_amount %}
+                        <span class="text-danger fw-semibold">{{ inst.penalty_amount|floatformat:0 }}</span>
+                        {% else %}
+                        <span class="text-neutral-300">—</span>
+                        {% endif %}
+                    </td>
+                    <td dir="ltr" class="text-end text-success">{{ inst.paid_amount|floatformat:0 }}</td>
+                    <td dir="ltr" class="text-end text-danger fw-bold">{{ inst.total_remaining|floatformat:0 }}</td>
+                    <td>{{ inst.due_date|date:"Y/m/d" }}</td>
+                    <td>
+                        {% if inst.status == 'paid' %}
+                        <span class="badge bg-success">مدفوع</span>
+                        {% elif inst.status == 'partial' %}
+                        <span class="badge bg-warning">جزئي</span>
+                        {% elif inst.is_overdue %}
+                        <span class="badge bg-danger">متأخر</span>
+                        {% else %}
+                        <span class="badge bg-secondary">قيد الانتظار</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if inst.status != 'paid' %}
+                        <button class="btn btn-sm btn-accent"
+                                onclick="openPayModal({{ inst.pk }}, '{{ inst.label }}', {{ inst.remaining }})">
+                            <i class="bi bi-cash-coin"></i> دفع
+                        </button>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="10" class="text-center text-neutral-400 py-5">
+                        <i class="bi bi-check-circle fs-1 d-block mb-2 text-success"></i>
+                        لا توجد أقساط في هذه الفئة.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if page_obj.has_other_pages %}
+    <div class="card-footer d-flex justify-content-center">
+        <nav>
+            <ul class="pagination pagination-sm mb-0">
+                {% if page_obj.has_previous %}
+                <li class="page-item"><a class="page-link" href="?tab={{ tab }}&page={{ page_obj.previous_page_number }}">«</a></li>
+                {% endif %}
+                {% for num in page_obj.paginator.page_range %}
+                <li class="page-item {% if page_obj.number == num %}active{% endif %}">
+                    <a class="page-link" href="?tab={{ tab }}&page={{ num }}">{{ num }}</a>
+                </li>
+                {% endfor %}
+                {% if page_obj.has_next %}
+                <li class="page-item"><a class="page-link" href="?tab={{ tab }}&page={{ page_obj.next_page_number }}">»</a></li>
+                {% endif %}
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Payment Modal -->
+<div class="modal fade" id="payModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-cash-coin me-2"></i>تسجيل دفعة</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="payForm" method="POST" action="">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <p class="text-neutral-400" id="payModalLabel"></p>
+                    {% for field in pay_form %}
+                    <div class="mb-3">
+                        <label class="form-label">{{ field.label }}</label>
+                        {{ field }}
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-custom" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-accent">تأكيد الدفع</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function openPayModal(instPk, label, remaining) {
+    document.getElementById('payForm').action = '/payments/installment/' + instPk + '/pay/';
+    document.getElementById('payModalLabel').textContent = label + ' — المتبقي: ' + remaining.toLocaleString() + ' ج.م';
+    document.getElementById('id_pay_amount').max = remaining;
+    document.getElementById('id_pay_amount').value = remaining;
+    new bootstrap.Modal(document.getElementById('payModal')).show();
+}
+</script>
+{% endblock %}

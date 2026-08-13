@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/reports.css' %}">{% endblock %}
+{% block title %}تقارير الأنشطة{% endblock %}
+{% block breadcrumb %}<a href="{% url 'reports_dashboard' %}">التقارير</a> / تقارير الأنشطة{% endblock %}
+{% block content %}
+<div class="report-header">
+    <div>
+        <h1 class="report-header__title"><i class="bi bi-activity me-2"></i>تقارير الأنشطة</h1>
+        <p class="report-header__subtitle">تحليل إنتاجية الفريق ومعدلات إنجاز المهام</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'export_activities' %}" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-excel me-1"></i>تصدير Excel</a>
+        <button onclick="ReportCharts.printReport()" class="btn btn-outline-custom btn-sm"><i class="bi bi-printer me-1"></i>طباعة</button>
+    </div>
+</div>
+
+{% include 'reports/partials/_report_filters.html' %}
+
+<!-- KPI Cards -->
+<div class="kpi-row">
+    <div class="kpi-card kpi-card--primary">
+        <div class="kpi-card__icon"><i class="bi bi-list-check"></i></div>
+        <div>
+            <div class="kpi-card__value">{{ total_activities }}</div>
+            <div class="kpi-card__label">إجمالي الأنشطة</div>
+        </div>
+    </div>
+    <div class="kpi-card kpi-card--success">
+        <div class="kpi-card__icon"><i class="bi bi-check-circle-fill"></i></div>
+        <div>
+            <div class="kpi-card__value">{{ completed_activities }}</div>
+            <div class="kpi-card__label">مكتملة</div>
+        </div>
+    </div>
+    <div class="kpi-card kpi-card--danger">
+        <div class="kpi-card__icon"><i class="bi bi-exclamation-circle-fill"></i></div>
+        <div>
+            <div class="kpi-card__value">{{ overdue_activities }}</div>
+            <div class="kpi-card__label">متأخرة</div>
+        </div>
+    </div>
+    <div class="kpi-card kpi-card--info">
+        <div class="kpi-card__icon"><i class="bi bi-percent"></i></div>
+        <div>
+            <div class="kpi-card__value">{{ completion_rate }}%</div>
+            <div class="kpi-card__label">نسبة الإنجاز</div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-4">
+        <div class="chart-card">
+            <div class="chart-card__header"><h5 class="chart-card__title">الأنشطة حسب النوع</h5></div>
+            <div class="chart-card__body"><canvas id="typeDonut" style="max-height:260px;"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        <div class="chart-card">
+            <div class="chart-card__header"><h5 class="chart-card__title">اتجاه الأنشطة (أسبوعي)</h5></div>
+            <div class="chart-card__body"><canvas id="trendLine" style="max-height:260px;"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<!-- Agent Activity Chart -->
+<div class="row g-4 mb-4">
+    <div class="col-12">
+        <div class="chart-card">
+            <div class="chart-card__header"><h5 class="chart-card__title">الأنشطة لكل بائع (مكتملة vs معلقة)</h5></div>
+            <div class="chart-card__body"><canvas id="agentBar" style="max-height:300px;"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<!-- Agent Table -->
+<div class="card">
+    <div class="card-header"><h5 class="card-header__title"><i class="bi bi-table me-2"></i>تفاصيل أداء البائعين</h5></div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="leaderboard-table">
+                <thead>
+                    <tr>
+                        <th>البائع</th>
+                        <th>إجمالي</th>
+                        <th>مكتملة</th>
+                        <th>معلقة</th>
+                        <th>متأخرة</th>
+                        <th>نسبة الإنجاز</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in agent_data %}
+                    <tr>
+                        <td class="fw-semibold">{{ row.agent.full_name }}</td>
+                        <td>{{ row.total }}</td>
+                        <td><span class="text-success fw-bold">{{ row.completed }}</span></td>
+                        <td>{{ row.pending }}</td>
+                        <td>
+                            {% if row.overdue > 0 %}
+                            <span class="text-danger fw-bold">{{ row.overdue }}</span>
+                            {% else %}
+                            <span class="text-muted">0</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="progress-bar-custom" style="width:60px;">
+                                    <div class="progress-bar-custom__fill" style="width:{{ row.rate }}%;background:{% if row.rate >= 75 %}var(--success-500){% elif row.rate >= 50 %}var(--warning-500){% else %}var(--danger-500){% endif %};"></div>
+                                </div>
+                                <span class="fw-semibold" style="font-size:var(--fs-xs);">{{ row.rate }}%</span>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="text-center text-muted p-4">لا يوجد بائعين</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="{% static 'js/reports.js' %}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    ReportCharts.createDonut('typeDonut',
+        {{ type_labels|safe }}, {{ type_values|safe }}, {{ type_colors|safe }}
+    );
+    ReportCharts.createLine('trendLine',
+        {{ trend_labels|safe }},
+        [{ label: 'الأنشطة', data: {{ trend_values|safe }}, color: '#6366f1' }]
+    );
+    ReportCharts.createBar('agentBar',
+        {{ agent_names|safe }},
+        [
+            { label: 'مكتملة', data: {{ agent_completed|safe }}, color: '#22c55e' },
+            { label: 'معلقة', data: {{ agent_pending|safe }}, color: '#f59e0b' },
+        ],
+        { stacked: true }
+    );
+});
+</script>
+{% endblock %}

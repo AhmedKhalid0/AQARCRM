@@ -1,0 +1,153 @@
+{% extends 'base.html' %}
+{% block title %}طلب {{ req.lead.full_name }}{% endblock %}
+{% block breadcrumb %}
+<a href="{% url 'request_list' %}">طلبات العملاء</a>
+<i class="bi bi-chevron-left mx-1" style="font-size:0.8em;color:var(--neutral-400);"></i>
+<span class="text-accent">{{ req.lead.full_name }}</span>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">طلب {{ req.lead.full_name }}</h1>
+        <p class="page-header__subtitle">
+            <span class="badge" style="background:{{ req.status.color }};color:#fff;">{{ req.status.name_ar }}</span>
+            <span class="text-neutral-500 ms-2">{{ req.created_at|date:"Y/m/d H:i" }}</span>
+        </p>
+    </div>
+    <div class="page-header__actions">
+        <a href="{% url 'request_update' req.pk %}" class="btn btn-outline-custom">
+            <i class="bi bi-pencil me-1"></i>تعديل الطلب
+        </a>
+        <a href="{% url 'lead_detail' req.lead.pk %}" class="btn btn-primary-custom">
+            <i class="bi bi-person me-1"></i>ملف العميل
+        </a>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- Request Details -->
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="bi bi-clipboard-data me-2"></i>تفاصيل الطلب</h6>
+            </div>
+            <div class="card-body">
+                <table class="table table-sm mb-0">
+                    <tr>
+                        <td class="text-neutral-400" style="width:40%;">العميل</td>
+                        <td><a href="{% url 'lead_detail' req.lead.pk %}" class="fw-semibold">{{ req.lead.full_name }}</a></td>
+                    </tr>
+                    <tr>
+                        <td class="text-neutral-400">الوصف</td>
+                        <td>{{ req.description }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-neutral-400">نوع الوحدة</td>
+                        <td>{{ req.preferred_unit_type.name_ar|default:"غير محدد" }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-neutral-400">الميزانية</td>
+                        <td dir="ltr" class="text-end">
+                            {% if req.budget_min or req.budget_max %}
+                            {{ req.budget_min|default:0|floatformat:0 }} - {{ req.budget_max|default:"∞"|floatformat:0 }} ج.م
+                            {% else %}غير محددة{% endif %}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="text-neutral-400">المساحة</td>
+                        <td>
+                            {% if req.preferred_area_min or req.preferred_area_max %}
+                            {{ req.preferred_area_min|default:0|floatformat:0 }} - {{ req.preferred_area_max|default:"∞"|floatformat:0 }} م²
+                            {% else %}غير محددة{% endif %}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="text-neutral-400">غرف النوم</td>
+                        <td>{{ req.preferred_bedrooms|default:"غير محدد" }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-neutral-400">الموقع المفضل</td>
+                        <td>{{ req.preferred_location|default:"غير محدد" }}</td>
+                    </tr>
+                    {% if req.notes %}
+                    <tr>
+                        <td class="text-neutral-400">ملاحظات</td>
+                        <td>{{ req.notes }}</td>
+                    </tr>
+                    {% endif %}
+                    <tr>
+                        <td class="text-neutral-400">بواسطة</td>
+                        <td>{{ req.created_by.get_full_name|default:req.created_by.username }}</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Matched Units Summary -->
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h6 class="mb-0">
+                    <i class="bi bi-check2-square me-2"></i>الوحدات المتطابقة
+                    <span class="badge {% if matched_count > 0 %}bg-success{% else %}bg-secondary{% endif %} ms-2">{{ matched_count }}</span>
+                </h6>
+            </div>
+            <div class="card-body p-0">
+                {% if matched_units %}
+                <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>الوحدة</th>
+                            <th>المشروع</th>
+                            <th>النوع</th>
+                            <th>المساحة</th>
+                            <th>الغرف</th>
+                            <th>السعر</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for unit in matched_units %}
+                        <tr>
+                            <td class="fw-semibold">{{ unit.unit_number }}</td>
+                            <td>
+                                <a href="{% url 'project_detail' unit.project.pk %}">{{ unit.project.name }}</a>
+                            </td>
+                            <td>{{ unit.unit_type.name_ar }}</td>
+                            <td>{{ unit.area }} م²</td>
+                            <td>{{ unit.bedrooms }}</td>
+                            <td dir="ltr" class="text-end fw-bold">{{ unit.price|floatformat:0 }}</td>
+                            <td>
+                                <div class="d-flex gap-1">
+                                    <a href="{% url 'unit_detail' unit.pk %}" class="btn btn-sm btn-outline-custom" title="عرض الوحدة">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                    <a href="{% url 'invoice_create' %}?lead={{ req.lead.pk }}&unit={{ unit.pk }}&price={{ unit.price }}" 
+                                       class="btn btn-sm btn-accent" title="إنشاء فاتورة">
+                                        <i class="bi bi-receipt"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                </div>
+                {% else %}
+                <div class="text-center text-neutral-400 py-5">
+                    <i class="bi bi-search fs-1 d-block mb-2"></i>
+                    <h6>لا توجد وحدات متطابقة حالياً</h6>
+                    <p style="font-size:var(--fs-sm);">لم نجد وحدات متاحة تطابق معايير هذا الطلب.<br>جرب تعديل الطلب لتوسيع معايير البحث.</p>
+                    <a href="{% url 'request_update' req.pk %}" class="btn btn-outline-custom btn-sm mt-2">
+                        <i class="bi bi-pencil me-1"></i>تعديل المعايير
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

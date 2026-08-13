@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}الفواتير | AQAR CRM{% endblock %}
+
+{% block breadcrumb %}
+<span class="text-accent">الفواتير</span>
+{% endblock %}
+
+{% block content %}
+<!-- KPI Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card stats-card">
+            <div class="card-body text-center">
+                <div class="text-neutral-400 mb-1"><i class="bi bi-check-circle-fill text-success"></i> المحصّل</div>
+                <h3 class="mb-0 text-success">{{ total_collected|floatformat:0 }} <small class="fs-6">ج.م</small></h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card stats-card">
+            <div class="card-body text-center">
+                <div class="text-neutral-400 mb-1"><i class="bi bi-clock-fill text-warning"></i> المتبقي</div>
+                <h3 class="mb-0 text-warning">{{ total_remaining|floatformat:0 }} <small class="fs-6">ج.م</small></h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card stats-card">
+            <div class="card-body text-center">
+                <div class="text-neutral-400 mb-1"><i class="bi bi-exclamation-triangle-fill text-danger"></i> المتأخرات</div>
+                <h3 class="mb-0 text-danger">{{ total_overdue|floatformat:0 }} <small class="fs-6">ج.م</small></h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Actions Bar -->
+<div class="card mb-4">
+    <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{% url 'invoice_create' %}" class="btn btn-accent">
+                <i class="bi bi-plus-lg me-1"></i> إنشاء فاتورة
+            </a>
+            <!-- Status filter -->
+            <div class="btn-group">
+                <a href="{% url 'invoice_list' %}" class="btn btn-outline-custom {% if not status_filter %}active{% endif %}">الكل</a>
+                {% for val, label in status_choices %}
+                <a href="?status={{ val }}{% if search %}&search={{ search }}{% endif %}" 
+                   class="btn btn-outline-custom {% if status_filter == val %}active{% endif %}">{{ label }}</a>
+                {% endfor %}
+            </div>
+        </div>
+        <form method="GET" class="d-flex gap-2" style="min-width:250px;">
+            {% if status_filter %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
+            <input type="text" name="search" value="{{ search }}" class="form-control form-control-sm"
+                   placeholder="بحث بالاسم أو رقم الفاتورة أو الوحدة...">
+            <button class="btn btn-sm btn-outline-custom"><i class="bi bi-search"></i></button>
+        </form>
+    </div>
+</div>
+
+<!-- Invoice Table -->
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>رقم الفاتورة</th>
+                    <th>العميل</th>
+                    <th>الوحدة</th>
+                    <th>المشروع</th>
+                    <th>الإجمالي</th>
+                    <th>المحصّل</th>
+                    <th>المتبقي</th>
+                    <th>الحالة</th>
+                    <th>التاريخ</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for inv in invoices %}
+                <tr>
+                    <td><a href="{% url 'invoice_detail' pk=inv.pk %}" class="fw-bold text-decoration-none">{{ inv.invoice_number }}</a></td>
+                    <td>
+                        <a href="{% url 'lead_detail' inv.lead.pk %}" class="text-decoration-none">{{ inv.lead.full_name }}</a>
+                        {% include "partials/_contact_buttons.html" with phone=inv.lead.phone %}
+                    </td>
+                    <td><a href="{% url 'unit_detail' inv.unit.pk %}" class="text-decoration-none text-muted">{{ inv.unit.unit_number }}</a></td>
+                    <td><a href="{% url 'project_detail' inv.unit.project.pk %}" class="text-decoration-none text-muted">{{ inv.unit.project.name }}</a></td>
+                    <td dir="ltr" class="text-end" data-format-number>{{ inv.total_amount|floatformat:0 }}</td>
+                    <td dir="ltr" class="text-end text-success" data-format-number>{{ inv.paid_amount|floatformat:0 }}</td>
+                    <td dir="ltr" class="text-end text-danger" data-format-number>{{ inv.remaining_amount|floatformat:0 }}</td>
+                    <td>
+                        {% if inv.status == 'active' %}
+                        <span class="badge bg-primary">جارية</span>
+                        {% elif inv.status == 'completed' %}
+                        <span class="badge bg-success">مكتملة</span>
+                        {% elif inv.status == 'cancelled' %}
+                        <span class="badge bg-danger">ملغية</span>
+                        {% elif inv.status == 'transferred' %}
+                        <span class="badge bg-info">تم التنازل</span>
+                        {% elif inv.status == 'draft' %}
+                        <span class="badge bg-secondary">مسودة</span>
+                        {% endif %}
+                        {% if inv.total_amount > 0 and inv.status == 'active' %}
+                        <div class="progress mt-1" style="height:3px;width:60px;">
+                            {% widthratio inv.paid_amount inv.total_amount 100 as pct %}
+                            <div class="progress-bar bg-success" style="width:{{ pct }}%"></div>
+                        </div>
+                        {% endif %}
+                    </td>
+                    <td style="font-size:var(--fs-xs);">{{ inv.created_at|date:"Y/m/d" }}</td>
+                    <td>
+                        <a href="{% url 'invoice_detail' pk=inv.pk %}" class="btn btn-sm btn-outline-custom">
+                            <i class="bi bi-eye"></i>
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="10" class="text-center text-neutral-400 py-5">
+                        <i class="bi bi-receipt fs-1 d-block mb-2"></i>
+                        لا توجد فواتير بعد.
+                        <a href="{% url 'invoice_create' %}" class="d-block mt-2">إنشاء فاتورة جديدة</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if page_obj.has_other_pages %}
+    <div class="card-footer d-flex justify-content-center">
+        <nav>
+            <ul class="pagination pagination-sm mb-0">
+                {% if page_obj.has_previous %}
+                <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if search %}&search={{ search }}{% endif %}">«</a></li>
+                {% endif %}
+                {% for num in page_obj.paginator.page_range %}
+                <li class="page-item {% if page_obj.number == num %}active{% endif %}">
+                    <a class="page-link" href="?page={{ num }}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if search %}&search={{ search }}{% endif %}">{{ num }}</a>
+                </li>
+                {% endfor %}
+                {% if page_obj.has_next %}
+                <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if search %}&search={{ search }}{% endif %}">»</a></li>
+                {% endif %}
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,19 +1,246 @@
-"""Settings Views"""
-from django.shortcuts import render, redirect
+"""Settings Views — Full CRUD for all system settings + backup/restore."""
+from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.http import HttpResponse, JsonResponse, FileResponse
+from django.views.decorators.http import require_POST
 from apps.accounts.permissions import has_role
 from .models import SystemSettings, DynamicChoice, DynamicChoiceOption
+from .forms import (
+    SystemSettingsForm, StageForm, UnitTypeForm, UnitStatusForm,
+    LeadSourceForm, PaymentPlanTemplateForm, RequestStatusForm,
+)
+from apps.pipeline.models import Stage
+from apps.projects.models import UnitType, UnitStatus
+from apps.leads.models import LeadSource
+from apps.payments.models import PaymentPlanTemplate, PaymentStatus, PaymentType
+from apps.client_requests.models import RequestStatus
+from .backup import create_backup, restore_backup, get_backup_list, delete_backup
 
-@login_required
+
+def _admin_required(view_func):
+    """Decorator: require admin role."""
+    def wrapper(request, *args, **kwargs):
+        if not has_role(request.user, 'admin'):
+            messages.error(request, 'ليس لديك صلاحية الوصول.')
+            return redirect('dashboard')
+        return view_func(request, *args, **kwargs)
+    wrapper.__name__ = view_func.__name__
+    return login_required(wrapper)
+
+
+# ─── Main Dashboard ───────────────────────────────────────────────────────────
+
+@_admin_required
 def settings_dashboard_view(request):
-    if not has_role(request.user, 'admin'):
-        messages.error(request, 'ليس لديك صلاحية الوصول.')
-        return redirect('dashboard')
     sys_settings = SystemSettings.get_settings()
-    dynamic_choices = DynamicChoice.objects.prefetch_related('options').filter(is_active=True)
+    settings_form = SystemSettingsForm(instance=sys_settings)
+
     context = {
         'sys_settings': sys_settings,
-        'dynamic_choices': dynamic_choices,
+        'settings_form': settings_form,
+        'stages': Stage.objects.all().order_by('order'),
+        'unit_types': UnitType.objects.all().order_by('id'),
+        'unit_statuses': UnitStatus.objects.all().order_by('order'),
+        'lead_sources': LeadSource.objects.all().order_by('id'),
+        'payment_plans': PaymentPlanTemplate.objects.select_related('project').all(),
+        'request_statuses': RequestStatus.objects.all().order_by('order'),
+        'backups': get_backup_list(),
+        # Forms for creating new items
+        'stage_form': StageForm(),
+        'unit_type_form': UnitTypeForm(),
+        'unit_status_form': UnitStatusForm(),
+        'lead_source_form': LeadSourceForm(),
+        'payment_plan_form': PaymentPlanTemplateForm(),
+        'request_status_form': RequestStatusForm(),
     }
     return render(request, 'settings_app/settings_dashboard.html', context)
+
+
+# ─── System Settings ──────────────────────────────────────────────────────────
+
+@_admin_required
+def save_system_settings_view(request):
+    if request.method != 'POST':
+        return redirect('settings_dashboard')
+
+    sys_settings = SystemSettings.get_settings()
+    form = SystemSettingsForm(request.POST, request.FILES, instance=sys_settings)
+    if form.is_valid():
+        form.save()
+        messages.success(request, 'تم حفظ إعدادات النظام بنجاح.')
+    else:
+        messages.error(request, 'خطأ في حفظ الإعدادات.')
+    return redirect('settings_dashboard')
+
+
+# ─── Generic CRUD ─────────────────────────────────────────────────────────────
+
+def _generic_save(request, model_class, form_class, pk=None, success_msg='تم الحفظ بنجاح.'):
+    """Generic save for any settings model."""
+    instance = get_object_or_404(model_class, pk=pk) if pk else None
+    form = form_class(request.POST, instance=instance)
+    if form.is_valid():
+        form.save()
+        messages.success(request, success_msg)
+    else:
+        for field, errors in form.errors.items():
+            for error in errors:
+                messages.error(request, f'{error}')
+    return redirect('settings_dashboard')
+
+
+def _generic_delete(request, model_class, pk, success_msg='تم الحذف بنجاح.'):
+    """Generic delete for any settings model."""
+    obj = get_object_or_404(model_class, pk=pk)
+    try:
+        obj.delete()
+        messages.success(request, success_msg)
+    except Exception as e:
+        messages.error(request, f'لا يمكن الحذف — هناك بيانات مرتبطة: {e}')
+
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return JsonResponse({'status': 'ok'})
+    return redirect('settings_dashboard')
+
+
+# ─── Stage CRUD ───────────────────────────────────────────────────────────────
+
+@_admin_required
+def save_stage_view(request, pk=None):
+    if request.method != 'POST':
+        return HttpResponse(status=405)
+    return _generic_save(request, Stage, StageForm, pk, 'تم حفظ المرحلة بنجاح.')
+
+
+@_admin_required
+@require_POST
+def delete_stage_view(request, pk):
+    return _generic_delete(request, Stage, pk, 'تم حذف المرحلة بنجاح.')
+
+
+# ─── Unit Type CRUD ───────────────────────────────────────────────────────────
+
+@_admin_required
+def save_unit_type_view(request, pk=None):
+    if request.method != 'POST':
+        return HttpResponse(status=405)
+    return _generic_save(request, UnitType, UnitTypeForm, pk, 'تم حفظ نوع الوحدة بنجاح.')
+
+
+@_admin_required
+@require_POST
+def delete_unit_type_view(request, pk):
+    return _generic_delete(request, UnitType, pk, 'تم حذف نوع الوحدة بنجاح.')
+
+
+# ─── Unit Status CRUD ─────────────────────────────────────────────────────────
+
+@_admin_required
+def save_unit_status_view(request, pk=None):
+    if request.method != 'POST':
+        return HttpResponse(status=405)
+    return _generic_save(request, UnitStatus, UnitStatusForm, pk, 'تم حفظ حالة الوحدة بنجاح.')
+
+
+@_admin_required
+@require_POST
+def delete_unit_status_view(request, pk):
+    return _generic_delete(request, UnitStatus, pk, 'تم حذف حالة الوحدة بنجاح.')
+
+
+# ─── Lead Source CRUD ─────────────────────────────────────────────────────────
+
+@_admin_required
+def save_lead_source_view(request, pk=None):
+    if request.method != 'POST':
+        return HttpResponse(status=405)
+    return _generic_save(request, LeadSource, LeadSourceForm, pk, 'تم حفظ مصدر العميل بنجاح.')
+
+
+@_admin_required
+@require_POST
+def delete_lead_source_view(request, pk):
+    return _generic_delete(request, LeadSource, pk, 'تم حذف مصدر العميل بنجاح.')
+
+
+# ─── Payment Plan Template CRUD ───────────────────────────────────────────────
+
+@_admin_required
+def save_payment_plan_view(request, pk=None):
+    if request.method != 'POST':
+        return HttpResponse(status=405)
+    return _generic_save(request, PaymentPlanTemplate, PaymentPlanTemplateForm, pk,
+                         'تم حفظ قالب خطة السداد بنجاح.')
+
+
+@_admin_required
+@require_POST
+def delete_payment_plan_view(request, pk):
+    return _generic_delete(request, PaymentPlanTemplate, pk, 'تم حذف قالب خطة السداد بنجاح.')
+
+
+# ─── Request Status CRUD ──────────────────────────────────────────────────────
+
+@_admin_required
+def save_request_status_view(request, pk=None):
+    if request.method != 'POST':
+        return HttpResponse(status=405)
+    return _generic_save(request, RequestStatus, RequestStatusForm, pk,
+                         'تم حفظ حالة الطلب بنجاح.')
+
+
+@_admin_required
+@require_POST
+def delete_request_status_view(request, pk):
+    return _generic_delete(request, RequestStatus, pk, 'تم حذف حالة الطلب بنجاح.')
+
+
+# ─── Backup & Restore ─────────────────────────────────────────────────────────
+
+@_admin_required
+def backup_download_view(request):
+    """Create and download backup."""
+    try:
+        zip_path = create_backup()
+        return FileResponse(
+            open(zip_path, 'rb'),
+            as_attachment=True,
+            filename=f'aqar_backup_{__import__("datetime").datetime.now().strftime("%Y%m%d_%H%M%S")}.zip',
+        )
+    except Exception as e:
+        messages.error(request, f'خطأ في إنشاء النسخة الاحتياطية: {e}')
+        return redirect('settings_dashboard')
+
+
+@_admin_required
+@require_POST
+def backup_restore_view(request):
+    """Restore from uploaded backup ZIP."""
+    file = request.FILES.get('backup_file')
+    if not file:
+        messages.error(request, 'يرجى اختيار ملف النسخة الاحتياطية.')
+        return redirect('settings_dashboard')
+
+    if not file.name.endswith('.zip'):
+        messages.error(request, 'يجب أن يكون الملف بصيغة ZIP.')
+        return redirect('settings_dashboard')
+
+    try:
+        restore_backup(file)
+        messages.success(request, 'تمت الاستعادة بنجاح! يرجى إعادة تشغيل السيرفر.')
+    except Exception as e:
+        messages.error(request, f'خطأ في الاستعادة: {e}')
+
+    return redirect('settings_dashboard')
+
+
+@_admin_required
+@require_POST
+def backup_delete_view(request, filename):
+    """Delete a specific backup."""
+    if delete_backup(filename):
+        messages.success(request, 'تم حذف النسخة الاحتياطية.')
+    else:
+        messages.error(request, 'لم يتم العثور على الملف.')
+    return redirect('settings_dashboard')

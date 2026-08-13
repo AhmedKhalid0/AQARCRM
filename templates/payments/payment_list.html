@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+{% block title %}المدفوعات{% endblock %}
+{% block breadcrumb %}المدفوعات{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">سجل المدفوعات</h1>
+        <p class="page-header__subtitle">متابعة الدفعات والأقساط</p>
+    </div>
+    <div class="page-header__actions">
+        <a href="{% url 'payment_create' %}" class="btn btn-primary-custom"><i class="bi bi-plus-lg me-1"></i>تسجيل دفعة</a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <form method="get" class="search-bar">
+            <i class="bi bi-search search-bar__icon"></i>
+            <input type="text" name="search" value="{{ search }}" class="form-control search-bar__input" placeholder="بحث باسم العميل أو رقم الإيصال...">
+        </form>
+        <form method="get" class="d-flex gap-2 align-items-center flex-wrap">
+            {% if search %}<input type="hidden" name="search" value="{{ search }}">{% endif %}
+            <select name="status" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                <option value="">كل الحالات</option>
+                <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>معلق</option>
+                <option value="paid" {% if status_filter == 'paid' %}selected{% endif %}>مدفوع</option>
+                <option value="overdue" {% if status_filter == 'overdue' %}selected{% endif %}>متأخر</option>
+                <option value="cancelled" {% if status_filter == 'cancelled' %}selected{% endif %}>ملغي</option>
+            </select>
+        </form>
+    </div>
+    <div class="card-body p-0">
+        {% if payments %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>العميل / الوحدة</th>
+                    <th>المبلغ</th>
+                    <th>النوع / الطريقة</th>
+                    <th>تاريخ الاستحقاق</th>
+                    <th>الحالة</th>
+                    <th>رقم الإيصال</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for payment in payments %}
+                <tr>
+                    <td>
+                        <a href="{% url 'lead_detail' payment.lead.pk %}" class="fw-semibold">{{ payment.lead.full_name }}</a>
+                        <div class="text-muted" style="font-size:var(--fs-xs);">
+                            <a href="{% url 'project_detail' payment.unit.project.pk %}" class="text-muted">{{ payment.unit.project.name }}</a> - وحدة {{ payment.unit.unit_number }}
+                        </div>
+                    </td>
+                    <td class="fw-bold" style="color:var(--primary-600);">
+                        {{ payment.amount|floatformat:0 }}
+                    </td>
+                    <td>
+                        <div>{{ payment.payment_type|default:"-" }}</div>
+                        <div class="text-muted" style="font-size:var(--fs-xs);">{{ payment.payment_method|default:"-" }}</div>
+                    </td>
+                    <td>
+                        <div>{{ payment.due_date|date:"Y/m/d" }}</div>
+                        {% if payment.paid_date %}
+                        <div class="text-success" style="font-size:var(--fs-xs);">تم الدفع: {{ payment.paid_date|date:"Y/m/d" }}</div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if payment.status == 'pending' %}
+                        <span class="status-badge" style="background:#fffbeb;color:var(--warning-600);">معلق</span>
+                        {% elif payment.status == 'paid' %}
+                        <span class="status-badge status-badge--active">مدفوع</span>
+                        {% elif payment.status == 'overdue' %}
+                        <span class="status-badge" style="background:#fef2f2;color:var(--danger-600);">متأخر</span>
+                        {% else %}
+                        <span class="status-badge status-badge--inactive">ملغي</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-muted fs-sm">{{ payment.receipt_number|default:"-" }}</td>
+                    <td>
+                        <a href="{% url 'payment_update' payment.pk %}" class="btn btn-sm btn-outline-custom"><i class="bi bi-pencil"></i></a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-state__icon"><i class="bi bi-wallet2"></i></div>
+            <div class="empty-state__title">لا توجد مدفوعات</div>
+            <div class="empty-state__text">لم يتم تسجيل أي مدفوعات مطابقة للبحث</div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

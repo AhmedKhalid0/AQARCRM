@@ -1,0 +1,304 @@
+{% extends 'base.html' %}
+{% block title %}الوحدات العقارية{% endblock %}
+{% block breadcrumb %}المشاريع / الوحدات العقارية{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">الوحدات العقارية</h1>
+        <p class="page-header__subtitle">{{ total_count }} وحدة عقارية</p>
+    </div>
+    <div class="page-header__actions d-flex gap-2 align-items-center">
+        <!-- View Toggle -->
+        <div class="btn-group" role="group" id="viewToggle">
+            <button type="button" class="btn btn-sm btn-outline-custom active" data-view="cards" title="عرض البطاقات">
+                <i class="bi bi-grid-3x3-gap-fill"></i>
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-custom" data-view="table" title="عرض الجدول">
+                <i class="bi bi-list-ul"></i>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Stats Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="rounded-3 d-flex align-items-center justify-content-center" style="width:48px;height:48px;background:var(--primary-50);color:var(--primary-600);font-size:1.3rem;">
+                    <i class="bi bi-building"></i>
+                </div>
+                <div>
+                    <div class="fw-bold fs-4 lh-1">{{ total_count }}</div>
+                    <div class="text-muted" style="font-size:var(--fs-xs);">إجمالي الوحدات</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="rounded-3 d-flex align-items-center justify-content-center" style="width:48px;height:48px;background:#dcfce7;color:var(--success-600);font-size:1.3rem;">
+                    <i class="bi bi-check-circle"></i>
+                </div>
+                <div>
+                    <div class="fw-bold fs-4 lh-1 text-success">{{ available_count }}</div>
+                    <div class="text-muted" style="font-size:var(--fs-xs);">متاحة</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="rounded-3 d-flex align-items-center justify-content-center" style="width:48px;height:48px;background:#fef2f2;color:var(--danger-600);font-size:1.3rem;">
+                    <i class="bi bi-bag-check"></i>
+                </div>
+                <div>
+                    <div class="fw-bold fs-4 lh-1 text-danger">{{ sold_count }}</div>
+                    <div class="text-muted" style="font-size:var(--fs-xs);">مباعة</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="rounded-3 d-flex align-items-center justify-content-center" style="width:48px;height:48px;background:#fef9c3;color:var(--warning-600);font-size:1.3rem;">
+                    <i class="bi bi-bookmark-star"></i>
+                </div>
+                <div>
+                    <div class="fw-bold fs-4 lh-1 text-warning">{{ reserved_count }}</div>
+                    <div class="text-muted" style="font-size:var(--fs-xs);">محجوزة</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="card mb-4 border-0 shadow-sm">
+    <div class="card-body py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <form method="get" class="search-bar" style="max-width:320px;">
+            <i class="bi bi-search search-bar__icon"></i>
+            <input type="text" name="search" value="{{ search }}" class="form-control search-bar__input" placeholder="بحث برقم الوحدة أو المشروع...">
+        </form>
+        <form method="get" class="d-flex gap-2 flex-wrap align-items-center">
+            {% if search %}<input type="hidden" name="search" value="{{ search }}">{% endif %}
+            <select name="project" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                <option value="">كل المشاريع</option>
+                {% for p in projects %}
+                <option value="{{ p.id }}" {% if project_filter == p.id|stringformat:"i" %}selected{% endif %}>{{ p.name }}</option>
+                {% endfor %}
+            </select>
+            <select name="unit_type" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                <option value="">نوع الوحدة</option>
+                {% for t in unit_types %}
+                <option value="{{ t.id }}" {% if unit_type_filter == t.id|stringformat:"i" %}selected{% endif %}>{{ t.name_ar }}</option>
+                {% endfor %}
+            </select>
+            <select name="status" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                <option value="">حالة الوحدة</option>
+                {% for s in unit_statuses %}
+                <option value="{{ s.id }}" {% if status_filter == s.id|stringformat:"i" %}selected{% endif %}>{{ s.name_ar }}</option>
+                {% endfor %}
+            </select>
+        </form>
+    </div>
+</div>
+
+{% if units %}
+<!-- ====== CARD VIEW ====== -->
+<div id="viewCards" class="row g-3">
+    {% for unit in units %}
+    <div class="col-sm-6 col-lg-4 col-xl-3">
+        <div class="card h-100 border-0 shadow-sm unit-card" style="transition:all .2s ease;">
+            <!-- Status Ribbon -->
+            <div class="card-body pb-2">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                        <h6 class="mb-0 fw-bold">{{ unit.unit_number }}</h6>
+                        <small class="text-muted">{{ unit.project.name }}</small>
+                    </div>
+                    <span class="badge rounded-pill" style="background:{{ unit.status.color|default:'#6b7280' }};color:#fff;font-size:0.7rem;">
+                        {{ unit.status.name_ar|default:unit.status.name }}
+                    </span>
+                </div>
+
+                <!-- Details Grid -->
+                <div class="row g-0 text-center mb-3" style="font-size:var(--fs-xs);">
+                    <div class="col-4">
+                        <div class="border rounded-2 py-2 mx-1" style="background:var(--neutral-50);">
+                            <i class="bi bi-rulers d-block mb-1" style="color:var(--primary-500);"></i>
+                            <div class="fw-semibold">{% if unit.area %}{{ unit.area }} م²{% else %}—{% endif %}</div>
+                            <div class="text-muted" style="font-size:0.65rem;">المساحة</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="border rounded-2 py-2 mx-1" style="background:var(--neutral-50);">
+                            <i class="bi bi-door-open d-block mb-1" style="color:var(--accent-500);"></i>
+                            <div class="fw-semibold">{{ unit.bedrooms|default:"—" }}</div>
+                            <div class="text-muted" style="font-size:0.65rem;">غرف</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="border rounded-2 py-2 mx-1" style="background:var(--neutral-50);">
+                            <i class="bi bi-layers d-block mb-1" style="color:var(--warning-500);"></i>
+                            <div class="fw-semibold">{{ unit.floor|default:"—" }}</div>
+                            <div class="text-muted" style="font-size:0.65rem;">الطابق</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Type -->
+                <div class="d-flex align-items-center gap-2 mb-2" style="font-size:var(--fs-sm);">
+                    <i class="bi bi-house-door text-muted"></i>
+                    <span>{{ unit.unit_type.name_ar|default:"—" }}</span>
+                </div>
+
+                <!-- Price -->
+                <div class="d-flex align-items-center justify-content-between mt-auto pt-2" style="border-top:1px solid var(--neutral-100);">
+                    <div>
+                        {% if unit.price %}
+                        <span class="fw-bold" style="color:var(--primary-600);font-size:1.05rem;" dir="ltr">{{ unit.price|floatformat:0 }}</span>
+                        <span class="text-muted" style="font-size:var(--fs-xs);">{{ sys_currency_symbol }}</span>
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </div>
+                    <a href="{% url 'unit_detail' unit.pk %}" class="btn btn-sm btn-primary-custom" style="font-size:var(--fs-xs);">
+                        <i class="bi bi-eye me-1"></i>التفاصيل
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- ====== TABLE VIEW ====== -->
+<div id="viewTable" class="card border-0 shadow-sm" style="display:none;">
+    <div class="card-body p-0">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>رقم الوحدة</th>
+                    <th>المشروع</th>
+                    <th>النوع</th>
+                    <th>المساحة</th>
+                    <th>الغرف</th>
+                    <th>الطابق</th>
+                    <th>السعر</th>
+                    <th>الحالة</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for unit in units %}
+                <tr>
+                    <td><span class="fw-semibold">{{ unit.unit_number }}</span></td>
+                    <td>
+                        <a href="{% url 'project_detail' unit.project.pk %}" style="color:var(--primary-600);">
+                            {{ unit.project.name }}
+                        </a>
+                    </td>
+                    <td>{{ unit.unit_type.name_ar|default:"—" }}</td>
+                    <td>{% if unit.area %}{{ unit.area }} م²{% else %}—{% endif %}</td>
+                    <td>{{ unit.bedrooms|default:"—" }}</td>
+                    <td>{{ unit.floor|default:"—" }}</td>
+                    <td dir="ltr" class="text-end">
+                        {% if unit.price %}
+                        <span class="fw-semibold">{{ unit.price|floatformat:0 }}</span>
+                        <small class="text-muted">{{ sys_currency_symbol }}</small>
+                        {% else %}—{% endif %}
+                    </td>
+                    <td>
+                        <span class="badge" style="background:{{ unit.status.color|default:'#6b7280' }};color:#fff;">
+                            {{ unit.status.name_ar|default:unit.status.name }}
+                        </span>
+                    </td>
+                    <td>
+                        <a href="{% url 'unit_detail' unit.pk %}" class="btn btn-sm btn-outline-custom">
+                            <i class="bi bi-eye"></i>
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% else %}
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <div class="empty-state">
+            <div class="empty-state__icon"><i class="bi bi-houses"></i></div>
+            <div class="empty-state__title">لا توجد وحدات</div>
+            <div class="empty-state__text">لم يتم العثور على وحدات مطابقة للبحث الحالي</div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Pagination -->
+{% if page_obj.has_other_pages %}
+<nav class="mt-4 d-flex justify-content-center">
+    <ul class="pagination">
+        {% if page_obj.has_previous %}
+        <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search %}&search={{ search }}{% endif %}{% if project_filter %}&project={{ project_filter }}{% endif %}{% if unit_type_filter %}&unit_type={{ unit_type_filter }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}">‹</a></li>
+        {% endif %}
+        {% for num in page_obj.paginator.page_range %}
+            {% if page_obj.number == num %}
+            <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+            {% elif num > page_obj.number|add:"-3" and num < page_obj.number|add:"3" %}
+            <li class="page-item"><a class="page-link" href="?page={{ num }}{% if search %}&search={{ search }}{% endif %}{% if project_filter %}&project={{ project_filter }}{% endif %}{% if unit_type_filter %}&unit_type={{ unit_type_filter }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}">{{ num }}</a></li>
+            {% endif %}
+        {% endfor %}
+        {% if page_obj.has_next %}
+        <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search %}&search={{ search }}{% endif %}{% if project_filter %}&project={{ project_filter }}{% endif %}{% if unit_type_filter %}&unit_type={{ unit_type_filter }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}">›</a></li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const cardsView = document.getElementById('viewCards');
+    const tableView = document.getElementById('viewTable');
+    const toggleBtns = document.querySelectorAll('#viewToggle button');
+
+    // Restore saved preference
+    const saved = localStorage.getItem('aqar_units_view') || 'cards';
+    switchView(saved);
+
+    toggleBtns.forEach(btn => {
+        btn.addEventListener('click', function() {
+            switchView(this.dataset.view);
+        });
+    });
+
+    function switchView(view) {
+        localStorage.setItem('aqar_units_view', view);
+        toggleBtns.forEach(b => b.classList.remove('active'));
+        document.querySelector(`[data-view="${view}"]`)?.classList.add('active');
+
+        if (view === 'table') {
+            if (cardsView) cardsView.style.display = 'none';
+            if (tableView) tableView.style.display = 'block';
+        } else {
+            if (cardsView) cardsView.style.display = 'flex';
+            if (tableView) tableView.style.display = 'none';
+        }
+    }
+});
+</script>
+<style>
+.unit-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 25px rgba(0,0,0,.1) !important;
+}
+</style>
+{% endblock %}

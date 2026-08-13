@@ -1,7 +1,7 @@
 """Leads Forms"""
 from django import forms
 from django.contrib.auth.models import User
-from .models import Lead, LeadSource
+from .models import Lead, LeadSource, LeadDocument
 from apps.pipeline.models import Stage
 from apps.projects.models import Project, UnitType
 
@@ -14,7 +14,7 @@ class LeadForm(forms.ModelForm):
         fields = [
             'full_name', 'phone', 'phone_alt', 'email', 'national_id',
             'assigned_to', 'current_stage', 'source',
-            'budget_min', 'budget_max',
+            'budget_min', 'budget_max', 'monthly_income',
             'preferred_project', 'preferred_unit_type',
             'preferred_area_min', 'preferred_area_max',
             'preferred_bedrooms', 'preferred_location',
@@ -26,13 +26,14 @@ class LeadForm(forms.ModelForm):
             'phone_alt': forms.TextInput(attrs={'class': 'form-control', 'dir': 'ltr'}),
             'email': forms.EmailInput(attrs={'class': 'form-control', 'dir': 'ltr'}),
             'national_id': forms.TextInput(attrs={'class': 'form-control', 'dir': 'ltr'}),
-            'assigned_to': forms.Select(attrs={'class': 'form-select'}),
+            'assigned_to': forms.Select(attrs={'class': 'form-select searchable-select'}),
             'current_stage': forms.Select(attrs={'class': 'form-select'}),
-            'source': forms.Select(attrs={'class': 'form-select'}),
+            'source': forms.Select(attrs={'class': 'form-select searchable-select'}),
             'budget_min': forms.NumberInput(attrs={'class': 'form-control', 'dir': 'ltr'}),
             'budget_max': forms.NumberInput(attrs={'class': 'form-control', 'dir': 'ltr'}),
-            'preferred_project': forms.Select(attrs={'class': 'form-select'}),
-            'preferred_unit_type': forms.Select(attrs={'class': 'form-select'}),
+            'monthly_income': forms.NumberInput(attrs={'class': 'form-control', 'dir': 'ltr', 'placeholder': 'الدخل الشهري'}),
+            'preferred_project': forms.Select(attrs={'class': 'form-select searchable-select'}),
+            'preferred_unit_type': forms.Select(attrs={'class': 'form-select searchable-select'}),
             'preferred_area_min': forms.NumberInput(attrs={'class': 'form-control', 'dir': 'ltr'}),
             'preferred_area_max': forms.NumberInput(attrs={'class': 'form-control', 'dir': 'ltr'}),
             'preferred_bedrooms': forms.NumberInput(attrs={'class': 'form-control', 'dir': 'ltr'}),
@@ -83,3 +84,12 @@ class LeadQuickForm(forms.ModelForm):
         default_stage = Stage.objects.filter(is_default=True).first()
         if default_stage:
             self.fields['current_stage'].initial = default_stage
+
+class LeadDocumentForm(forms.ModelForm):
+    class Meta:
+        model = LeadDocument
+        fields = ['title', 'file']
+        widgets = {
+            'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'وصف المستند'}),
+            'file': forms.FileInput(attrs={'class': 'form-control'}),
+        }

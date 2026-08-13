@@ -52,9 +52,6 @@
         overflow-y: auto;
         min-height: 100px;
     }
-    .kanban__cards.sortable-ghost-class {
-        background: rgba(99, 102, 241, 0.08);
-    }
     .lead-card {
         background: var(--card-bg);
         border: 1px solid var(--card-border);
@@ -69,9 +66,7 @@
         box-shadow: 0 4px 12px rgba(0,0,0,0.08);
         transform: translateY(-1px);
     }
-    .lead-card:active {
-        cursor: grabbing;
-    }
+    .lead-card:active { cursor: grabbing; }
     .lead-card.sortable-chosen {
         box-shadow: 0 8px 24px rgba(0,0,0,0.12);
         opacity: 0.95;
@@ -82,12 +77,8 @@
         color: var(--neutral-900);
         margin-bottom: 0.25rem;
     }
-    .lead-card__name a {
-        color: inherit;
-    }
-    .lead-card__name a:hover {
-        color: var(--primary-600);
-    }
+    .lead-card__name a { color: inherit; }
+    .lead-card__name a:hover { color: var(--primary-600); }
     .lead-card__meta {
         font-size: var(--fs-xs);
         color: var(--neutral-500);
@@ -128,7 +119,6 @@
         padding-top: 0.5rem;
         border-top: 1px solid var(--neutral-100);
     }
-    /* Quick add */
     .kanban__add-btn {
         display: flex;
         align-items: center;
@@ -150,6 +140,9 @@
         color: var(--primary-600);
         background: var(--primary-50);
     }
+    /* View toggle */
+    .view-toggle .btn { font-size: var(--fs-xs); padding: 0.3rem 0.75rem; }
+    .view-toggle .btn.active { background: var(--primary-500); color: #fff; border-color: var(--primary-500); }
 </style>
 {% endblock %}
 
@@ -157,15 +150,116 @@
 <div class="page-header">
     <div>
         <h1 class="page-header__title">مسار المبيعات</h1>
-        <p class="page-header__subtitle">Kanban Board - اسحب العميل بين المراحل</p>
+        <p class="page-header__subtitle">
+            {% if view_mode == 'list' %}عرض القائمة{% else %}Kanban Board - اسحب العميل بين المراحل{% endif %}
+        </p>
     </div>
-    <div class="page-header__actions">
+    <div class="page-header__actions d-flex gap-2">
+        <!-- View Toggle -->
+        <div class="btn-group view-toggle" role="group">
+            <a href="?view=kanban{% if agent_filter %}&agent={{ agent_filter }}{% endif %}{% if source_filter %}&source={{ source_filter }}{% endif %}{% if search_filter %}&search={{ search_filter }}{% endif %}" class="btn btn-outline-custom {% if view_mode == 'kanban' %}active{% endif %}">
+                <i class="bi bi-kanban me-1"></i>Kanban
+            </a>
+            <a href="?view=list{% if agent_filter %}&agent={{ agent_filter }}{% endif %}{% if source_filter %}&source={{ source_filter }}{% endif %}{% if search_filter %}&search={{ search_filter }}{% endif %}" class="btn btn-outline-custom {% if view_mode == 'list' %}active{% endif %}">
+                <i class="bi bi-list-ul me-1"></i>قائمة
+            </a>
+        </div>
         <a href="{% url 'lead_create' %}" class="btn btn-primary-custom">
             <i class="bi bi-plus-lg me-1"></i> إضافة عميل
         </a>
     </div>
 </div>
 
+<!-- ===== FILTER BAR ===== -->
+<div class="card mb-3">
+    <div class="card-body py-2">
+        <form method="get" class="d-flex align-items-center gap-2 flex-wrap">
+            <input type="hidden" name="view" value="{{ view_mode }}">
+            <div class="input-group" style="width:220px;">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="text" name="search" value="{{ search_filter }}" class="form-control form-control-sm" placeholder="بحث بالاسم أو الهاتف...">
+            </div>
+            {% if is_manager %}
+            <select name="agent" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                <option value="">كل البائعين</option>
+                {% for a in agents %}
+                <option value="{{ a.id }}" {% if agent_filter == a.id|stringformat:"i" %}selected{% endif %}>{{ a.get_full_name }}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
+            <select name="source" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                <option value="">كل المصادر</option>
+                {% for s in sources %}
+                <option value="{{ s.id }}" {% if source_filter == s.id|stringformat:"i" %}selected{% endif %}>{{ s.name_ar }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-funnel me-1"></i>فلتر</button>
+            {% if agent_filter or source_filter or search_filter %}
+            <a href="?view={{ view_mode }}" class="btn btn-sm btn-outline-danger"><i class="bi bi-x me-1"></i>مسح</a>
+            {% endif %}
+        </form>
+    </div>
+</div>
+
+{% if view_mode == 'list' %}
+<!-- ===== LIST VIEW ===== -->
+<div class="card">
+    <div class="card-body p-0">
+        {% if all_leads %}
+        <table class="data-table">
+            <thead><tr><th>العميل</th><th>الهاتف</th><th>المرحلة</th><th>المصدر</th><th>البائع</th><th>التاريخ</th><th>إجراءات</th></tr></thead>
+            <tbody>
+                {% for lead in all_leads %}
+                <tr>
+                    <td>
+                        <a href="{% url 'lead_detail' lead.pk %}" class="fw-semibold">{{ lead.full_name }}</a>
+                        {% if lead.loss_reason and lead.current_stage.is_lost %}
+                        <div style="font-size:var(--fs-xs);color:var(--danger-500);margin-top:2px;"><i class="bi bi-exclamation-circle me-1"></i>{{ lead.loss_reason|truncatewords:8 }}</div>
+                        {% endif %}
+                    </td>
+                    <td dir="ltr">{{ lead.phone }}</td>
+                    <td>
+                        <select class="form-select form-select-sm inline-stage-select"
+                                data-lead-id="{{ lead.pk }}"
+                                style="width:auto;min-width:120px;font-size:var(--fs-xs);border-color:{{ lead.current_stage.color }};color:{{ lead.current_stage.color }};font-weight:600;">
+                            {% for s in stages %}
+                            <option value="{{ s.id }}" data-color="{{ s.color }}" data-is-lost="{{ s.is_lost }}" {% if s == lead.current_stage %}selected{% endif %}>{{ s.name_ar }}</option>
+                            {% endfor %}
+                        </select>
+                    </td>
+                    <td style="font-size:var(--fs-xs);">{{ lead.source.name_ar|default:"-" }}</td>
+                    <td>
+                        {% if lead.assigned_to %}
+                        <div class="d-flex align-items-center gap-1">
+                            <span class="lead-card__avatar">{{ lead.assigned_to.first_name|first }}</span>
+                            <span style="font-size:var(--fs-xs);">{{ lead.assigned_to.get_full_name }}</span>
+                        </div>
+                        {% else %}-{% endif %}
+                    </td>
+                    <td style="font-size:var(--fs-xs);color:var(--neutral-500);">{{ lead.created_at|date:"Y/m/d" }}</td>
+                    <td>
+                        <div class="d-flex gap-1">
+                            <a href="https://wa.me/{{ lead.phone|cut:'+' }}" target="_blank" class="btn btn-sm" style="background:#25D366;color:#fff;padding:2px 6px;" title="واتساب"><i class="bi bi-whatsapp"></i></a>
+                            <a href="tel:{{ lead.phone }}" class="btn btn-sm btn-outline-custom" style="padding:2px 6px;"><i class="bi bi-telephone"></i></a>
+                            <a href="{% url 'lead_detail' lead.pk %}" class="btn btn-sm btn-outline-custom" style="padding:2px 6px;"><i class="bi bi-eye"></i></a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-state__icon"><i class="bi bi-people"></i></div>
+            <div class="empty-state__title">لا يوجد عملاء في المسار</div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% include 'components/_pagination.html' %}
+
+{% else %}
+<!-- ===== KANBAN VIEW ===== -->
 <div class="kanban" id="kanbanBoard">
     {% for col in pipeline_data %}
     <div class="kanban__column" data-stage-id="{{ col.stage.id }}">
@@ -188,6 +282,7 @@
     </div>
     {% endfor %}
 </div>
+{% endif %}
 
 <!-- Quick Add Modal -->
 <div id="quickAddModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:2000;align-items:center;justify-content:center;">
@@ -209,7 +304,7 @@
             </div>
             <div class="mb-3">
                 <label class="form-label">المصدر</label>
-                <select name="source" class="form-select">
+                <select name="source" class="form-select searchable-select">
                     <option value="">-- اختر --</option>
                     {% for s in sources %}
                     <option value="{{ s.id }}">{{ s.name_ar }}</option>
@@ -230,6 +325,45 @@
     </div>
 </div>
 
+<!-- Loss Reason Modal -->
+<div class="modal fade" id="lossReasonModal" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title"><i class="bi bi-x-circle me-1"></i>سبب الخسارة</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size:var(--fs-sm);">يرجى إدخال سبب خسارة هذا العميل:</p>
+                <textarea id="lossReasonText" class="form-control" rows="3" placeholder="سبب الخسارة..." required></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-custom" data-bs-dismiss="modal" id="lossReasonCancel">إلغاء</button>
+                <button type="button" class="btn btn-danger" id="lossReasonSubmit"><i class="bi bi-check-lg me-1"></i>تأكيد</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Lead Detail Popup Modal -->
+<div class="modal fade" id="leadDetailModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="leadDetailTitle"><i class="bi bi-person me-2"></i>تفاصيل العميل</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="leadDetailBody">
+                <div class="text-center py-5"><div class="spinner-border text-primary"></div><p class="mt-2 text-muted">جاري التحميل...</p></div>
+            </div>
+            <div class="modal-footer">
+                <a href="#" id="leadDetailLink" class="btn btn-primary"><i class="bi bi-eye me-1"></i>عرض الصفحة كاملة</a>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إغلاق</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 {% endblock %}
 
 {% block extra_js %}
@@ -238,60 +372,201 @@
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    const lostStageIds = {{ lost_stage_ids|safe }};
+    const lossModal = new bootstrap.Modal(document.getElementById('lossReasonModal'));
+    let pendingDragData = null;
+    let pendingSelect = null;
+    let pendingOriginalValue = null;
 
-    // Initialize Sortable on each column
+    // ===== KANBAN DRAG & DROP =====
     document.querySelectorAll('.kanban__cards').forEach(col => {
         new Sortable(col, {
             group: 'kanban',
             animation: 200,
             ghostClass: 'sortable-chosen',
-            dragClass: 'sortable-drag',
             handle: '.lead-card',
             onEnd: function(evt) {
                 const leadId = evt.item.dataset.leadId;
-                const newStageId = evt.to.id.replace('stage-', '');
+                const newStageId = parseInt(evt.to.id.replace('stage-', ''));
 
-                // HTMX-style POST
-                fetch(`/pipeline/move/${leadId}/`, {
-                    method: 'POST',
-                    headers: {
-                        'X-CSRFToken': csrfToken,
-                        'Content-Type': 'application/x-www-form-urlencoded',
-                    },
-                    body: `stage_id=${newStageId}`,
-                }).then(response => {
-                    if (response.ok) {
-                        // Update counters
-                        updateColumnCounts();
-                    }
-                });
+                if (lostStageIds.includes(newStageId)) {
+                    // Show loss reason modal
+                    pendingDragData = { leadId, newStageId, item: evt.item, from: evt.from, oldIndex: evt.oldIndex };
+                    document.getElementById('lossReasonText').value = '';
+                    lossModal.show();
+                    return;
+                }
+
+                submitDragMove(leadId, newStageId, '');
             }
         });
     });
 
+    function submitDragMove(leadId, stageId, lossReason) {
+        const body = new URLSearchParams({ stage_id: stageId, loss_reason: lossReason });
+        fetch(`/pipeline/move/${leadId}/`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': csrfToken, 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: body,
+        }).then(r => { if (r.ok) updateColumnCounts(); });
+    }
+
+    // ===== INLINE STAGE DROPDOWNS (List view) =====
+    document.querySelectorAll('.inline-stage-select').forEach(select => {
+        select.addEventListener('change', function() {
+            const leadId = this.dataset.leadId;
+            const opt = this.options[this.selectedIndex];
+            const isLost = opt.dataset.isLost === 'True';
+
+            if (isLost) {
+                pendingSelect = this;
+                pendingOriginalValue = Array.from(this.options).findIndex(o => o.defaultSelected);
+                document.getElementById('lossReasonText').value = '';
+                lossModal.show();
+                return;
+            }
+
+            submitInlineChange(leadId, this.value, '', this);
+        });
+    });
+
+    function submitInlineChange(leadId, stageId, lossReason, selectEl) {
+        const body = new URLSearchParams({ stage_id: stageId, loss_reason: lossReason });
+        fetch(`/leads/${leadId}/inline-stage/`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': csrfToken, 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: body,
+        }).then(r => r.json()).then(data => {
+            if (data.ok) {
+                selectEl.style.borderColor = data.stage_color;
+                selectEl.style.color = data.stage_color;
+                Array.from(selectEl.options).forEach(o => o.defaultSelected = o.selected);
+            }
+        });
+    }
+
+    // ===== LOSS REASON MODAL HANDLER =====
+    document.getElementById('lossReasonSubmit').addEventListener('click', function() {
+        const reason = document.getElementById('lossReasonText').value.trim();
+        if (!reason) { document.getElementById('lossReasonText').classList.add('is-invalid'); return; }
+
+        if (pendingDragData) {
+            // Kanban drag
+            submitDragMove(pendingDragData.leadId, pendingDragData.newStageId, reason);
+            pendingDragData = null;
+        } else if (pendingSelect) {
+            // List dropdown
+            pendingSelect.dataset.submitted = 'true';
+            submitInlineChange(pendingSelect.dataset.leadId, pendingSelect.value, reason, pendingSelect);
+            pendingSelect = null;
+        }
+        lossModal.hide();
+    });
+
+    document.getElementById('lossReasonModal').addEventListener('hidden.bs.modal', function() {
+        if (pendingDragData) {
+            // Revert drag
+            pendingDragData.from.insertBefore(pendingDragData.item, pendingDragData.from.children[pendingDragData.oldIndex]);
+            updateColumnCounts();
+            pendingDragData = null;
+        }
+        if (pendingSelect && pendingOriginalValue >= 0 && !pendingSelect.dataset.submitted) {
+            pendingSelect.selectedIndex = pendingOriginalValue;
+        }
+        pendingSelect = null;
+        document.getElementById('lossReasonText').classList.remove('is-invalid');
+    });
+
+    // ===== HELPERS =====
     function updateColumnCounts() {
         document.querySelectorAll('.kanban__column').forEach(col => {
             const stageId = col.dataset.stageId;
             const count = col.querySelectorAll('.lead-card').length;
-            document.getElementById(`count-${stageId}`).textContent = count;
+            const el = document.getElementById(`count-${stageId}`);
+            if (el) el.textContent = count;
         });
     }
 
-    // Quick Add Form - regular submit then refresh
-    document.getElementById('quickAddForm').addEventListener('submit', function(e) {
-        e.preventDefault();
-        const form = e.target;
-        const formData = new FormData(form);
+    // Quick Add Form
+    const quickForm = document.getElementById('quickAddForm');
+    if (quickForm) {
+        quickForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const formData = new FormData(this);
+            fetch(this.action, { method: 'POST', body: formData })
+            .then(r => { if (r.ok) { document.getElementById('quickAddModal').style.display='none'; this.reset(); window.location.reload(); } });
+        });
+    }
 
-        fetch(form.action, {
-            method: 'POST',
-            body: formData,
-        }).then(response => {
-            if (response.ok) {
-                document.getElementById('quickAddModal').style.display = 'none';
-                form.reset();
-                window.location.reload();
-            }
+    // ===== LEAD DETAIL POPUP =====
+    const detailModal = new bootstrap.Modal(document.getElementById('leadDetailModal'));
+
+    document.querySelectorAll('.lead-card').forEach(card => {
+        card.addEventListener('click', function(e) {
+            // Don't trigger popup when clicking links or buttons
+            if (e.target.closest('a') || e.target.closest('button')) return;
+
+            const leadId = this.dataset.leadId;
+            if (!leadId) return;
+
+            const body = document.getElementById('leadDetailBody');
+            body.innerHTML = '<div class="text-center py-5"><div class="spinner-border text-primary"></div><p class="mt-2 text-muted">جاري التحميل...</p></div>';
+            document.getElementById('leadDetailLink').href = `/leads/${leadId}/`;
+            detailModal.show();
+
+            fetch(`/api/leads/${leadId}/detail/`, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            })
+            .then(r => r.json())
+            .then(data => {
+                document.getElementById('leadDetailTitle').innerHTML = `<i class="bi bi-person me-2"></i>${data.full_name}`;
+
+                let activitiesHtml = '';
+                if (data.activities && data.activities.length) {
+                    activitiesHtml = '<h6 class="mt-3 mb-2"><i class="bi bi-list-check me-1"></i>آخر الأنشطة</h6><ul class="list-group list-group-flush">';
+                    data.activities.forEach(a => {
+                        const icon = a.is_completed ? 'check-circle text-success' : 'circle text-muted';
+                        activitiesHtml += `<li class="list-group-item d-flex justify-content-between px-0"><div><i class="bi bi-${icon} me-1"></i>${a.title}</div><small class="text-muted">${a.date || ''}</small></li>`;
+                    });
+                    activitiesHtml += '</ul>';
+                }
+
+                let invoicesHtml = '';
+                if (data.invoices && data.invoices.length) {
+                    invoicesHtml = '<h6 class="mt-3 mb-2"><i class="bi bi-receipt me-1"></i>الفواتير</h6><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>الرقم</th><th>الوحدة</th><th>الإجمالي</th><th>المحصّل</th><th>الحالة</th></tr></thead><tbody>';
+                    data.invoices.forEach(inv => {
+                        const statusMap = {active:'جارية',completed:'مكتملة',cancelled:'ملغاة',transferred:'تنازل'};
+                        const statusColor = {active:'primary',completed:'success',cancelled:'danger',transferred:'info'};
+                        invoicesHtml += `<tr><td>${inv.invoice_number}</td><td>${inv.unit__unit_number||'-'}</td><td>${parseInt(inv.total_amount).toLocaleString('ar-EG')}</td><td>${parseInt(inv.paid_amount).toLocaleString('ar-EG')}</td><td><span class="badge bg-${statusColor[inv.status]||'secondary'}">${statusMap[inv.status]||inv.status}</span></td></tr>`;
+                    });
+                    invoicesHtml += '</tbody></table></div>';
+                }
+
+                body.innerHTML = `
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="mb-2"><small class="text-muted">الهاتف</small><div dir="ltr"><a href="tel:${data.phone}">${data.phone}</a> <a href="https://wa.me/${data.phone?.replace('+','')}" target="_blank" class="btn btn-sm" style="background:#25D366;color:#fff;padding:1px 5px;"><i class="bi bi-whatsapp"></i></a></div></div>
+                            ${data.phone_alt ? `<div class="mb-2"><small class="text-muted">هاتف بديل</small><div dir="ltr">${data.phone_alt}</div></div>` : ''}
+                            ${data.email ? `<div class="mb-2"><small class="text-muted">البريد</small><div dir="ltr">${data.email}</div></div>` : ''}
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-2"><small class="text-muted">المرحلة</small><div><span class="badge" style="background:${data.stage_color};color:#fff;">${data.stage}</span></div></div>
+                            ${data.source ? `<div class="mb-2"><small class="text-muted">المصدر</small><div>${data.source}</div></div>` : ''}
+                            ${data.assigned_to ? `<div class="mb-2"><small class="text-muted">البائع</small><div>${data.assigned_to}</div></div>` : ''}
+                            <div class="mb-2"><small class="text-muted">تاريخ الإضافة</small><div>${data.created_at}</div></div>
+                        </div>
+                    </div>
+                    ${(data.budget_min || data.budget_max) ? `<div class="mt-2 p-2 rounded" style="background:var(--success-50);"><i class="bi bi-wallet2 me-1 text-success"></i><strong>الميزانية:</strong> ${data.budget_min || '?'} — ${data.budget_max || '?'}</div>` : ''}
+                    ${data.monthly_income ? `<div class="mt-1 p-2 rounded" style="background:var(--primary-50);"><i class="bi bi-cash me-1 text-primary"></i><strong>الدخل الشهري:</strong> ${parseInt(data.monthly_income).toLocaleString('ar-EG')}</div>` : ''}
+                    ${data.preferred_project ? `<div class="mt-1"><small class="text-muted">المشروع المفضل:</small> ${data.preferred_project}</div>` : ''}
+                    ${data.notes ? `<div class="mt-2 p-2 bg-light rounded"><small class="text-muted">ملاحظات:</small> ${data.notes}</div>` : ''}
+                    ${activitiesHtml}
+                    ${invoicesHtml}
+                `;
+            })
+            .catch(() => {
+                body.innerHTML = '<div class="text-center text-danger py-4"><i class="bi bi-exclamation-triangle fs-3 d-block mb-2"></i>حدث خطأ أثناء تحميل البيانات</div>';
+            });
         });
     });
 });

@@ -1,0 +1,93 @@
+{% extends 'base.html' %}
+{% block title %}طلبات العملاء{% endblock %}
+{% block breadcrumb %}طلبات العملاء{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">طلبات العملاء</h1>
+        <p class="page-header__subtitle">متابعة طلبات الوحدات ومطابقتها مع المتاح</p>
+    </div>
+    <div class="page-header__actions">
+        <a href="{% url 'request_create' %}" class="btn btn-primary-custom"><i class="bi bi-plus-lg me-1"></i>إضافة طلب</a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <form method="get" class="search-bar">
+            <i class="bi bi-search search-bar__icon"></i>
+            <input type="text" name="search" value="{{ search }}" class="form-control search-bar__input" placeholder="بحث باسم العميل أو الوصف...">
+        </form>
+        <form method="get" class="d-flex gap-2 align-items-center flex-wrap">
+            {% if search %}<input type="hidden" name="search" value="{{ search }}">{% endif %}
+            <select name="status" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                <option value="">كل الحالات</option>
+                {% for s in statuses %}
+                <option value="{{ s.id }}" {% if status_filter == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name_ar }}</option>
+                {% endfor %}
+            </select>
+        </form>
+    </div>
+    <div class="card-body p-0">
+        {% if requests %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>العميل</th>
+                    <th>نوع الوحدة</th>
+                    <th>الميزانية</th>
+                    <th>المساحة</th>
+                    <th>الغرف</th>
+                    <th>الحالة</th>
+                    <th>المتطابقة</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for req in requests %}
+                <tr>
+                    <td>
+                        <a href="{% url 'lead_detail' req.lead.pk %}" class="fw-semibold">{{ req.lead.full_name }}</a>
+                        <div class="text-muted" style="font-size:var(--fs-xs);">{{ req.created_at|date:"Y/m/d" }}</div>
+                    </td>
+                    <td>{{ req.preferred_unit_type.name_ar|default:"—" }}</td>
+                    <td style="font-size:var(--fs-sm);">
+                        {% if req.budget_min or req.budget_max %}
+                        <span dir="ltr">{{ req.budget_min|default:0|floatformat:0 }} - {{ req.budget_max|default:"∞"|floatformat:0 }}</span>
+                        {% else %}—{% endif %}
+                    </td>
+                    <td style="font-size:var(--fs-sm);">
+                        {% if req.preferred_area_min or req.preferred_area_max %}
+                        {{ req.preferred_area_min|default:0|floatformat:0 }} - {{ req.preferred_area_max|default:"∞"|floatformat:0 }} م²
+                        {% else %}—{% endif %}
+                    </td>
+                    <td>{{ req.preferred_bedrooms|default:"—" }}</td>
+                    <td>
+                        <span class="badge" style="background:{{ req.status.color }};color:#fff;">{{ req.status.name_ar }}</span>
+                    </td>
+                    <td>
+                        {% if req.matched_count > 0 %}
+                        <span class="badge bg-success">{{ req.matched_count }} وحدة</span>
+                        {% else %}
+                        <span class="badge bg-secondary">0</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <a href="{% url 'request_detail' req.pk %}" class="btn btn-sm btn-outline-custom" title="عرض التفاصيل والوحدات المتطابقة">
+                            <i class="bi bi-eye"></i>
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-state__icon"><i class="bi bi-inbox"></i></div>
+            <div class="empty-state__title">لا توجد طلبات</div>
+            <div class="empty-state__text">لم يتم تسجيل أي طلبات عملاء مطابقة للبحث</div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

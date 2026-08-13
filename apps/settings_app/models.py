@@ -8,11 +8,17 @@ class SystemSettings(models.Model):
     currency_symbol = models.CharField(max_length=10, default='ج.م', verbose_name='رمز العملة المختصر')
     company_name = models.CharField(max_length=200, default='AQAR CRM', verbose_name='اسم الشركة')
     company_logo = models.ImageField(upload_to='settings/', blank=True, null=True, verbose_name='شعار الشركة')
+    company_phone = models.CharField(max_length=30, blank=True, verbose_name='هاتف الشركة')
+    company_whatsapp = models.CharField(max_length=30, blank=True, verbose_name='واتساب الشركة')
+    company_email = models.EmailField(blank=True, verbose_name='بريد الشركة')
+    company_address = models.TextField(blank=True, verbose_name='عنوان الشركة')
+    company_website = models.URLField(blank=True, verbose_name='موقع الشركة')
     default_language = models.CharField(max_length=5, default='ar',
                                         choices=[('ar', 'العربية'), ('en', 'English')],
                                         verbose_name='اللغة الافتراضية')
     items_per_page = models.PositiveIntegerField(default=25, verbose_name='عناصر لكل صفحة')
     notification_enabled = models.BooleanField(default=True, verbose_name='تفعيل الإشعارات')
+    auto_distribute_leads = models.BooleanField(default=True, verbose_name='توزيع العملاء تلقائياً')
 
     class Meta:
         verbose_name = 'إعدادات النظام'

@@ -48,4 +48,4 @@ class ProjectSerializer(serializers.ModelSerializer):
         model = Project
         fields = ['id', 'name', 'location', 'description', 'developer',
                   'is_own_project', 'logo', 'total_units', 'available_units',
-                  'sold_units', 'is_active', 'created_at', 'updated_at']
+                  'sold_units', 'is_active', 'created_at', 'updated_at', 'images']

@@ -1,0 +1,304 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ title }} | AQAR CRM{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h4 class="mb-1 fw-bold">{{ title }}</h4>
+        <p class="text-neutral-400 mb-0">اختر الوحدة أو أدخل السعر يدوياً لحساب الأقساط.</p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Input Panel -->
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5 class="mb-4"><i class="bi bi-sliders me-2"></i>معطيات الحساب</h5>
+                
+                <!-- Project Selector -->
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">المشروع</label>
+                    <select id="calcProject" class="form-select">
+                        <option value="">-- اختر مشروع (اختياري) --</option>
+                    </select>
+                </div>
+
+                <!-- Unit Selector -->
+                <div class="mb-3" id="unitSelectWrapper" style="display:none;">
+                    <label class="form-label fw-semibold">الوحدة</label>
+                    <select id="calcUnit" class="form-select">
+                        <option value="">-- اختر وحدة --</option>
+                    </select>
+                </div>
+
+                <!-- Unit Info Card -->
+                <div id="unitInfoCard" class="mb-3" style="display:none;">
+                    <div class="border rounded p-3" style="background:var(--neutral-50);">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="fw-bold" id="unitInfoTitle"></span>
+                            <span class="badge" id="unitInfoStatus"></span>
+                        </div>
+                        <div class="row g-2" style="font-size:var(--fs-xs);">
+                            <div class="col-4 text-center">
+                                <div class="text-neutral-500">النوع</div>
+                                <div class="fw-semibold" id="unitInfoType"></div>
+                            </div>
+                            <div class="col-4 text-center">
+                                <div class="text-neutral-500">المساحة</div>
+                                <div class="fw-semibold" id="unitInfoArea"></div>
+                            </div>
+                            <div class="col-4 text-center">
+                                <div class="text-neutral-500">الغرف</div>
+                                <div class="fw-semibold" id="unitInfoRooms"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <hr>
+
+                <div class="mb-3">
+                    <label class="form-label">السعر الأساسي للوحدة</label>
+                    <div class="input-group" dir="ltr">
+                        <span class="input-group-text">ج.م</span>
+                        <input type="number" id="calcPrice" class="form-control" step="1" value="0" min="0">
+                    </div>
+                    <div class="form-text" id="priceHint" style="display:none;">تم ملء السعر تلقائياً من الوحدة المحددة — يمكنك تعديله.</div>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-md-5">
+                        <label class="form-label">نوع الخصم</label>
+                        <select id="calcDiscountType" class="form-select">
+                            <option value="fixed">قيمة ثابتة</option>
+                            <option value="percentage">نسبة مئوية (%)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-7">
+                        <label class="form-label">قيمة الخصم</label>
+                        <input type="number" id="calcDiscountValue" class="form-control" dir="ltr" step="1" value="0" min="0">
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">خطة الدفع (التقسيط)</label>
+                    <select id="calcPlanSelect" class="form-select">
+                        <option value="">-- اختر خطة --</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results Panel -->
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header bg-accent bg-opacity-10">
+                <h6 class="mb-0 text-accent"><i class="bi bi-calculator me-2"></i>النتيجة وجدول الأقساط المتوقع</h6>
+            </div>
+            <div class="card-body" id="calcResults">
+                <div class="text-center text-neutral-400 py-4">
+                    <i class="bi bi-arrow-left-circle fs-1 d-block mb-2"></i>
+                    اختر وحدة أو أدخل السعر لعرض الحساب
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const allProjects = {{ projects_json|safe }};
+    const allUnits = {{ units_json|safe }};
+    const allPlans = {{ plan_templates_json|safe }};
+
+    const projectSelect = document.getElementById('calcProject');
+    const unitSelectWrapper = document.getElementById('unitSelectWrapper');
+    const unitSelect = document.getElementById('calcUnit');
+    const unitInfoCard = document.getElementById('unitInfoCard');
+    const priceInput = document.getElementById('calcPrice');
+    const priceHint = document.getElementById('priceHint');
+    const discountType = document.getElementById('calcDiscountType');
+    const discountValue = document.getElementById('calcDiscountValue');
+    const planSelect = document.getElementById('calcPlanSelect');
+    const resultsPanel = document.getElementById('calcResults');
+
+    // Populate projects
+    allProjects.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = p.name;
+        projectSelect.appendChild(opt);
+    });
+
+    // Project change → filter units & plans
+    projectSelect.addEventListener('change', function() {
+        const pid = parseInt(this.value);
+        unitSelect.innerHTML = '<option value="">-- اختر وحدة --</option>';
+        unitInfoCard.style.display = 'none';
+        priceHint.style.display = 'none';
+
+        if (pid) {
+            const filtered = allUnits.filter(u => u.project_id === pid);
+            filtered.forEach(u => {
+                const opt = document.createElement('option');
+                opt.value = u.id;
+                opt.textContent = `${u.unit_number} — ${u.unit_type__name_ar} — ${u.area} م² — ${u.price.toLocaleString()} ج.م`;
+                unitSelect.appendChild(opt);
+            });
+            unitSelectWrapper.style.display = 'block';
+        } else {
+            unitSelectWrapper.style.display = 'none';
+        }
+
+        // Filter plans
+        updatePlans(pid);
+        calculate();
+    });
+
+    // Unit change → fill price + show info
+    unitSelect.addEventListener('change', function() {
+        const uid = parseInt(this.value);
+        if (uid) {
+            const unit = allUnits.find(u => u.id === uid);
+            if (unit) {
+                priceInput.value = Math.round(unit.price);
+                priceHint.style.display = 'block';
+
+                // Show unit info card
+                document.getElementById('unitInfoTitle').textContent = unit.unit_number;
+                document.getElementById('unitInfoType').textContent = unit.unit_type__name_ar;
+                document.getElementById('unitInfoArea').textContent = unit.area + ' م²';
+                document.getElementById('unitInfoRooms').textContent = unit.bedrooms || '—';
+                const statusBadge = document.getElementById('unitInfoStatus');
+                statusBadge.textContent = unit.status__name_ar;
+                statusBadge.style.background = unit.status__color || '#6c757d';
+                statusBadge.style.color = '#fff';
+                unitInfoCard.style.display = 'block';
+            }
+        } else {
+            unitInfoCard.style.display = 'none';
+            priceHint.style.display = 'none';
+        }
+        calculate();
+    });
+
+    function updatePlans(projectId) {
+        planSelect.innerHTML = '<option value="">-- اختر خطة --</option>';
+        const filtered = projectId
+            ? allPlans.filter(p => p.project_id === projectId)
+            : allPlans;
+
+        filtered.forEach(p => {
+            const opt = document.createElement('option');
+            opt.value = p.id;
+            opt.textContent = p.name_ar;
+            opt.dataset.downType = p.down_payment_type;
+            opt.dataset.downValue = p.down_payment_value;
+            opt.dataset.numInst = p.num_installments;
+            opt.dataset.interval = p.installment_interval_months;
+            planSelect.appendChild(opt);
+        });
+    }
+
+    // Populate all plans initially
+    updatePlans(null);
+
+    // Update on change
+    [priceInput, discountType, discountValue, planSelect].forEach(el => {
+        el.addEventListener('input', calculate);
+        el.addEventListener('change', calculate);
+    });
+
+    function calculate() {
+        const price = parseFloat(priceInput.value) || 0;
+        if (price === 0) {
+            resultsPanel.innerHTML = '<div class="text-center text-neutral-400 py-4"><i class="bi bi-arrow-left-circle fs-1 d-block mb-2"></i>اختر وحدة أو أدخل السعر لعرض الحساب</div>';
+            return;
+        }
+
+        const dType = discountType.value;
+        const dVal = parseFloat(discountValue.value) || 0;
+        
+        let discountAmt = Math.round(dType === 'percentage' ? price * dVal / 100 : dVal);
+        let total = Math.round(price - discountAmt);
+        if (total < 0) total = 0;
+        
+        let html = `
+            <table class="table mb-4">
+                <tr><td class="text-neutral-400">السعر الأساسي</td><td class="text-end fw-bold" dir="ltr">${price.toLocaleString()} ج.م</td></tr>
+        `;
+        
+        if (discountAmt > 0) {
+            html += `<tr><td class="text-neutral-400">الخصم</td><td class="text-end text-warning" dir="ltr">- ${discountAmt.toLocaleString()} ج.م</td></tr>`;
+        }
+        
+        html += `<tr class="table-primary"><td class="fw-bold">الإجمالي النهائي</td><td class="text-end fw-bold text-accent" dir="ltr">${total.toLocaleString()} ج.م</td></tr>`;
+        html += `</table>`;
+
+        if (planSelect.value) {
+            const opt = planSelect.selectedOptions[0];
+            const downType = opt.dataset.downType;
+            const downVal = parseFloat(opt.dataset.downValue);
+            const numInst = parseInt(opt.dataset.numInst);
+            const interval = parseInt(opt.dataset.interval);
+            
+            let downAmt = Math.round(downType === 'percentage' ? total * downVal / 100 : downVal);
+            let remaining = Math.round(total - downAmt);
+            let instAmt = numInst > 0 ? Math.round(remaining / numInst) : remaining;
+            let lastInstAmt = remaining - (instAmt * (numInst - 1));
+            
+            html += `
+                <h6 class="mb-3">${opt.textContent}</h6>
+                <div class="row text-center g-3 mb-4">
+                    <div class="col-4">
+                        <div class="border rounded p-2 bg-neutral-50">
+                            <small class="d-block text-neutral-500 mb-1">المقدم</small>
+                            <strong dir="ltr">${downAmt.toLocaleString()} ج.م</strong>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="border rounded p-2 bg-neutral-50">
+                            <small class="d-block text-neutral-500 mb-1">المتبقي</small>
+                            <strong dir="ltr">${remaining.toLocaleString()} ج.م</strong>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="border rounded p-2 bg-neutral-50">
+                            <small class="d-block text-neutral-500 mb-1">عدد الأقساط</small>
+                            <strong>${numInst}</strong>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            if (numInst > 0) {
+                html += `
+                    <div class="table-responsive">
+                    <table class="table table-sm table-bordered mb-0" style="font-size:var(--fs-sm)">
+                        <thead class="table-light">
+                            <tr><th>القسط</th><th>القيمة</th></tr>
+                        </thead>
+                        <tbody>
+                `;
+                for (let i = 1; i <= numInst; i++) {
+                    let amt = (i === numInst) ? lastInstAmt : instAmt;
+                    html += `<tr><td>قسط ${i}</td><td dir="ltr" class="text-end">${amt.toLocaleString()} ج.م</td></tr>`;
+                }
+                html += `</tbody></table></div>`;
+            }
+        }
+        
+        resultsPanel.innerHTML = html;
+    }
+    
+    // Initial
+    calculate();
+});
+</script>
+{% endblock %}
