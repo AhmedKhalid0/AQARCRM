@@ -2,8 +2,10 @@
 {% block title %}{{ title }}{% endblock %}
 {% block breadcrumb %}<a href="{% url 'lead_list' %}">العملاء</a> / {{ title }}{% endblock %}
 {% block content %}
-<div class="page-header"><h1 class="page-header__title">{{ title }}</h1></div>
-<form method="post" novalidate>
+<div class="page-header">
+    <h1 class="page-header__title">{{ title }}</h1>
+</div>
+<form method="post" novalidate id="leadForm">
     {% csrf_token %}
     <div class="row g-4 mb-5">
         <!-- Basic Info Card -->
@@ -23,9 +25,10 @@
                             <label class="form-label text-muted small fw-bold">{{ form.email.label }}</label>
                             {{ form.email }}
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-3 position-relative">
                             <label class="form-label text-muted small fw-bold">{{ form.phone.label }}</label>
                             {{ form.phone }}
+                            {% if form.phone.errors %}<div class="text-danger small mt-1">{{ form.phone.errors.0 }}</div>{% endif %}
                         </div>
                         <div class="col-md-3">
                             <label class="form-label text-muted small fw-bold">{{ form.phone_alt.label }}</label>
@@ -38,6 +41,24 @@
                         <div class="col-md-3">
                             <label class="form-label text-muted small fw-bold">{{ form.social_media_url.label }}</label>
                             {{ form.social_media_url }}
+                        </div>
+
+                        <!-- Real-time Duplicate Detection Alert -->
+                        <div class="col-12">
+                            <div id="duplicate-alert-box" class="alert alert-warning border border-warning border-opacity-50 rounded-4 shadow-sm mb-0 p-3 d-none">
+                                <div class="d-flex align-items-start gap-3">
+                                    <div class="p-2 rounded-circle bg-warning bg-opacity-25 text-warning d-flex align-items-center justify-content-center" style="width:36px;height:36px;">
+                                        <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+                                    </div>
+                                    <div class="flex-grow-1">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <h6 class="fw-bold mb-0 text-dark">⚠️ تنبيه: تم العثور على عميل مسجل مسبقاً بنفس البيانات!</h6>
+                                            <span class="badge bg-warning text-dark px-2 py-1 rounded-pill small fw-bold" id="duplicate-count-badge"></span>
+                                        </div>
+                                        <div id="duplicate-matches-list" class="d-flex flex-column gap-2 mt-2"></div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -124,7 +145,7 @@
                 <div class="card-body p-4">
                     <label class="form-label text-muted small fw-bold"><i class="bi bi-chat-text me-2"></i>{{ form.notes.label }}</label>
                     {{ form.notes }}
-                    
+
                     {% if not is_create %}
                     <div class="mt-4">
                         <div class="form-check form-switch">
@@ -142,69 +163,174 @@
         <!-- Action Buttons -->
         <div class="col-12 d-flex justify-content-end gap-3 mt-4">
             <a href="{% url 'lead_list' %}" class="btn btn-light border rounded-pill px-5 fw-bold shadow-sm">إلغاء</a>
-            <button type="submit" class="btn btn-primary rounded-pill px-5 fw-bold shadow-sm"><i class="bi bi-check-lg me-2"></i>{% if is_create %}إضافة العميل{% else %}حفظ التغييرات{% endif %}</button>
+            <button type="submit" class="btn btn-primary rounded-pill px-5 fw-bold shadow-sm">
+                <i class="bi bi-check-lg me-2"></i>{% if is_create %}إضافة العميل{% else %}حفظ التغييرات{% endif %}
+            </button>
         </div>
     </div>
 </form>
 
 <style>
-    .form-control, .form-select {
+    .form-control,
+    .form-select {
         border-radius: 0.75rem !important;
         padding: 0.75rem 1rem !important;
         border: 1px solid #e5e7eb !important;
         background-color: #f8fafc;
-        box-shadow: inset 0 1px 2px rgba(0,0,0,0.02) !important;
+        box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.02) !important;
         transition: all 0.2s ease-in-out;
     }
-    .form-control:focus, .form-select:focus {
+
+    .form-control:focus,
+    .form-select:focus {
         border-color: #3b82f6 !important;
         background-color: #fff;
         box-shadow: 0 0 0 0.25rem rgba(59, 130, 246, 0.15) !important;
     }
+
     .form-switch .form-check-input {
         width: 3em;
         height: 1.5em;
         cursor: pointer;
     }
+
     .form-check-label {
         cursor: pointer;
         padding-top: 0.25rem;
     }
-    
 
     /* TomSelect UI Fixes */
-    .ts-wrapper.form-select, .ts-wrapper.form-control {
+    .ts-wrapper.form-select,
+    .ts-wrapper.form-control {
         padding: 0 !important;
         border: none !important;
         box-shadow: none !important;
         background: transparent !important;
     }
+
     .ts-control {
         border-radius: 0.75rem !important;
         padding: 0.75rem 1rem !important;
         border: 1px solid #e5e7eb !important;
         background-color: #f8fafc !important;
-        box-shadow: inset 0 1px 2px rgba(0,0,0,0.02) !important;
+        box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.02) !important;
         min-height: calc(1.5em + 1.5rem + 2px);
         display: flex;
         align-items: center;
     }
+
     .ts-wrapper.focus .ts-control {
         border-color: #3b82f6 !important;
         background-color: #fff !important;
         box-shadow: 0 0 0 0.25rem rgba(59, 130, 246, 0.15) !important;
     }
+
     .ts-dropdown {
         border-radius: 0.75rem !important;
         border: 1px solid #e5e7eb !important;
         box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06) !important;
         z-index: 9999 !important;
     }
+
     .ts-dropdown .option {
         padding: 0.5rem 1rem;
     }
-    .card, .card-body {
+
+    .card,
+    .card-body {
         overflow: visible !important;
     }
 </style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const phoneInput = document.getElementById('id_phone');
+    const phoneAltInput = document.getElementById('id_phone_alt');
+    const emailInput = document.getElementById('id_email');
+    const nidInput = document.getElementById('id_national_id');
+    const alertBox = document.getElementById('duplicate-alert-box');
+    const matchesList = document.getElementById('duplicate-matches-list');
+    const countBadge = document.getElementById('duplicate-count-badge');
+    
+    // Get existing lead pk if editing
+    const currentLeadId = "{{ form.instance.pk|default:'' }}";
+
+    let debounceTimer;
+
+    function checkDuplicates() {
+        const phone = phoneInput ? phoneInput.value.trim() : '';
+        const phoneAlt = phoneAltInput ? phoneAltInput.value.trim() : '';
+        const email = emailInput ? emailInput.value.trim() : '';
+        const nid = nidInput ? nidInput.value.trim() : '';
+
+        // Only search if at least one field has meaningful content
+        if ((!phone || phone.length < 8) && (!phoneAlt || phoneAlt.length < 8) && (!email || !email.includes('@')) && (!nid || nid.length < 6)) {
+            if (alertBox) alertBox.classList.add('d-none');
+            return;
+        }
+
+        const params = new URLSearchParams({
+            phone: phone,
+            phone_alt: phoneAlt,
+            email: email,
+            national_id: nid,
+        });
+        if (currentLeadId) {
+            params.append('exclude_id', currentLeadId);
+        }
+
+        fetch(`{% url 'api_check_duplicate' %}?${params.toString()}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.has_duplicate && data.matches.length > 0) {
+                    if (countBadge) countBadge.textContent = `${data.count} عميل مطابق`;
+                    if (matchesList) {
+                        matchesList.innerHTML = '';
+                        data.matches.forEach(m => {
+                            const item = document.createElement('div');
+                            item.className = 'p-2 bg-white rounded-3 border border-warning border-opacity-50 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2';
+                            item.innerHTML = `
+                                <div>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <strong class="text-dark">${m.full_name}</strong>
+                                        <span class="badge bg-warning-subtle text-warning px-2 py-0 rounded-pill small">${m.match_reason_str}</span>
+                                    </div>
+                                    <div class="text-muted small mt-1">
+                                        هاتف: <span dir="ltr">${m.phone}</span> | 
+                                        مسؤول المبيعات: <strong>${m.assigned_to_name}</strong> | 
+                                        المرحلة: <span class="badge px-2 py-0 rounded-pill" style="background:${m.stage_color}20;color:${m.stage_color};">${m.stage_name}</span>
+                                    </div>
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <a href="/leads/${m.id}/" target="_blank" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-bold">
+                                        <i class="bi bi-box-arrow-up-right me-1"></i>عرض العميل
+                                    </a>
+                                    ${currentLeadId ? `
+                                    <a href="/leads/merge/${currentLeadId}/${m.id}/" class="btn btn-sm btn-warning rounded-pill px-3 py-1 fw-bold">
+                                        <i class="bi bi-intersect me-1"></i>دمج معه
+                                    </a>` : ''}
+                                </div>
+                            `;
+                            matchesList.appendChild(item);
+                        });
+                    }
+                    if (alertBox) alertBox.classList.remove('d-none');
+                } else {
+                    if (alertBox) alertBox.classList.add('d-none');
+                }
+            })
+            .catch(err => console.error('Error checking duplicates:', err));
+    }
+
+    [phoneInput, phoneAltInput, emailInput, nidInput].forEach(input => {
+        if (input) {
+            input.addEventListener('input', function () {
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(checkDuplicates, 350);
+            });
+            input.addEventListener('blur', checkDuplicates);
+        }
+    });
+});
+</script>
 {% endblock %}

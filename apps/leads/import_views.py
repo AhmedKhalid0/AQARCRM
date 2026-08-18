@@ -308,3 +308,4 @@ def _process_import_file(file, user):
             result['errors'] += 1
 
     return result
+    return result

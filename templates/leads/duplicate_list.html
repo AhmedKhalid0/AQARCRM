@@ -1,0 +1,183 @@
+{% extends 'base.html' %}
+{% block title %}كشف وحصر العملاء المكررين{% endblock %}
+{% block breadcrumb %}
+<a href="{% url 'lead_list' %}">العملاء</a> <i class="bi bi-chevron-left mx-1" style="font-size:0.8em;color:var(--neutral-400);"></i>
+فحص العملاء المكررين
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <!-- Header Banner -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden" style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: #ffffff;">
+        <div class="card-body p-4 p-lg-5 position-relative">
+            <div class="row align-items-center">
+                <div class="col-12 col-md-8">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <span class="badge bg-warning text-dark px-3 py-1 rounded-pill fw-bold">
+                            <i class="bi bi-shield-check me-1"></i>حماية جودة البيانات (Deduplication)
+                        </span>
+                    </div>
+                    <h2 class="fw-black mb-2 text-white">كشف وحصر العملاء المكررين</h2>
+                    <p class="text-white-50 mb-0 fs-6">
+                        فحص ذكي لقاعدة بيانات العملاء للكشف عن التكرارات عبر أرقام الهواتف والرقم القومي والبريد الإلكتروني، وإتاحة دمج السجلات ونقل كافة الأنشطة والفواتير بأمان تام.
+                    </p>
+                </div>
+                <div class="col-12 col-md-4 mt-3 mt-md-0 text-md-end">
+                    <div class="d-inline-flex gap-3">
+                        <div class="text-center bg-white bg-opacity-10 rounded-4 p-3 border border-white border-opacity-10">
+                            <div class="fs-2 fw-black text-warning">{{ groups_count }}</div>
+                            <div class="small text-white-50">مجموعات مكررة</div>
+                        </div>
+                        <div class="text-center bg-white bg-opacity-10 rounded-4 p-3 border border-white border-opacity-10">
+                            <div class="fs-2 fw-black text-info">{{ affected_leads_count }}</div>
+                            <div class="small text-white-50">عميل متأثر</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter Nav Tabs -->
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+        <div class="btn-group bg-white p-1 rounded-pill shadow-sm border" role="group">
+            <a href="?type=all" class="btn btn-sm rounded-pill px-4 fw-bold {% if scan_type == 'all' or not scan_type %}btn-primary shadow-sm{% else %}btn-light text-muted border-0{% endif %}">
+                <i class="bi bi-grid-fill me-1"></i>الكل
+            </a>
+            <a href="?type=phone" class="btn btn-sm rounded-pill px-3 fw-bold {% if scan_type == 'phone' %}btn-primary shadow-sm{% else %}btn-light text-muted border-0{% endif %}">
+                <i class="bi bi-telephone-fill me-1"></i>تكرار رقم الهاتف
+            </a>
+            <a href="?type=national_id" class="btn btn-sm rounded-pill px-3 fw-bold {% if scan_type == 'national_id' %}btn-primary shadow-sm{% else %}btn-light text-muted border-0{% endif %}">
+                <i class="bi bi-person-vcard-fill me-1"></i>تكرار الرقم القومي
+            </a>
+            <a href="?type=email" class="btn btn-sm rounded-pill px-3 fw-bold {% if scan_type == 'email' %}btn-primary shadow-sm{% else %}btn-light text-muted border-0{% endif %}">
+                <i class="bi bi-envelope-fill me-1"></i>تكرار البريد
+            </a>
+        </div>
+
+        <a href="{% url 'lead_list' %}" class="btn btn-outline-secondary rounded-pill px-4 fw-bold">
+            <i class="bi bi-arrow-right me-1"></i>العودة لقائمة العملاء
+        </a>
+    </div>
+
+    <!-- Duplicate Groups List -->
+    {% if groups %}
+    <div class="d-flex flex-column gap-4 mb-4">
+        {% for group in groups %}
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden p-4">
+            <!-- Group Header -->
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 pb-3 mb-3 border-bottom">
+                <div class="d-flex align-items-center gap-3">
+                    <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 px-3 py-2 rounded-pill fw-bold d-inline-flex align-items-center gap-2">
+                        {% if group.type == 'phone' %}
+                        <i class="bi bi-telephone-fill"></i>
+                        {% elif group.type == 'national_id' %}
+                        <i class="bi bi-person-vcard-fill"></i>
+                        {% else %}
+                        <i class="bi bi-envelope-fill"></i>
+                        {% endif %}
+                        <span dir="ltr">{{ group.key }}</span>
+                    </span>
+                    <span class="badge bg-light text-secondary border px-3 py-2 rounded-pill small fw-bold">
+                        يحتوي على {{ group.leads_count }} عميل مكرر
+                    </span>
+                </div>
+
+                <!-- Merge Action -->
+                <div>
+                    {% if group.leads_count >= 2 %}
+                    <a href="{% url 'lead_merge_detail' group.leads.0.id group.leads.1.id %}" class="btn btn-primary rounded-pill px-4 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-2">
+                        <i class="bi bi-intersect"></i>
+                        <span>دمج هؤلاء العملاء (Merge)</span>
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Leads in this Group -->
+            <div class="row g-3">
+                {% for lead in group.leads %}
+                <div class="col-12 col-md-6">
+                    <div class="p-3 bg-light rounded-4 border h-100 d-flex flex-column justify-content-between">
+                        <div>
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="rounded-circle bg-primary-subtle text-primary fw-bold d-flex align-items-center justify-content-center" style="width: 38px; height: 38px; font-size: 0.9rem;">
+                                        {{ lead.full_name|first|upper }}
+                                    </div>
+                                    <div>
+                                        <div class="fw-bold text-dark fs-6">{{ lead.full_name }}</div>
+                                        <small class="text-muted">ID: #{{ lead.id }} | تاريخ التسجيل: {{ lead.created_at|date:"Y/m/d" }}</small>
+                                    </div>
+                                </div>
+                                {% if forloop.first %}
+                                <span class="badge bg-success-subtle text-success border border-success border-opacity-25 px-2 py-1 rounded-pill small fw-bold">
+                                    العميل الأقدم (مرشح كأساسي)
+                                </span>
+                                {% else %}
+                                <span class="badge bg-warning-subtle text-warning border border-warning border-opacity-25 px-2 py-1 rounded-pill small fw-bold">
+                                    مكرر لاحقاً
+                                </span>
+                                {% endif %}
+                            </div>
+
+                            <!-- Details Table -->
+                            <div class="small text-secondary mb-3 mt-3">
+                                <div class="row g-2">
+                                    <div class="col-6">
+                                        <i class="bi bi-telephone text-muted me-1"></i>
+                                        <span dir="ltr">{{ lead.phone|default:"-" }}</span>
+                                    </div>
+                                    <div class="col-6">
+                                        <i class="bi bi-person-badge text-muted me-1"></i>
+                                        <span>{% if lead.assigned_to %}{{ lead.assigned_to.get_full_name|default:lead.assigned_to.username }}{% else %}غير مسند{% endif %}</span>
+                                    </div>
+                                    <div class="col-6">
+                                        <i class="bi bi-flag text-muted me-1"></i>
+                                        <span class="badge px-2 py-1 rounded-pill" style="background: {{ lead.current_stage.color|default:'#64748b' }}15; color: {{ lead.current_stage.color|default:'#64748b' }};">
+                                            {{ lead.current_stage.name_ar }}
+                                        </span>
+                                    </div>
+                                    <div class="col-6">
+                                        <i class="bi bi-bullseye text-muted me-1"></i>
+                                        <span class="badge bg-white text-dark border px-2 py-1 rounded-pill">{{ lead.score_tier_display_ar }} ({{ lead.score }} نقطة)</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {% if lead.notes %}
+                            <div class="p-2 rounded-3 bg-white border text-muted small mb-2" style="font-size: 0.8rem;">
+                                <i class="bi bi-chat-left-quote text-primary me-1"></i>{{ lead.notes|truncatechars:90 }}
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="d-flex justify-content-end pt-2">
+                            <a href="{% url 'lead_detail' lead.id %}" target="_blank" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                                <i class="bi bi-box-arrow-up-right me-1"></i>عرض الملف الكامل
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <!-- Empty State -->
+    <div class="card border-0 shadow-sm rounded-4 text-center p-5 my-4">
+        <div class="my-3">
+            <div class="d-inline-flex p-4 rounded-circle bg-success bg-opacity-10 text-success mb-3">
+                <i class="bi bi-check2-circle fs-1"></i>
+            </div>
+            <h4 class="fw-bold text-dark mb-2">ممتاز! قاعدة البيانات نظيفة تماماً</h4>
+            <p class="text-muted fs-6 mb-4">لم يتم العثور على أي عملاء مكررين بنفس أرقام الهواتف أو الرقم القومي أو البريد الإلكتروني.</p>
+            <a href="{% url 'lead_list' %}" class="btn btn-primary rounded-pill px-5 py-2 fw-bold shadow-sm">
+                العودة للعملاء
+            </a>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

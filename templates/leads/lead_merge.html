@@ -1,0 +1,348 @@
+{% extends 'base.html' %}
+{% block title %}دمج العملاء (Lead Merge){% endblock %}
+{% block breadcrumb %}
+<a href="{% url 'lead_list' %}">العملاء</a> <i class="bi bi-chevron-left mx-1" style="font-size:0.8em;color:var(--neutral-400);"></i>
+<a href="{% url 'lead_duplicates' %}">العملاء المكررين</a> <i class="bi bi-chevron-left mx-1" style="font-size:0.8em;color:var(--neutral-400);"></i>
+دمج عميلين
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <!-- Header Banner -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden" style="background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%); color: #ffffff;">
+        <div class="card-body p-4 p-lg-5">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                <div>
+                    <span class="badge bg-warning text-dark px-3 py-1 rounded-pill fw-bold mb-2 d-inline-block">
+                        <i class="bi bi-intersect me-1"></i>معالج دمج العملاء الذكي (Lead Merge Wizard)
+                    </span>
+                    <h2 class="fw-black text-white mb-1">دمج السجلات وتوحيد بيانات العميل</h2>
+                    <p class="text-white-50 mb-0">
+                        سيتم دمج العميل المكرر في العميل الأساسي، ونقل كافة الأنشطة والمستندات والطلبات والفواتير تلقائياً دون أي فقدان للبيانات.
+                    </p>
+                </div>
+                <div>
+                    <a href="{% url 'lead_duplicates' %}" class="btn btn-outline-light rounded-pill px-4 fw-bold">
+                        <i class="bi bi-x-lg me-1"></i>إلغاء والعودة
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Summary of Entities to be Transferred -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-4">
+            <h6 class="fw-bold text-dark mb-3"><i class="bi bi-arrow-left-right text-primary me-2"></i>البيانات والارتباطات التي سيتم نقلها تلقائياً إلى العميل الأساسي:</h6>
+            <div class="row g-3">
+                <div class="col-6 col-md-3">
+                    <div class="p-3 rounded-4 bg-primary bg-opacity-10 border border-primary border-opacity-25 d-flex align-items-center gap-3 text-dark">
+                        <div class="p-2 rounded-3 bg-primary text-white">
+                            <i class="bi bi-telephone-outbound fs-5"></i>
+                        </div>
+                        <div>
+                            <div class="fw-bold fs-6">{{ duplicate_activities_count }} نشاط ومكالمة</div>
+                            <small class="text-muted">ستُنقل للعميل الأساسي</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="p-3 rounded-4 bg-success bg-opacity-10 border border-success border-opacity-25 d-flex align-items-center gap-3 text-dark">
+                        <div class="p-2 rounded-3 bg-success text-white">
+                            <i class="bi bi-receipt fs-5"></i>
+                        </div>
+                        <div>
+                            <div class="fw-bold fs-6">{{ duplicate_invoices_count }} عقد وفاتورة</div>
+                            <small class="text-muted">ستُنقل للعميل الأساسي</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="p-3 rounded-4 bg-warning bg-opacity-10 border border-warning border-opacity-25 d-flex align-items-center gap-3 text-dark">
+                        <div class="p-2 rounded-3 bg-warning text-dark">
+                            <i class="bi bi-card-checklist fs-5"></i>
+                        </div>
+                        <div>
+                            <div class="fw-bold fs-6">{{ duplicate_requests_count }} طلب غير ملبى</div>
+                            <small class="text-muted">ستُنقل للعميل الأساسي</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="p-3 rounded-4 bg-info bg-opacity-10 border border-info border-opacity-25 d-flex align-items-center gap-3 text-dark">
+                        <div class="p-2 rounded-3 bg-info text-white">
+                            <i class="bi bi-file-earmark-arrow-up fs-5"></i>
+                        </div>
+                        <div>
+                            <div class="fw-bold fs-6">{{ duplicate_docs_count }} مستند ومرفق</div>
+                            <small class="text-muted">ستُنقل للعميل الأساسي</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Merge Form -->
+    <form method="POST" action="{% url 'lead_merge' %}">
+        {% csrf_token %}
+        <input type="hidden" name="primary_id" value="{{ primary_lead.id }}">
+        <input type="hidden" name="secondary_id" value="{{ duplicate_lead.id }}">
+
+        <!-- Side-by-Side Profiles Overview -->
+        <div class="row g-4 mb-4">
+            <!-- Primary Lead Card -->
+            <div class="col-12 col-lg-6">
+                <div class="card border-2 border-success shadow-sm rounded-4 h-100 p-4 bg-white">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-success text-white px-3 py-1 rounded-pill fw-bold">العميل الأساسي (الذي سيبقى)</span>
+                            <span class="fw-bold text-dark">#{{ primary_lead.id }}</span>
+                        </div>
+                        <small class="text-muted">تاريخ التسجيل: {{ primary_lead.created_at|date:"Y/m/d H:i" }}</small>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-1">{{ primary_lead.full_name }}</h5>
+                    <div class="text-muted small mb-2">هاتف: {{ primary_lead.phone }} | مسؤول المبيعات: {% if primary_lead.assigned_to %}{{ primary_lead.assigned_to.get_full_name|default:primary_lead.assigned_to.username }}{% else %}غير مسند{% endif %}</div>
+                    <div class="d-flex gap-2 flex-wrap mt-2">
+                        <span class="badge bg-light text-secondary border px-2 py-1 rounded-pill small">المرحلة: {{ primary_lead.current_stage.name_ar }}</span>
+                        <span class="badge bg-light text-secondary border px-2 py-1 rounded-pill small">المصدر: {{ primary_lead.source.name_ar|default:"غير محدد" }}</span>
+                        <span class="badge bg-light text-secondary border px-2 py-1 rounded-pill small">التقييم: {{ primary_lead.score_tier_display_ar }} ({{ primary_lead.score }} نقطة)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Duplicate Lead Card -->
+            <div class="col-12 col-lg-6">
+                <div class="card border-2 border-warning shadow-sm rounded-4 h-100 p-4 bg-white">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-warning text-dark px-3 py-1 rounded-pill fw-bold">العميل المكرر (المراد دمجه وحذفه)</span>
+                            <span class="fw-bold text-dark">#{{ duplicate_lead.id }}</span>
+                        </div>
+                        <small class="text-muted">تاريخ التسجيل: {{ duplicate_lead.created_at|date:"Y/m/d H:i" }}</small>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-1">{{ duplicate_lead.full_name }}</h5>
+                    <div class="text-muted small mb-2">هاتف: {{ duplicate_lead.phone }} | مسؤول المبيعات: {% if duplicate_lead.assigned_to %}{{ duplicate_lead.assigned_to.get_full_name|default:duplicate_lead.assigned_to.username }}{% else %}غير مسند{% endif %}</div>
+                    <div class="d-flex gap-2 flex-wrap mt-2">
+                        <span class="badge bg-light text-secondary border px-2 py-1 rounded-pill small">المرحلة: {{ duplicate_lead.current_stage.name_ar }}</span>
+                        <span class="badge bg-light text-secondary border px-2 py-1 rounded-pill small">المصدر: {{ duplicate_lead.source.name_ar|default:"غير محدد" }}</span>
+                        <span class="badge bg-light text-secondary border px-2 py-1 rounded-pill small">التقييم: {{ duplicate_lead.score_tier_display_ar }} ({{ duplicate_lead.score }} نقطة)</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Field Resolution Table Card -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
+            <div class="card-header bg-white py-3 border-0">
+                <h6 class="mb-0 fw-bold text-dark"><i class="bi bi-check2-square text-primary me-2"></i>اختيار القيمة النهائية لكل حقل:</h6>
+            </div>
+            <div class="card-body p-4">
+                
+                <!-- Field 1: Full Name -->
+                <div class="p-3 rounded-4 bg-light mb-3 border">
+                    <div class="row align-items-center">
+                        <div class="col-12 col-md-3">
+                            <label class="fw-bold text-dark mb-0">الاسم الكامل:</label>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="chosen_full_name" id="name_primary" value="{{ primary_lead.full_name }}" checked>
+                                <label class="form-check-label fw-bold text-success" for="name_primary">
+                                    {{ primary_lead.full_name }} <small class="text-muted">(الأساسي)</small>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="chosen_full_name" id="name_duplicate" value="{{ duplicate_lead.full_name }}">
+                                <label class="form-check-label text-dark" for="name_duplicate">
+                                    {{ duplicate_lead.full_name }} <small class="text-muted">(المكرر)</small>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Field 2: Primary Phone -->
+                <div class="p-3 rounded-4 bg-light mb-3 border">
+                    <div class="row align-items-center">
+                        <div class="col-12 col-md-3">
+                            <label class="fw-bold text-dark mb-0">رقم الهاتف الرئيسي:</label>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="chosen_phone" id="phone_primary" value="{{ primary_lead.phone }}" checked>
+                                <label class="form-check-label fw-bold text-success" for="phone_primary" dir="ltr">
+                                    {{ primary_lead.phone }} <small class="text-muted">(الأساسي)</small>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="chosen_phone" id="phone_duplicate" value="{{ duplicate_lead.phone }}">
+                                <label class="form-check-label text-dark" for="phone_duplicate" dir="ltr">
+                                    {{ duplicate_lead.phone }} <small class="text-muted">(المكرر)</small>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Field 3: Secondary Phone -->
+                <div class="p-3 rounded-4 bg-light mb-3 border">
+                    <div class="row align-items-center">
+                        <div class="col-12 col-md-3">
+                            <label class="fw-bold text-dark mb-0">الهاتف البديل:</label>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="chosen_phone_alt" id="phone_alt_primary" value="{{ primary_lead.phone_alt|default:'' }}" {% if primary_lead.phone_alt %}checked{% endif %}>
+                                <label class="form-check-label text-dark" for="phone_alt_primary" dir="ltr">
+                                    {{ primary_lead.phone_alt|default:"(فارغ في الأساسي)" }}
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="chosen_phone_alt" id="phone_alt_duplicate" value="{{ duplicate_lead.phone_alt|default:'' }}" {% if not primary_lead.phone_alt and duplicate_lead.phone_alt %}checked{% endif %}>
+                                <label class="form-check-label text-dark" for="phone_alt_duplicate" dir="ltr">
+                                    {{ duplicate_lead.phone_alt|default:"(فارغ في المكرر)" }}
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Field 4: Email -->
+                <div class="p-3 rounded-4 bg-light mb-3 border">
+                    <div class="row align-items-center">
+                        <div class="col-12 col-md-3">
+                            <label class="fw-bold text-dark mb-0">البريد الإلكتروني:</label>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="chosen_email" id="email_primary" value="{{ primary_lead.email|default:'' }}" {% if primary_lead.email %}checked{% endif %}>
+                                <label class="form-check-label text-dark" for="email_primary">
+                                    {{ primary_lead.email|default:"(فارغ في الأساسي)" }}
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="chosen_email" id="email_duplicate" value="{{ duplicate_lead.email|default:'' }}" {% if not primary_lead.email and duplicate_lead.email %}checked{% endif %}>
+                                <label class="form-check-label text-dark" for="email_duplicate">
+                                    {{ duplicate_lead.email|default:"(فارغ في المكرر)" }}
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Field 5: National ID -->
+                <div class="p-3 rounded-4 bg-light mb-3 border">
+                    <div class="row align-items-center">
+                        <div class="col-12 col-md-3">
+                            <label class="fw-bold text-dark mb-0">الرقم القومي / الهوية:</label>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="chosen_national_id" id="nid_primary" value="{{ primary_lead.national_id|default:'' }}" {% if primary_lead.national_id %}checked{% endif %}>
+                                <label class="form-check-label text-dark" for="nid_primary" dir="ltr">
+                                    {{ primary_lead.national_id|default:"(فارغ في الأساسي)" }}
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="chosen_national_id" id="nid_duplicate" value="{{ duplicate_lead.national_id|default:'' }}" {% if not primary_lead.national_id and duplicate_lead.national_id %}checked{% endif %}>
+                                <label class="form-check-label text-dark" for="nid_duplicate" dir="ltr">
+                                    {{ duplicate_lead.national_id|default:"(فارغ في المكرر)" }}
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Field 6: Assigned Agent -->
+                <div class="p-3 rounded-4 bg-light mb-3 border">
+                    <div class="row align-items-center">
+                        <div class="col-12 col-md-3">
+                            <label class="fw-bold text-dark mb-0">مسؤول المبيعات المعين:</label>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="chosen_assigned_id" id="agent_primary" value="{{ primary_lead.assigned_to_id|default:'' }}" checked>
+                                <label class="form-check-label fw-bold text-success" for="agent_primary">
+                                    {% if primary_lead.assigned_to %}{{ primary_lead.assigned_to.get_full_name|default:primary_lead.assigned_to.username }}{% else %}غير مسند{% endif %} <small class="text-muted">(الأساسي)</small>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="chosen_assigned_id" id="agent_duplicate" value="{{ duplicate_lead.assigned_to_id|default:'' }}">
+                                <label class="form-check-label text-dark" for="agent_duplicate">
+                                    {% if duplicate_lead.assigned_to %}{{ duplicate_lead.assigned_to.get_full_name|default:duplicate_lead.assigned_to.username }}{% else %}غير مسند{% endif %} <small class="text-muted">(المكرر)</small>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Field 7: Stage -->
+                <div class="p-3 rounded-4 bg-light mb-3 border">
+                    <div class="row align-items-center">
+                        <div class="col-12 col-md-3">
+                            <label class="fw-bold text-dark mb-0">المرحلة في المسار:</label>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="chosen_stage_id" id="stage_primary" value="{{ primary_lead.current_stage_id }}" checked>
+                                <label class="form-check-label fw-bold text-success" for="stage_primary">
+                                    {{ primary_lead.current_stage.name_ar }} <small class="text-muted">(الأساسي)</small>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="chosen_stage_id" id="stage_duplicate" value="{{ duplicate_lead.current_stage_id }}">
+                                <label class="form-check-label text-dark" for="stage_duplicate">
+                                    {{ duplicate_lead.current_stage.name_ar }} <small class="text-muted">(المكرر)</small>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Field 8: Notes Resolution -->
+                <div class="p-3 rounded-4 bg-light mb-3 border">
+                    <label class="fw-bold text-dark mb-2">معالجة الملاحظات وسجل العميلين:</label>
+                    <div class="d-flex flex-column gap-2">
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="notes_merge_option" id="notes_combine" value="combine" checked>
+                            <label class="form-check-label fw-bold text-dark" for="notes_combine">
+                                دمج الملاحظات معاً (الموصى به) - سيتم حفظ ملاحظات العميلين مع الإشارة لصاحب الملاحظة
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="notes_merge_option" id="notes_primary" value="keep_primary">
+                            <label class="form-check-label text-dark" for="notes_primary">
+                                الاحتفاظ بملاحظات العميل الأساسي فقط وتجاهل ملاحظات المكرر
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Submit Bar -->
+        <div class="d-flex justify-content-between align-items-center mb-5">
+            <a href="{% url 'lead_duplicates' %}" class="btn btn-light border rounded-pill px-4">إلغاء</a>
+            <button type="submit" class="btn btn-primary rounded-pill px-5 py-3 fw-bold shadow-lg" onclick="return confirm('هل أنت متأكد من رغبتك في دمج هذين السجلين؟ سيتم نقل كافة الأنشطة والمستندات وحذف السجل المكرر.');">
+                <i class="bi bi-intersect me-2"></i>تأكيد وتنفيذ الدمج الآن
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}

@@ -10,7 +10,7 @@ from django.template.loader import render_to_string
 from django.views.decorators.http import require_POST
 from django.utils import timezone
 
-from .models import Lead, LeadSource, LeadAuditLog
+from .models import Lead, LeadSource, LeadAuditLog, LeadDocument
 from .forms import LeadForm, LeadQuickForm
 from apps.pipeline.models import Stage, LeadStageHistory
 from apps.accounts.permissions import has_role
@@ -746,6 +746,147 @@ def api_lead_search(request):
         })
 
     return JsonResponse({'results': results, 'count': len(results)})
+
+
+# ─── Deduplication & Merge Views ──────────────────────────────────────────────
+
+@login_required
+def api_check_duplicate(request):
+    """
+    Live API endpoint called via debounced AJAX while typing in lead form.
+    Checks phone, phone_alt, national_id, email and returns matching leads.
+    """
+    phone = request.GET.get('phone', '').strip()
+    phone_alt = request.GET.get('phone_alt', '').strip()
+    national_id = request.GET.get('national_id', '').strip()
+    email = request.GET.get('email', '').strip()
+    exclude_id = request.GET.get('exclude_id')
+
+    if exclude_id and exclude_id.isdigit():
+        exclude_id = int(exclude_id)
+    else:
+        exclude_id = None
+
+    from .deduplication import find_duplicate_leads
+    matches = find_duplicate_leads(
+        phone=phone,
+        phone_alt=phone_alt,
+        national_id=national_id,
+        email=email,
+        exclude_id=exclude_id
+    )
+
+    return JsonResponse({
+        'has_duplicate': len(matches) > 0,
+        'count': len(matches),
+        'matches': matches,
+    })
+
+
+@login_required
+def lead_duplicates_view(request):
+    """
+    Dashboard scanner listing all duplicate leads clusters in the CRM.
+    """
+    if not has_role(request.user, ['admin', 'sales_manager']):
+        messages.error(request, 'ليس لديك صلاحية الوصول لصفحة فحص العملاء المكررين.')
+        return redirect('lead_list')
+
+    scan_type = request.GET.get('type', 'all')
+    from .deduplication import scan_all_duplicates
+
+    if scan_type in ['phone', 'national_id', 'email']:
+        group_by = [scan_type]
+    else:
+        group_by = ['phone', 'national_id', 'email']
+
+    scan_data = scan_all_duplicates(group_by=group_by)
+
+    context = {
+        'title': 'كشف وحصر العملاء المكررين',
+        'groups': scan_data['groups'],
+        'groups_count': scan_data['groups_count'],
+        'affected_leads_count': scan_data['affected_leads_count'],
+        'scan_type': scan_type,
+    }
+    return render(request, 'leads/duplicate_list.html', context)
+
+
+@login_required
+def lead_merge_view(request, primary_id=None, secondary_id=None):
+    """
+    Side-by-side comparison and merge execution view.
+    GET: Displays side-by-side comparison of two leads and resolution form.
+    POST: Executes atomic merge into the chosen primary lead.
+    """
+    if not has_role(request.user, ['admin', 'sales_manager']):
+        messages.error(request, 'ليس لديك صلاحية دمج العملاء.')
+        return redirect('lead_list')
+
+    from .deduplication import merge_leads
+
+    if request.method == 'POST':
+        p_id = request.POST.get('primary_id')
+        s_id = request.POST.get('secondary_id')
+
+        primary_lead = get_object_or_404(Lead, pk=p_id)
+        secondary_lead = get_object_or_404(Lead, pk=s_id)
+
+        field_overrides = {
+            'chosen_full_name': request.POST.get('chosen_full_name'),
+            'chosen_phone': request.POST.get('chosen_phone'),
+            'chosen_phone_alt': request.POST.get('chosen_phone_alt', ''),
+            'chosen_email': request.POST.get('chosen_email', ''),
+            'chosen_national_id': request.POST.get('chosen_national_id', ''),
+            'chosen_assigned_id': request.POST.get('chosen_assigned_id') or None,
+            'chosen_stage_id': request.POST.get('chosen_stage_id') or None,
+            'custom_notes': request.POST.get('custom_notes', ''),
+        }
+        notes_action = request.POST.get('notes_merge_option', 'combine')
+
+        stats = merge_leads(
+            primary_lead=primary_lead,
+            duplicate_leads=[secondary_lead],
+            user=request.user,
+            field_overrides=field_overrides,
+            notes_action=notes_action
+        )
+
+        messages.success(
+            request,
+            f"✅ تم دمج العميل #{secondary_lead.id} ({secondary_lead.full_name}) بنجاح مع العميل الأساسي #{primary_lead.id} ({primary_lead.full_name}). "
+            f"تم نقل {stats['activities_transferred']} نشاط، {stats['invoices_transferred']} فاتورة، {stats['requests_transferred']} طلب، {stats['documents_transferred']} مستند."
+        )
+        return redirect('lead_detail', pk=primary_lead.id)
+
+    # GET request — prepare comparison view
+    if not primary_id or not secondary_id:
+        messages.error(request, 'يرجى تحديد العميلين المراد دمجهما.')
+        return redirect('lead_duplicates')
+
+    primary_lead = get_object_or_404(Lead.objects.select_related('current_stage', 'assigned_to', 'source', 'preferred_project', 'preferred_unit_type'), pk=primary_id)
+    secondary_lead = get_object_or_404(Lead.objects.select_related('current_stage', 'assigned_to', 'source', 'preferred_project', 'preferred_unit_type'), pk=secondary_id)
+
+    # Calculate counts of transferred entities
+    from apps.activities.models import Activity
+    from apps.payments.models import Invoice
+    from apps.client_requests.models import ClientRequest
+
+    dup_activities_count = Activity.objects.filter(lead=secondary_lead).count()
+    dup_invoices_count = Invoice.objects.filter(lead=secondary_lead).count()
+    dup_requests_count = ClientRequest.objects.filter(lead=secondary_lead).count()
+    dup_docs_count = LeadDocument.objects.filter(lead=secondary_lead).count()
+
+    context = {
+        'title': f'دمج العميل #{secondary_lead.id} مع العميل #{primary_lead.id}',
+        'primary_lead': primary_lead,
+        'duplicate_lead': secondary_lead,
+        'duplicate_activities_count': dup_activities_count,
+        'duplicate_invoices_count': dup_invoices_count,
+        'duplicate_requests_count': dup_requests_count,
+        'duplicate_docs_count': dup_docs_count,
+    }
+    return render(request, 'leads/lead_merge.html', context)
 
 
 
