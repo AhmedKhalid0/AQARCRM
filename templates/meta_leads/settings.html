@@ -1,0 +1,189 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}إعدادات ربط استمارات فيسبوك (Meta Lead Ads) | AQAR CRM{% endblock %}
+
+{% block content %}
+<!-- Page Header -->
+<div class="page-header d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-1">
+                <li class="breadcrumb-item"><a href="{% url 'dashboard' %}" class="text-decoration-none text-muted">الرئيسية</a></li>
+                <li class="breadcrumb-item"><a href="{% url 'meta_leads_dashboard' %}" class="text-decoration-none text-muted">إعلانات فيسبوك</a></li>
+                <li class="breadcrumb-item active text-primary fw-bold" aria-current="page">إعدادات الربط والـ Webhook</li>
+            </ol>
+        </nav>
+        <h1 class="page-header__title mb-0 fw-bolder">
+            <i class="bi bi-gear-wide-connected me-2 text-primary"></i>إعدادات ربط استمارات فيسبوك (Meta Lead Ads)
+        </h1>
+        <p class="text-muted small mb-0 mt-1">تهيئة مفاتيح الربط بـ Meta Graph API وإعدادات الـ Webhook لاستقبال الليدات اللحظية</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'meta_leads_dashboard' %}" class="btn btn-light border rounded-pill px-3 shadow-sm fw-bold">
+            <i class="bi bi-arrow-right me-1"></i>العودة لسجل الليدات
+        </a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Form Column -->
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm rounded-4 bg-white p-4">
+            <h5 class="fw-bolder mb-4 text-dark"><i class="bi bi-sliders me-2 text-primary"></i>بيانات الاعتماد والصفحة</h5>
+            
+            <form method="POST">
+                {% csrf_token %}
+                
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small text-dark">معرف صفحة فيسبوك (Page ID) <span class="text-danger">*</span></label>
+                        {{ form.page_id }}
+                        {% if form.page_id.errors %}<div class="text-danger small mt-1">{{ form.page_id.errors.0 }}</div>{% endif %}
+                        <div class="form-text small">معرف صفحة الشركة على فيسبوك المسؤولة عن الحملات الإعلانية.</div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small text-dark">اسم الصفحة (Page Name)</label>
+                        {{ form.page_name }}
+                        {% if form.page_name.errors %}<div class="text-danger small mt-1">{{ form.page_name.errors.0 }}</div>{% endif %}
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label fw-bold small text-dark">رمز وصول الصفحة الدائم (Page Access Token) <span class="text-danger">*</span></label>
+                        {{ form.page_access_token }}
+                        {% if form.page_access_token.errors %}<div class="text-danger small mt-1">{{ form.page_access_token.errors.0 }}</div>{% endif %}
+                        <div class="form-text small">رمز الوصول الدائم (Never-expiring Page Access Token) مع صلاحية <code>leads_retrieval</code> و <code>pages_manage_ads</code>.</div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small text-dark">رمز التحقق للـ Webhook (Verify Token)</label>
+                        {{ form.verify_token }}
+                        {% if form.verify_token.errors %}<div class="text-danger small mt-1">{{ form.verify_token.errors.0 }}</div>{% endif %}
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small text-dark">المصدر الافتراضي لليدز في الـ CRM</label>
+                        {{ form.default_lead_source }}
+                    </div>
+
+                    <div class="col-12 mt-4 pt-3 border-top">
+                        <div class="form-check form-switch mb-3">
+                            {{ form.is_active }}
+                            <label class="form-check-label fw-bold small text-dark" for="{{ form.is_active.id_for_label }}">
+                                تفعيل الاستقبال اللحظي للاستمارات (Meta LeadGen Ingestion Active)
+                            </label>
+                            <div class="text-muted small">عند الإلغاء، لن يتم تحويل إشعارات فيسبوك إلى ليدات.</div>
+                        </div>
+
+                        <div class="form-check form-switch mb-2">
+                            {{ form.auto_distribute }}
+                            <label class="form-check-label fw-bold small text-dark" for="{{ form.auto_distribute.id_for_label }}">
+                                توزيع العملاء آلياً على البائعين فور الاستلام (Auto-Assign Leads)
+                            </label>
+                            <div class="text-muted small">إسناد العميل الجديد فوراً للبائع التالي وإرسال تنبيه فوري له.</div>
+                        </div>
+                    </div>
+
+                    <div class="col-12 mt-4 d-flex justify-content-between align-items-center">
+                        <button type="button" id="testPageConnectionBtn" class="btn btn-outline-primary rounded-pill px-4 fw-bold">
+                            <i class="bi bi-shield-check me-1"></i>فحص الاتصال بالصفحة
+                        </button>
+                        <button type="submit" class="btn btn-primary rounded-pill px-5 fw-bold shadow-sm">
+                            <i class="bi bi-save me-1"></i>حفظ الإعدادات
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+            <div id="testConnAlert" class="d-none alert rounded-4 mt-3 py-3 px-4"></div>
+        </div>
+    </div>
+
+    <!-- Webhook Instructions Column -->
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm rounded-4 bg-white p-4 mb-4">
+            <h5 class="fw-bolder mb-3 text-dark"><i class="bi bi-link-45deg me-2 text-primary"></i>بيانات ربط Meta Webhook</h5>
+            <p class="text-muted small mb-3">انسخ هذا الرابط وكود التحقق وضعهما في لوحة مطوري فيسبوك (Meta for Developers):</p>
+            
+            <div class="mb-3">
+                <label class="form-label small fw-bold text-muted">رابط الـ Callback URL للـ Webhook:</label>
+                <div class="input-group">
+                    <input type="text" id="webhookUrlInput" class="form-control font-monospace bg-light border-0 small" value="{{ webhook_callback_url }}" readonly>
+                    <button class="btn btn-outline-secondary px-3" type="button" onclick="copyToClipboard('webhookUrlInput', this)">
+                        <i class="bi bi-clipboard"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label small fw-bold text-muted">رمز التحقق (Verify Token):</label>
+                <div class="input-group">
+                    <input type="text" id="verifyTokenInput" class="form-control font-monospace bg-light border-0 small" value="{{ config.verify_token }}" readonly>
+                    <button class="btn btn-outline-secondary px-3" type="button" onclick="copyToClipboard('verifyTokenInput', this)">
+                        <i class="bi bi-clipboard"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="mb-2">
+                <label class="form-label small fw-bold text-muted">حقل الاشتراك المطلوب في Meta:</label>
+                <div class="p-2 rounded-3 bg-light border font-monospace text-primary fw-bold text-center">
+                    leadgen
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-4 bg-white p-4">
+            <h6 class="fw-bolder mb-3 text-dark"><i class="bi bi-question-circle me-2 text-info"></i>خطوات تفعيل الربط في Meta:</h6>
+            <ol class="small text-muted ps-3 mb-0" style="line-height: 1.8;">
+                <li class="mb-2">ادخل إلى <a href="https://developers.facebook.com/" target="_blank" class="text-primary fw-bold text-decoration-none">Meta for Developers</a> واختر تطبيق شركتكم.</li>
+                <li class="mb-2">أضف منتج <strong>Webhooks</strong>، واختر اشتراك كائن <strong>Page</strong>.</li>
+                <li class="mb-2">الصق <strong>Callback URL</strong> و <strong>Verify Token</strong> واضغط Verify and Save.</li>
+                <li class="mb-2">اشترك في حقل <strong>leadgen</strong>.</li>
+                <li class="mb-2">اربط تطبيقكم بصفحة فيسبوك عبر <strong>Meta Business Suite ➔ Integrations ➔ Leads Access</strong>.</li>
+            </ol>
+        </div>
+    </div>
+</div>
+
+<script>
+function copyToClipboard(elementId, btn) {
+    const copyText = document.getElementById(elementId);
+    copyText.select();
+    navigator.clipboard.writeText(copyText.value);
+    const originalHtml = btn.innerHTML;
+    btn.innerHTML = '<i class="bi bi-check2 text-success"></i>';
+    setTimeout(() => { btn.innerHTML = originalHtml; }, 2000);
+}
+
+document.getElementById('testPageConnectionBtn').addEventListener('click', function() {
+    const btn = this;
+    const alertBox = document.getElementById('testConnAlert');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> جاري الفحص...';
+
+    fetch("{% url 'meta_leads_test_connection' %}")
+    .then(r => r.json())
+    .then(data => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-shield-check me-1"></i>فحص الاتصال بالصفحة';
+        alertBox.classList.remove('d-none');
+        if (data.success) {
+            alertBox.className = 'alert alert-success rounded-4 mt-3 py-3 px-4';
+            alertBox.innerHTML = `<i class="bi bi-check-circle-fill me-2 fs-5 align-middle"></i><strong>تم الاتصال بنجاح!</strong><br>تم التحقق من صفحة: <strong>${data.page.name}</strong> (ID: ${data.page.id})`;
+        } else {
+            alertBox.className = 'alert alert-danger rounded-4 mt-3 py-3 px-4';
+            alertBox.innerHTML = `<i class="bi bi-x-circle-fill me-2 fs-5 align-middle"></i><strong>فشل الاتصال:</strong> ${data.error}`;
+        }
+    })
+    .catch(err => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-shield-check me-1"></i>فحص الاتصال بالصفحة';
+        alertBox.className = 'alert alert-danger rounded-4 mt-3 py-3 px-4';
+        alertBox.innerHTML = '<i class="bi bi-x-circle-fill me-2 fs-5 align-middle"></i>حدث خطأ أثناء فحص الاتصال.';
+        alertBox.classList.remove('d-none');
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,113 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}ربط استمارات فيسبوك بالمشاريع العقارية | AQAR CRM{% endblock %}
+
+{% block content %}
+<!-- Page Header -->
+<div class="page-header d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-1">
+                <li class="breadcrumb-item"><a href="{% url 'dashboard' %}" class="text-decoration-none text-muted">الرئيسية</a></li>
+                <li class="breadcrumb-item"><a href="{% url 'meta_leads_dashboard' %}" class="text-decoration-none text-muted">إعلانات فيسبوك</a></li>
+                <li class="breadcrumb-item active text-primary fw-bold" aria-current="page">ربط الاستمارات بالمشاريع</li>
+            </ol>
+        </nav>
+        <h1 class="page-header__title mb-0 fw-bolder">
+            <i class="bi bi-diagram-3-fill me-2 text-primary"></i>ربط استمارات فيسبوك بالمشاريع العقارية
+        </h1>
+        <p class="text-muted small mb-0 mt-1">تحديد المشروع ونوع الوحدة المناسب لكل استمارة إعلان (Form ID) لإسناد الليدات للمشروع تلقائياً</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'meta_leads_dashboard' %}" class="btn btn-light border rounded-pill px-3 shadow-sm fw-bold">
+            <i class="bi bi-arrow-right me-1"></i>العودة لسجل الليدات
+        </a>
+        <a href="{% url 'meta_leads_form_mapping_create' %}" class="btn btn-primary rounded-pill px-4 shadow-sm fw-bold">
+            <i class="bi bi-plus-lg me-1"></i>إضافة ربط استمارة جديدة
+        </a>
+    </div>
+</div>
+
+<!-- Mappings Table -->
+<div class="card border-0 shadow-sm rounded-4 bg-white overflow-hidden">
+    <div class="card-header bg-white border-bottom py-3 px-4 d-flex justify-content-between align-items-center">
+        <h5 class="fw-bolder mb-0 text-dark">قائمة الاستمارات المهيأة</h5>
+        <span class="badge bg-light text-muted border px-3 py-2 rounded-pill">{{ mappings.count }} استمارة</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light text-muted small">
+                    <tr>
+                        <th class="py-3 px-4">اسم الاستمارة</th>
+                        <th class="py-3">معرف الاستمارة (Form ID)</th>
+                        <th class="py-3">المشروع العقاري المرتبط</th>
+                        <th class="py-3">نوع الوحدة الافتراضي</th>
+                        <th class="py-3 text-center">الحالة</th>
+                        <th class="py-3 px-4 text-center">الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in mappings %}
+                    <tr>
+                        <td class="px-4 fw-bolder text-dark">
+                            {{ item.form_name }}
+                            {% if item.notes %}
+                            <div class="small text-muted fw-normal" style="font-size:0.75rem;">{{ item.notes }}</div>
+                            {% endif %}
+                        </td>
+                        <td class="font-monospace text-primary fw-bold">{{ item.form_id }}</td>
+                        <td>
+                            {% if item.project %}
+                            <div class="fw-bold text-dark"><i class="bi bi-building text-primary me-1"></i>{{ item.project.name }}</div>
+                            {% else %}
+                            <span class="badge bg-light text-muted border">غير محدد</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if item.default_unit_type %}
+                            <span class="badge bg-light text-dark border">{{ item.default_unit_type.name_ar }}</span>
+                            {% else %}
+                            <span class="text-muted small">-</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center">
+                            {% if item.is_active %}
+                            <span class="badge rounded-pill bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-3 py-1">نشط</span>
+                            {% else %}
+                            <span class="badge rounded-pill bg-secondary px-3 py-1">معطل</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 text-center">
+                            <div class="d-flex justify-content-center gap-2">
+                                <a href="{% url 'meta_leads_form_mapping_update' item.pk %}" class="btn btn-sm btn-light border rounded-pill px-3 fw-bold">
+                                    <i class="bi bi-pencil me-1"></i>تعديل
+                                </a>
+                                <form method="POST" action="{% url 'meta_leads_form_mapping_delete' item.pk %}" onsubmit="return confirm('هل أنت متأكد من حذف هذا الربط؟');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center py-5 text-muted">
+                            <i class="bi bi-diagram-3 fs-1 d-block mb-3 text-secondary opacity-50"></i>
+                            <h6 class="fw-bold text-dark">لم يتم ربط أي استمارات حتى الآن</h6>
+                            <p class="small text-muted mb-3">يمكنك ربط كل استمارة إعلان بمشروع عقاري معين لتعيين المشروع المفضل للعميل فور تسجيله.</p>
+                            <a href="{% url 'meta_leads_form_mapping_create' %}" class="btn btn-sm btn-primary rounded-pill px-4 fw-bold">
+                                <i class="bi bi-plus-lg me-1"></i>إضافة أول استمارة
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

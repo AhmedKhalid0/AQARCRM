@@ -53,6 +53,7 @@ LOCAL_APPS = [
     'apps.commissions',
     'apps.brokers',
     'apps.whatsapp',
+    'apps.meta_leads',
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS

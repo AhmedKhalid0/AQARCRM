@@ -1,0 +1,346 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}إعلانات فيسبوك وإنستجرام (Meta Leads) | AQAR CRM{% endblock %}
+
+{% block content %}
+<!-- Page Header -->
+<div class="page-header d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-1">
+                <li class="breadcrumb-item"><a href="{% url 'dashboard' %}" class="text-decoration-none text-muted">الرئيسية</a></li>
+                <li class="breadcrumb-item active text-primary fw-bold" aria-current="page">إعلانات فيسبوك وإنستجرام</li>
+            </ol>
+        </nav>
+        <h1 class="page-header__title mb-0 fw-bolder">
+            <i class="bi bi-meta me-2" style="color: #1877f2;"></i>إعلانات استمارات فيسبوك (Meta Leads)
+        </h1>
+        <p class="text-muted small mb-0 mt-1">الاستقبال اللحظي للبيانات من استمارات فيسبوك وإنستجرام (Instant Forms) والتوزيع التلقائي على المبيعات</p>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-outline-primary rounded-pill px-3 shadow-sm fw-bold" data-bs-toggle="modal" data-bs-target="#simulateLeadModal">
+            <i class="bi bi-play-circle me-1"></i>تجربة وصول ليد (محاكاة)
+        </button>
+        <a href="{% url 'meta_leads_form_mappings' %}" class="btn btn-light border rounded-pill px-3 shadow-sm fw-bold">
+            <i class="bi bi-diagram-3 me-1"></i>ربط الاستمارات بالمشاريع
+        </a>
+        <a href="{% url 'meta_leads_settings' %}" class="btn btn-primary rounded-pill px-4 shadow-sm fw-bold">
+            <i class="bi bi-gear-fill me-1"></i>إعدادات الربط والـ Webhook
+        </a>
+    </div>
+</div>
+
+<!-- Config Status Banner if inactive -->
+{% if not config.is_active %}
+<div class="alert alert-warning border-0 shadow-sm rounded-4 d-flex align-items-center justify-content-between p-3 mb-4">
+    <div class="d-flex align-items-center gap-3">
+        <i class="bi bi-exclamation-triangle-fill fs-3 text-warning"></i>
+        <div>
+            <h6 class="fw-bold mb-1">الاستقبال التلقائي متوقف حالياً</h6>
+            <div class="small text-muted">يرجى الدخول للإعدادات وتفعيل الـ Webhook ووضع Page Access Token لبدء استلام الليدات آلياً.</div>
+        </div>
+    </div>
+    <a href="{% url 'meta_leads_settings' %}" class="btn btn-sm btn-dark rounded-pill px-3 fw-bold">تفعيل الآن</a>
+</div>
+{% endif %}
+
+<!-- Metrics Grid -->
+<div class="row g-3 mb-4">
+    <div class="col-xl-3 col-sm-6">
+        <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-muted small fw-bold mb-1">إجمالي الليدات المستلمة</div>
+                    <h3 class="fw-bolder mb-0 text-dark">{{ metrics.total }}</h3>
+                </div>
+                <div class="rounded-4 p-3 d-flex align-items-center justify-content-center" style="background:#eff6ff;color:#1877f2;width:56px;height:56px;">
+                    <i class="bi bi-funnel fs-3"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-sm-6">
+        <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-muted small fw-bold mb-1">ليدات اليوم</div>
+                    <h3 class="fw-bolder mb-0 text-primary">{{ metrics.today }}</h3>
+                </div>
+                <div class="rounded-4 p-3 d-flex align-items-center justify-content-center" style="background:#e0f2fe;color:#0284c7;width:56px;height:56px;">
+                    <i class="bi bi-clock-history fs-3"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-sm-6">
+        <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-muted small fw-bold mb-1">تم الإنشاء والتوزيع</div>
+                    <h3 class="fw-bolder mb-0 text-success">{{ metrics.processed }}</h3>
+                </div>
+                <div class="rounded-4 p-3 d-flex align-items-center justify-content-center" style="background:#ecfdf5;color:#10b981;width:56px;height:56px;">
+                    <i class="bi bi-check-circle-fill fs-3"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-sm-6">
+        <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-muted small fw-bold mb-1">عملاء مسجلين مسبقاً</div>
+                    <h3 class="fw-bolder mb-0 text-warning">{{ metrics.duplicate }}</h3>
+                </div>
+                <div class="rounded-4 p-3 d-flex align-items-center justify-content-center" style="background:#fffbeb;color:#f59e0b;width:56px;height:56px;">
+                    <i class="bi bi-person-check fs-3"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Search & Filter Card -->
+<div class="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+    <div class="card-body p-3">
+        <form method="GET" class="row g-2 align-items-center">
+            <div class="col-md-5">
+                <div class="input-group">
+                    <span class="input-group-text bg-light border-0"><i class="bi bi-search text-muted"></i></span>
+                    <input type="text" name="q" value="{{ search_q }}" class="form-control bg-light border-0" placeholder="بحث بالاسم، رقم الهاتف، اسم الحملة، أو معرف الاستمارة...">
+                </div>
+            </div>
+            <div class="col-md-3">
+                <select name="status" class="form-select bg-light border-0">
+                    <option value="">جميع الحالات</option>
+                    <option value="processed" {% if status_filter == 'processed' %}selected{% endif %}>تم المعالجة بنجاح</option>
+                    <option value="duplicate" {% if status_filter == 'duplicate' %}selected{% endif %}>عميل مسجل مسبقاً</option>
+                    <option value="error" {% if status_filter == 'error' %}selected{% endif %}>خطأ بالمعالجة</option>
+                </select>
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold">تصفية</button>
+                {% if search_q or status_filter %}
+                <a href="{% url 'meta_leads_dashboard' %}" class="btn btn-light border rounded-pill px-3">إلغاء التصفية</a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Logs Table Card -->
+<div class="card border-0 shadow-sm rounded-4 bg-white overflow-hidden">
+    <div class="card-header bg-white border-bottom py-3 px-4 d-flex justify-content-between align-items-center">
+        <h5 class="fw-bolder mb-0 text-dark"><i class="bi bi-card-checklist me-2 text-primary"></i>سجل استلام الليدات اللحظية</h5>
+        <span class="badge bg-light text-muted border px-3 py-2 rounded-pill">{{ logs.paginator.count }} سجل</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light text-muted small">
+                    <tr>
+                        <th class="py-3 px-4">اسم العميل / الهاتف</th>
+                        <th class="py-3">المشروع / الاستمارة</th>
+                        <th class="py-3">الحملة الإعلانية</th>
+                        <th class="py-3">البائع المسؤول</th>
+                        <th class="py-3">الحالة</th>
+                        <th class="py-3 text-center">تاريخ ووقت الاستلام</th>
+                        <th class="py-3 px-4 text-center">الإجراء</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in logs %}
+                    <tr>
+                        <td class="px-4">
+                            <div class="fw-bolder text-dark fs-6">{{ log.full_name|default:"غير محدد" }}</div>
+                            <div class="small text-muted font-monospace" dir="ltr">{{ log.phone|default:"-" }}</div>
+                            {% if log.email %}
+                            <div class="small text-muted" dir="ltr" style="font-size:0.75rem;">{{ log.email }}</div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if log.lead and log.lead.preferred_project %}
+                            <div class="fw-bold text-dark"><i class="bi bi-building text-primary me-1"></i>{{ log.lead.preferred_project.name }}</div>
+                            {% else %}
+                            <div class="text-muted small">مشروع عام</div>
+                            {% endif %}
+                            <div class="small text-muted mt-1" style="font-size:0.75rem;">
+                                <i class="bi bi-ui-checks me-1"></i>{{ log.form_name|default:log.form_id }}
+                            </div>
+                        </td>
+                        <td>
+                            <div class="fw-bold text-dark small">{{ log.campaign_name|default:"-" }}</div>
+                            {% if log.ad_name %}
+                            <div class="text-muted" style="font-size:0.75rem;"><i class="bi bi-badge-ad me-1"></i>{{ log.ad_name }}</div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if log.lead and log.lead.assigned_to %}
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="rounded-circle bg-light border d-flex align-items-center justify-content-center text-primary fw-bold" style="width:32px;height:32px;font-size:0.8rem;">
+                                    {{ log.lead.assigned_to.first_name|first|default:"U" }}
+                                </div>
+                                <div>
+                                    <div class="fw-bold small text-dark">{{ log.lead.assigned_to.get_full_name|default:log.lead.assigned_to.username }}</div>
+                                </div>
+                            </div>
+                            {% else %}
+                            <span class="badge bg-light text-muted border rounded-pill">غير مخصص</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if log.status == 'processed' %}
+                            <span class="badge rounded-pill bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-3 py-1 fw-bold">
+                                <i class="bi bi-check-circle-fill me-1"></i>تم الإنشاء بنجاح
+                            </span>
+                            {% elif log.status == 'duplicate' %}
+                            <span class="badge rounded-pill bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 px-3 py-1 fw-bold">
+                                <i class="bi bi-person-check-fill me-1"></i>عميل مسجل مسبقاً
+                            </span>
+                            {% elif log.status == 'error' %}
+                            <span class="badge rounded-pill bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-3 py-1 fw-bold" title="{{ log.error_message }}">
+                                <i class="bi bi-x-circle-fill me-1"></i>خطأ بالمعالجة
+                            </span>
+                            {% else %}
+                            <span class="badge rounded-pill bg-secondary px-3 py-1 fw-bold">{{ log.get_status_display }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center font-monospace small text-muted">
+                            <div>{{ log.created_at|date:"Y/m/d" }}</div>
+                            <div style="font-size:0.75rem;">{{ log.created_at|date:"H:i:s" }}</div>
+                        </td>
+                        <td class="px-4 text-center">
+                            {% if log.lead %}
+                            <a href="{% url 'lead_detail' log.lead.pk %}" class="btn btn-sm btn-primary rounded-pill px-3 shadow-sm fw-bold">
+                                <i class="bi bi-box-arrow-up-right me-1"></i>فتح العميل
+                            </a>
+                            {% else %}
+                            <button type="button" class="btn btn-sm btn-light border rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#rawPayloadModal{{ log.pk }}">
+                                التفاصيل
+                            </button>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-center py-5 text-muted">
+                            <i class="bi bi-inbox fs-1 d-block mb-3 text-secondary opacity-50"></i>
+                            <h6 class="fw-bold text-dark">لا توجد ليدات مسجلة حتى الآن</h6>
+                            <p class="small text-muted mb-3">ستظهر هنا أي استمارة يملؤها العميل من إعلانات فيسبوك وإنستجرام لحظة بلحظة.</p>
+                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" data-bs-toggle="modal" data-bs-target="#simulateLeadModal">
+                                <i class="bi bi-play-circle me-1"></i>إرسال ليد تجريبي لاختبار الربط
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    
+    <!-- Pagination -->
+    {% if logs.has_other_pages %}
+    <div class="card-footer bg-white border-top py-3 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div class="text-muted small">عرض {{ logs.start_index }} - {{ logs.end_index }} من أصل {{ logs.paginator.count }} سجل</div>
+        <nav>
+            <ul class="pagination pagination-sm mb-0">
+                {% if logs.has_previous %}
+                <li class="page-item"><a class="page-link rounded-circle ms-1" href="?page={{ logs.previous_page_number }}{% if search_q %}&q={{ search_q }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}"><i class="bi bi-chevron-right"></i></a></li>
+                {% endif %}
+                <li class="page-item active"><span class="page-link rounded-circle mx-1">{{ logs.number }}</span></li>
+                {% if logs.has_next %}
+                <li class="page-item"><a class="page-link rounded-circle me-1" href="?page={{ logs.next_page_number }}{% if search_q %}&q={{ search_q }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}"><i class="bi bi-chevron-left"></i></a></li>
+                {% endif %}
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Modal: Simulate Lead -->
+<div class="modal fade" id="simulateLeadModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-bottom py-3 px-4">
+                <h5 class="modal-title fw-bolder"><i class="bi bi-play-circle text-primary me-2"></i>محاكاة وصول ليد من استمارة فيسبوك</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="simulateLeadForm" method="POST" action="{% url 'meta_leads_test_simulate' %}">
+                {% csrf_token %}
+                <div class="modal-body p-4">
+                    <p class="text-muted small mb-3">تتيح لك هذه الأداة اختبار آلية تحويل بيانات الاستمارة إلى عميل وتوزيعه على البائعين في الـ CRM دون الحاجة لانتظار إعلان حقيقي.</p>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small">اسم العميل التجريبي</label>
+                        <input type="text" name="full_name" class="form-control" value="عميل تجريبي فيسبوك" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small">رقم الهاتف</label>
+                        <input type="text" name="phone" class="form-control font-monospace" value="01012345678" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small">معرف الاستمارة (Form ID)</label>
+                        <input type="text" name="form_id" class="form-control font-monospace" value="form_compound_lotus_2026">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small">اسم المشروع المرتبط (اختياري)</label>
+                        <input type="text" name="project_name" class="form-control" placeholder="مثال: كمبوند اللوتس">
+                    </div>
+
+                    <div id="simulateResultAlert" class="d-none alert alert-success rounded-3 mt-3 py-2 small"></div>
+                </div>
+                <div class="modal-footer border-top py-2 px-4">
+                    <button type="button" class="btn btn-light rounded-pill px-3" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" id="simulateSubmitBtn" class="btn btn-primary rounded-pill px-4 fw-bold">
+                        <i class="bi bi-send-fill me-1"></i>إرسال الليد التجريبي
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('simulateLeadForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const btn = document.getElementById('simulateSubmitBtn');
+    const alertBox = document.getElementById('simulateResultAlert');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> جاري المعالجة...';
+
+    const formData = new FormData(this);
+    fetch(this.action, {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+        }
+    })
+    .then(r => r.json())
+    .then(data => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-send-fill me-1"></i>إرسال الليد التجريبي';
+        alertBox.className = data.success ? 'alert alert-success rounded-3 mt-3 py-2 small' : 'alert alert-danger rounded-3 mt-3 py-2 small';
+        alertBox.innerHTML = `<strong>${data.message}</strong><br>العميل: ${data.lead_name} • البائع المعين: ${data.assigned_to}`;
+        alertBox.classList.remove('d-none');
+        if (data.success) {
+            setTimeout(() => { window.location.reload(); }, 1500);
+        }
+    })
+    .catch(err => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-send-fill me-1"></i>إرسال الليد التجريبي';
+        alertBox.className = 'alert alert-danger rounded-3 mt-3 py-2 small';
+        alertBox.innerText = 'حدث خطأ في الاتصال بالخادم.';
+        alertBox.classList.remove('d-none');
+    });
+});
+</script>
+{% endblock %}
