@@ -40,10 +40,70 @@ class TestSettingsViews:
         assert f'editModal_settings_requeststatus_edit_{req_status.pk}' in content
         assert f'editPaymentPlanModal{plan.pk}' in content
 
+        # Verify Collapsible Hero Card structure
+        assert 'companySettingsCollapse' in content
+        assert 'settings-hero-header' in content
+
     def test_settings_dashboard_access_sales_denied(self, auth_sales_client):
         response = auth_sales_client.get(reverse('settings_dashboard'))
         assert response.status_code == 302
         assert response.url == reverse('dashboard')
+
+    def test_save_system_settings_success(self, auth_client):
+        response = auth_client.post(reverse('settings_system_save'), {
+            'company_name': 'AQAR Luxury Real Estate',
+            'company_phone': '01012345678',
+            'company_whatsapp': '01012345678',
+            'company_email': 'info@aqarluxury.com',
+            'company_address': 'التجمع الخامس، القاهرة الجديدة',
+            'company_website': 'https://aqarluxury.com',
+            'currency_code': 'USD',
+            'currency_symbol': '$',
+            'default_language': 'ar',
+            'items_per_page': 50,
+            'broker_commission_policy': 'all_deals',
+            'notification_enabled': True,
+            'auto_distribute_leads': True,
+        })
+        assert response.status_code == 302
+        assert response.url == reverse('settings_dashboard')
+        
+        sys_settings = SystemSettings.get_settings()
+        assert sys_settings.company_name == 'AQAR Luxury Real Estate'
+        assert sys_settings.company_phone == '01012345678'
+        assert sys_settings.currency_code == 'USD'
+        assert sys_settings.currency_symbol == '$'
+        assert sys_settings.items_per_page == 50
+        assert sys_settings.broker_commission_policy == 'all_deals'
+
+    def test_save_system_settings_website_url_clean(self, auth_client):
+        response = auth_client.post(reverse('settings_system_save'), {
+            'company_name': 'AQAR Group',
+            'company_website': 'https://aqargroup.com',
+            'currency_code': 'EGP',
+            'currency_symbol': 'ج.م',
+            'default_language': 'ar',
+            'items_per_page': 25,
+            'broker_commission_policy': 'first_deal_only',
+        })
+        assert response.status_code == 302
+        sys_settings = SystemSettings.get_settings()
+        assert sys_settings.company_website == 'https://aqargroup.com'
+
+
+    def test_save_system_settings_invalid_email(self, auth_client):
+        response = auth_client.post(reverse('settings_system_save'), {
+            'company_name': 'AQAR Group',
+            'company_email': 'invalid-email-string',
+            'currency_code': 'EGP',
+            'currency_symbol': 'ج.م',
+            'default_language': 'ar',
+            'items_per_page': 25,
+            'broker_commission_policy': 'first_deal_only',
+        }, follow=True)
+        assert response.status_code == 200
+        messages_list = list(response.context['messages'])
+        assert any('بريد الشركة' in str(m) or 'company_email' in str(m) for m in messages_list)
 
     def test_save_stage_create(self, auth_client):
         response = auth_client.post(reverse('settings_stage_add'), {

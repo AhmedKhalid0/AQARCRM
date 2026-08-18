@@ -76,10 +76,14 @@ def save_system_settings_view(request):
     form = SystemSettingsForm(request.POST, request.FILES, instance=sys_settings)
     if form.is_valid():
         form.save()
-        messages.success(request, 'تم حفظ إعدادات النظام بنجاح.')
+        messages.success(request, 'تم حفظ بيانات وهوية الشركة وإعدادات النظام بنجاح.')
     else:
-        messages.error(request, 'خطأ في حفظ الإعدادات.')
+        for field, errors in form.errors.items():
+            field_label = form.fields[field].label if field in form.fields and form.fields[field].label else field
+            for error in errors:
+                messages.error(request, f'خطأ في {field_label}: {error}')
     return redirect('settings_dashboard')
+
 
 
 @_admin_required

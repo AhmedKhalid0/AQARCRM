@@ -19,8 +19,7 @@ class SystemSettingsForm(forms.ModelForm):
             'company_email', 'company_address', 'company_website',
             'currency_code', 'currency_symbol', 'default_language',
             'items_per_page', 'notification_enabled', 'broker_commission_policy',
-            'auto_distribute_leads', 'distribution_strategy',
-            'max_daily_leads_per_agent', 'auto_distribute_on_import',
+            'auto_distribute_leads',
         ]
         widgets = {
             'company_name': forms.TextInput(attrs=FC),
@@ -37,10 +36,16 @@ class SystemSettingsForm(forms.ModelForm):
             'notification_enabled': forms.CheckboxInput(attrs=CHK),
             'broker_commission_policy': forms.Select(attrs={'class': 'form-select'}),
             'auto_distribute_leads': forms.CheckboxInput(attrs=CHK),
-            'distribution_strategy': forms.Select(attrs=FC),
-            'max_daily_leads_per_agent': forms.NumberInput(attrs=FC),
-            'auto_distribute_on_import': forms.CheckboxInput(attrs=CHK),
         }
+
+    def clean_company_website(self):
+        url = self.cleaned_data.get('company_website', '')
+        if url:
+            url = url.strip()
+            if url and not (url.startswith('http://') or url.startswith('https://')):
+                url = 'https://' + url
+        return url
+
 
 
 class LeadDistributionSettingsForm(forms.ModelForm):

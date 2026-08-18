@@ -21,8 +21,24 @@
         box-shadow: 0 4px 20px rgba(0,0,0,0.03);
         margin-bottom: 28px;
         overflow: hidden;
+        transition: all 0.2s ease;
+    }
+    .settings-hero-header {
+        cursor: pointer;
+        user-select: none;
+        transition: background-color 0.2s ease;
+    }
+    .settings-hero-header:hover {
+        background-color: #f8fafc !important;
+    }
+    .toggle-chevron {
+        transition: transform 0.3s ease;
+    }
+    .settings-hero-header[aria-expanded="true"] .toggle-chevron {
+        transform: rotate(180deg);
     }
     .settings-section-title {
+
         font-size: 0.95rem;
         font-weight: 700;
         color: #1e293b;
@@ -134,199 +150,231 @@
     {% endfor %}
     {% endif %}
 
-    <!-- ─── Company & Global Settings Form ────────────────────────────── -->
+    <!-- ─── Company & Global Settings Form (Collapsible & Closed by Default) ─── -->
     <div class="settings-hero-card">
-        <div class="card-header bg-white py-3 px-4 border-bottom d-flex align-items-center justify-content-between">
-            <div class="d-flex align-items-center gap-2">
-                <span class="p-2 rounded-3 bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center" style="width:34px;height:34px;">
-                    <i class="bi bi-building"></i>
+        <div class="card-header bg-white py-3 px-4 d-flex align-items-center justify-content-between settings-hero-header"
+             data-bs-toggle="collapse" data-bs-target="#companySettingsCollapse" aria-expanded="false" aria-controls="companySettingsCollapse"
+             role="button">
+            <div class="d-flex align-items-center gap-3">
+                <span class="p-2 rounded-3 bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center" style="width:38px;height:38px;">
+                    <i class="bi bi-building fs-5"></i>
                 </span>
-                <h5 class="mb-0 fw-bold text-dark">بيانات وهوية الشركة والإعدادات التشغيلية العامة</h5>
-            </div>
-            <span class="badge bg-light text-muted border px-3 py-2 rounded-pill">
-                <i class="bi bi-shield-check text-success me-1"></i> إعدادات معتمدة
-            </span>
-        </div>
-
-        <form method="POST" action="{% url 'settings_system_save' %}" enctype="multipart/form-data" novalidate id="systemSettingsForm">
-            {% csrf_token %}
-            <div class="card-body p-4">
-                <div class="row g-4">
-                    
-                    <!-- Section 1: Logo & Basic Info -->
-                    <div class="col-lg-4">
-                        <div class="p-3 bg-light rounded-4 border h-100">
-                            <div class="settings-section-title">
-                                <i class="bi bi-image text-primary"></i>
-                                <span>الهوية البصرية والاسم</span>
-                            </div>
-
-                            <label class="form-label small fw-bold text-secondary mb-1">شعار الشركة (Logo)</label>
-                            <div class="logo-preview-box">
-                                {% if sys_settings.company_logo %}
-                                <img src="{{ sys_settings.company_logo.url }}" alt="Company Logo" id="logoPreviewImg">
-                                {% else %}
-                                <div class="text-center text-muted" id="logoPlaceholder">
-                                    <i class="bi bi-building fs-2 d-block opacity-50"></i>
-                                    <span class="small">لا يوجد شعار محدد</span>
-                                </div>
-                                {% endif %}
-                            </div>
-
-                            <div class="mb-3">
-                                {{ settings_form.company_logo }}
-                                <small class="text-muted d-block mt-1">يُفضل ملف PNG أو SVG بخلفية شفافة</small>
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.company_name.id_for_label }}">
-                                    {{ settings_form.company_name.label }} <span class="text-danger">*</span>
-                                </label>
-                                <div class="input-group">
-                                    <span class="input-group-text bg-white text-muted"><i class="bi bi-building"></i></span>
-                                    {{ settings_form.company_name }}
-                                </div>
-                            </div>
-
-                            <div class="mb-2">
-                                <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.company_website.id_for_label }}">
-                                    {{ settings_form.company_website.label }}
-                                </label>
-                                <div class="input-group">
-                                    <span class="input-group-text bg-white text-muted"><i class="bi bi-globe"></i></span>
-                                    {{ settings_form.company_website }}
-                                </div>
-                            </div>
-                        </div>
+                <div>
+                    <h5 class="mb-0 fw-bold text-dark fs-6">بيانات وهوية الشركة والإعدادات التشغيلية العامة</h5>
+                    <div class="d-flex align-items-center gap-2 mt-1 flex-wrap">
+                        <span class="badge bg-light text-dark border px-2 py-1 small">
+                            <i class="bi bi-building me-1 text-primary"></i>{{ sys_settings.company_name }}
+                        </span>
+                        <span class="badge bg-light text-secondary border px-2 py-1 small">
+                            <i class="bi bi-cash-stack me-1 text-success"></i>{{ sys_settings.currency_code }} ({{ sys_settings.currency_symbol }})
+                        </span>
+                        <span class="badge bg-light text-secondary border px-2 py-1 small">
+                            <i class="bi bi-translate me-1 text-info"></i>{{ sys_settings.get_default_language_display }}
+                        </span>
+                        {% if sys_settings.company_phone %}
+                        <span class="badge bg-light text-secondary border px-2 py-1 small d-none d-md-inline-block">
+                            <i class="bi bi-telephone me-1 text-warning"></i>{{ sys_settings.company_phone }}
+                        </span>
+                        {% endif %}
                     </div>
-
-                    <!-- Section 2: Contact Info -->
-                    <div class="col-lg-4">
-                        <div class="p-3 bg-light rounded-4 border h-100">
-                            <div class="settings-section-title">
-                                <i class="bi bi-headset text-warning"></i>
-                                <span>معلومات الاتصال والتواصل</span>
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.company_phone.id_for_label }}">
-                                    {{ settings_form.company_phone.label }}
-                                </label>
-                                <div class="input-group">
-                                    <span class="input-group-text bg-white text-muted"><i class="bi bi-telephone"></i></span>
-                                    {{ settings_form.company_phone }}
-                                </div>
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.company_whatsapp.id_for_label }}">
-                                    {{ settings_form.company_whatsapp.label }}
-                                </label>
-                                <div class="input-group">
-                                    <span class="input-group-text bg-white text-success"><i class="bi bi-whatsapp"></i></span>
-                                    {{ settings_form.company_whatsapp }}
-                                </div>
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.company_email.id_for_label }}">
-                                    {{ settings_form.company_email.label }}
-                                </label>
-                                <div class="input-group">
-                                    <span class="input-group-text bg-white text-muted"><i class="bi bi-envelope"></i></span>
-                                    {{ settings_form.company_email }}
-                                </div>
-                            </div>
-
-                            <div class="mb-2">
-                                <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.company_address.id_for_label }}">
-                                    {{ settings_form.company_address.label }}
-                                </label>
-                                <div class="input-group">
-                                    <span class="input-group-text bg-white text-muted"><i class="bi bi-geo-alt"></i></span>
-                                    {{ settings_form.company_address }}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Section 3: System & Operational Settings -->
-                    <div class="col-lg-4">
-                        <div class="p-3 bg-light rounded-4 border h-100">
-                            <div class="settings-section-title">
-                                <i class="bi bi-sliders text-success"></i>
-                                <span>الإعدادات المالية والتشغيلية</span>
-                            </div>
-
-                            <div class="row g-2 mb-3">
-                                <div class="col-6">
-                                    <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.currency_code.id_for_label }}">
-                                        {{ settings_form.currency_code.label }}
-                                    </label>
-                                    {{ settings_form.currency_code }}
-                                </div>
-                                <div class="col-6">
-                                    <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.currency_symbol.id_for_label }}">
-                                        {{ settings_form.currency_symbol.label }}
-                                    </label>
-                                    {{ settings_form.currency_symbol }}
-                                </div>
-                            </div>
-
-                            <div class="row g-2 mb-3">
-                                <div class="col-6">
-                                    <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.default_language.id_for_label }}">
-                                        {{ settings_form.default_language.label }}
-                                    </label>
-                                    {{ settings_form.default_language }}
-                                </div>
-                                <div class="col-6">
-                                    <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.items_per_page.id_for_label }}">
-                                        {{ settings_form.items_per_page.label }}
-                                    </label>
-                                    {{ settings_form.items_per_page }}
-                                </div>
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.broker_commission_policy.id_for_label }}">
-                                    <i class="bi bi-briefcase text-primary me-1"></i>{{ settings_form.broker_commission_policy.label }}
-                                </label>
-                                {{ settings_form.broker_commission_policy }}
-                                <small class="text-muted d-block mt-1" style="font-size:0.75rem;">
-                                    حدد ما إذا كانت عمولة البروكر تُحتسب على أول بيعة للعميل فقط أم على كافة مشترياته مدى الحياة.
-                                </small>
-                            </div>
-
-                            <div class="form-check form-switch p-3 bg-white rounded-3 border mb-2">
-                                {{ settings_form.notification_enabled }}
-                                <label class="form-check-label fw-bold text-dark me-2" for="{{ settings_form.notification_enabled.id_for_label }}">
-                                    تفعيل نظام الإشعارات والتنبيهات
-                                </label>
-                            </div>
-
-                            <div class="form-check form-switch p-3 bg-white rounded-3 border">
-                                {{ settings_form.auto_distribute_leads }}
-                                <label class="form-check-label fw-bold text-dark me-2" for="{{ settings_form.auto_distribute_leads.id_for_label }}">
-                                    تفعيل التوزيع التلقائي للعملاء
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-
                 </div>
             </div>
-
-            <!-- Footer Save Bar -->
-            <div class="card-footer bg-white border-top py-3 px-4 d-flex align-items-center justify-content-between">
-                <span class="text-muted small"><i class="bi bi-info-circle me-1"></i>يتم تطبيق التعديلات فور الحفظ على كافة شاشات ومستخدمي النظام.</span>
-                <button type="submit" class="btn btn-primary rounded-pill px-5 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-2">
-                    <i class="bi bi-check2-circle fs-5"></i>
-                    <span>حفظ إعدادات الشركة والنظام</span>
+            
+            <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-bold d-inline-flex align-items-center gap-2 shadow-2xs">
+                    <span class="collapse-hint-text">تعديل الإعدادات العامة</span>
+                    <i class="bi bi-chevron-down toggle-chevron fs-6"></i>
                 </button>
             </div>
-        </form>
+        </div>
+
+        <div class="collapse" id="companySettingsCollapse">
+            <form method="POST" action="{% url 'settings_system_save' %}" enctype="multipart/form-data" novalidate id="systemSettingsForm">
+                {% csrf_token %}
+                <div class="card-body p-4 border-top">
+                    <div class="row g-4">
+                        
+                        <!-- Section 1: Logo & Basic Info -->
+                        <div class="col-lg-4">
+                            <div class="p-3 bg-light rounded-4 border h-100">
+                                <div class="settings-section-title">
+                                    <i class="bi bi-image text-primary"></i>
+                                    <span>الهوية البصرية والاسم</span>
+                                </div>
+
+                                <label class="form-label small fw-bold text-secondary mb-1">شعار الشركة (Logo)</label>
+                                <div class="logo-preview-box">
+                                    {% if sys_settings.company_logo %}
+                                    <img src="{{ sys_settings.company_logo.url }}" alt="Company Logo" id="logoPreviewImg">
+                                    {% else %}
+                                    <div class="text-center text-muted" id="logoPlaceholder">
+                                        <i class="bi bi-building fs-2 d-block opacity-50"></i>
+                                        <span class="small">لا يوجد شعار محدد</span>
+                                    </div>
+                                    {% endif %}
+                                </div>
+
+                                <div class="mb-3">
+                                    {{ settings_form.company_logo }}
+                                    <small class="text-muted d-block mt-1">يُفضل ملف PNG أو SVG بخلفية شفافة</small>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.company_name.id_for_label }}">
+                                        {{ settings_form.company_name.label }} <span class="text-danger">*</span>
+                                    </label>
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-white text-muted"><i class="bi bi-building"></i></span>
+                                        {{ settings_form.company_name }}
+                                    </div>
+                                </div>
+
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.company_website.id_for_label }}">
+                                        {{ settings_form.company_website.label }}
+                                    </label>
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-white text-muted"><i class="bi bi-globe"></i></span>
+                                        {{ settings_form.company_website }}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Section 2: Contact Info -->
+                        <div class="col-lg-4">
+                            <div class="p-3 bg-light rounded-4 border h-100">
+                                <div class="settings-section-title">
+                                    <i class="bi bi-headset text-warning"></i>
+                                    <span>معلومات الاتصال والتواصل</span>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.company_phone.id_for_label }}">
+                                        {{ settings_form.company_phone.label }}
+                                    </label>
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-white text-muted"><i class="bi bi-telephone"></i></span>
+                                        {{ settings_form.company_phone }}
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.company_whatsapp.id_for_label }}">
+                                        {{ settings_form.company_whatsapp.label }}
+                                    </label>
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-white text-success"><i class="bi bi-whatsapp"></i></span>
+                                        {{ settings_form.company_whatsapp }}
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.company_email.id_for_label }}">
+                                        {{ settings_form.company_email.label }}
+                                    </label>
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-white text-muted"><i class="bi bi-envelope"></i></span>
+                                        {{ settings_form.company_email }}
+                                    </div>
+                                </div>
+
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.company_address.id_for_label }}">
+                                        {{ settings_form.company_address.label }}
+                                    </label>
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-white text-muted"><i class="bi bi-geo-alt"></i></span>
+                                        {{ settings_form.company_address }}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Section 3: System & Operational Settings -->
+                        <div class="col-lg-4">
+                            <div class="p-3 bg-light rounded-4 border h-100">
+                                <div class="settings-section-title">
+                                    <i class="bi bi-sliders text-success"></i>
+                                    <span>الإعدادات المالية والتشغيلية</span>
+                                </div>
+
+                                <div class="row g-2 mb-3">
+                                    <div class="col-6">
+                                        <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.currency_code.id_for_label }}">
+                                            {{ settings_form.currency_code.label }}
+                                        </label>
+                                        {{ settings_form.currency_code }}
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.currency_symbol.id_for_label }}">
+                                            {{ settings_form.currency_symbol.label }}
+                                        </label>
+                                        {{ settings_form.currency_symbol }}
+                                    </div>
+                                </div>
+
+                                <div class="row g-2 mb-3">
+                                    <div class="col-6">
+                                        <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.default_language.id_for_label }}">
+                                            {{ settings_form.default_language.label }}
+                                        </label>
+                                        {{ settings_form.default_language }}
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.items_per_page.id_for_label }}">
+                                            {{ settings_form.items_per_page.label }}
+                                        </label>
+                                        {{ settings_form.items_per_page }}
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.broker_commission_policy.id_for_label }}">
+                                        <i class="bi bi-briefcase text-primary me-1"></i>{{ settings_form.broker_commission_policy.label }}
+                                    </label>
+                                    {{ settings_form.broker_commission_policy }}
+                                    <small class="text-muted d-block mt-1" style="font-size:0.75rem;">
+                                        حدد ما إذا كانت عمولة البروكر تُحتسب على أول بيعة للعميل فقط أم على كافة مشترياته مدى الحياة.
+                                    </small>
+                                </div>
+
+                                <div class="form-check form-switch p-3 bg-white rounded-3 border mb-2">
+                                    {{ settings_form.notification_enabled }}
+                                    <label class="form-check-label fw-bold text-dark me-2" for="{{ settings_form.notification_enabled.id_for_label }}">
+                                        تفعيل نظام الإشعارات والتنبيهات
+                                    </label>
+                                </div>
+
+                                <div class="form-check form-switch p-3 bg-white rounded-3 border">
+                                    {{ settings_form.auto_distribute_leads }}
+                                    <label class="form-check-label fw-bold text-dark me-2" for="{{ settings_form.auto_distribute_leads.id_for_label }}">
+                                        تفعيل التوزيع التلقائي للعملاء
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- Footer Save Bar -->
+                <div class="card-footer bg-white border-top py-3 px-4 d-flex align-items-center justify-content-between">
+                    <span class="text-muted small"><i class="bi bi-info-circle me-1"></i>يتم تطبيق التعديلات فور الحفظ على كافة شاشات ومستخدمي النظام.</span>
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-light rounded-pill px-4" data-bs-toggle="collapse" data-bs-target="#companySettingsCollapse">
+                            إلغاء وإغلاق
+                        </button>
+                        <button type="submit" class="btn btn-primary rounded-pill px-5 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-2">
+                            <i class="bi bi-check2-circle fs-5"></i>
+                            <span>حفظ إعدادات الشركة والنظام</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
     </div>
+
 
     <!-- ─── Master Data & Operational Navigation Tabs ───────────────────── -->
     <ul class="nav settings-nav-tabs" id="settingsTabs" role="tablist">
@@ -877,7 +925,21 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     }
+
+    // 3. Update collapse button text on toggle
+    const companyCollapse = document.getElementById('companySettingsCollapse');
+    const collapseHintText = document.querySelector('.collapse-hint-text');
+    if (companyCollapse && collapseHintText) {
+        companyCollapse.addEventListener('show.bs.collapse', function () {
+            collapseHintText.textContent = 'إخفاء الإعدادات العامة';
+        });
+        companyCollapse.addEventListener('hide.bs.collapse', function () {
+            collapseHintText.textContent = 'تعديل الإعدادات العامة';
+        });
+    }
 });
 </script>
 {% endblock %}
+
+
 
