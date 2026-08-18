@@ -99,6 +99,16 @@
                 </select>
             </div>
 
+            <div class="col-12 col-md-2">
+                <label class="form-label fw-bold small text-muted">البروكر / الوسيط</label>
+                <select name="broker" class="form-select rounded-3" onchange="this.form.submit()">
+                    <option value="">كل الوسطاء</option>
+                    {% for b in brokers %}
+                    <option value="{{ b.id }}" {% if broker_filter == b.id|stringformat:"s" %}selected{% endif %}>{{ b.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
             <div class="col-12 col-md-auto ms-auto d-flex gap-2">
                 {% if request.GET %}
                 <a href="?" class="btn btn-light border rounded-pill px-4 shadow-sm fw-bold">
@@ -176,7 +186,14 @@
                             </select>
                         </td>
                         <td style="font-size:0.95rem; font-weight:600; color:var(--neutral-700);">
-                            {{ lead.source.name_ar|default:"-" }}
+                            <div>{{ lead.source.name_ar|default:"-" }}</div>
+                            {% if lead.broker %}
+                            <div class="mt-1">
+                                <a href="{% url 'broker_detail' lead.broker.pk %}" class="badge bg-warning bg-opacity-25 text-dark border border-warning-subtle rounded-pill px-2 py-0 text-decoration-none" title="وسيط: {{ lead.broker.name }} (عمولة: {{ lead.broker.default_commission_rate }}%)">
+                                    <i class="bi bi-briefcase-fill me-1 text-warning"></i>{{ lead.broker.name|truncatechars:18 }}
+                                </a>
+                            </div>
+                            {% endif %}
                         </td>
                         <td>
                             {% if lead.assigned_to %}

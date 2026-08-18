@@ -23,7 +23,7 @@ def _get_lead_queryset(user):
     Sales agents see leads assigned to them or created by them.
     """
     qs = Lead.objects.select_related(
-        'assigned_to', 'current_stage', 'source',
+        'assigned_to', 'current_stage', 'source', 'broker',
         'preferred_project', 'preferred_unit_type', 'created_by',
     )
     if not hasattr(user, 'profile'):
@@ -80,8 +80,15 @@ def lead_list_view(request):
     if assigned_filter:
         leads = leads.filter(assigned_to_id=assigned_filter)
 
+    broker_filter = request.GET.get('broker', '')
+    if broker_filter:
+        leads = leads.filter(broker_id=broker_filter)
+
     stages = Stage.objects.filter(is_active=True)
     sources = LeadSource.objects.filter(is_active=True)
+
+    from apps.brokers.models import BrokerCompany
+    brokers = BrokerCompany.objects.filter(is_active=True).order_by('name')
 
     from django.contrib.auth.models import User
     is_manager = request.user.profile.role.name in ['admin', 'sales_manager']
@@ -101,10 +108,12 @@ def lead_list_view(request):
         'page_obj': page_obj,
         'stages': stages,
         'sources': sources,
+        'brokers': brokers,
         'search': search,
         'stage_filter': stage_filter,
         'source_filter': source_filter,
         'assigned_filter': assigned_filter,
+        'broker_filter': broker_filter,
         'tier_filter': tier_filter,
         'is_stale_filter': is_stale_filter,
         'stale_count': stale_count,
@@ -182,12 +191,16 @@ def lead_detail_view(request, pk):
     from apps.activities.models import WhatsAppTemplate
     from apps.activities.seed_templates import seed_default_whatsapp_templates
     from apps.projects.models import Project, Unit
+    from apps.brokers.models import BrokerCompany, BrokerCommission
     seed_default_whatsapp_templates()
 
     whatsapp_templates = WhatsAppTemplate.objects.filter(is_active=True).order_by('order', 'title')
     all_projects = Project.objects.filter(is_active=True).order_by('name')
     all_units = Unit.objects.filter(is_active=True).select_related('project')[:100]
     client_requests = lead.requests.select_related('status', 'preferred_unit_type', 'preferred_project', 'selected_unit').order_by('-created_at')
+    
+    brokers = BrokerCompany.objects.filter(is_active=True).order_by('name') if is_manager else []
+    broker_commissions = BrokerCommission.objects.filter(invoice__lead=lead).select_related('broker', 'invoice').order_by('-created_at')
 
     context = {
         'lead': lead,
@@ -200,6 +213,8 @@ def lead_detail_view(request, pk):
         'client_requests': client_requests,
         'audit_logs': audit_logs,
         'agents': agents,
+        'brokers': brokers,
+        'broker_commissions': broker_commissions,
         'is_manager': is_manager,
         'whatsapp_templates': whatsapp_templates,
         'all_projects': all_projects,
@@ -636,6 +651,61 @@ def assign_lead_view(request, pk):
     return redirect('lead_detail', pk=pk)
 
 
+# ─── Assign Lead to Broker ──────────────────────────────────────────────────
+
+@login_required
+@require_POST
+def assign_broker_view(request, pk):
+    """Quick assign or change broker for a lead. Admin/Manager only."""
+    if not has_role(request.user, ['admin', 'sales_manager']):
+        return JsonResponse({'error': 'ليس لديك صلاحية'}, status=403)
+
+    lead = get_object_or_404(Lead, pk=pk)
+    from apps.brokers.models import BrokerCompany
+    broker_id = request.POST.get('broker_id')
+
+    old_broker_name = lead.broker.name if lead.broker else "بدون وسيط (مباشر)"
+
+    if broker_id:
+        broker = get_object_or_404(BrokerCompany, pk=broker_id, is_active=True)
+        lead.broker = broker
+        lead.save(update_fields=['broker', 'updated_at'])
+        
+        LeadAuditLog.objects.create(
+            lead=lead,
+            user=request.user,
+            action='تغيير وسيط التعاقد / البروكر',
+            changes=json.dumps([f"وسيط التعاقد: '{old_broker_name}' -> '{broker.name}'"], ensure_ascii=False)
+        )
+        
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({
+                'status': 'ok',
+                'broker_id': broker.id,
+                'broker_name': broker.name,
+                'broker_rate': str(broker.default_commission_rate),
+                'contact_person': broker.contact_person,
+                'phone': broker.phone,
+            })
+        messages.success(request, f'تم ربط العميل {lead.full_name} بشركة البروكر {broker.name}.')
+    else:
+        lead.broker = None
+        lead.save(update_fields=['broker', 'updated_at'])
+        
+        if old_broker_name != "بدون وسيط (مباشر)":
+            LeadAuditLog.objects.create(
+                lead=lead,
+                user=request.user,
+                action='إزالة وسيط التعاقد',
+                changes=json.dumps([f"إزالة الوسيط: '{old_broker_name}' -> 'بدون وسيط (مباشر)'"], ensure_ascii=False)
+            )
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({'status': 'ok', 'broker_name': 'مباشر (بدون وسيط)'})
+        messages.success(request, f'تم إزالة وسيط التعاقد عن العميل {lead.full_name}.')
+
+    return redirect('lead_detail', pk=lead.pk)
+
+
 # ─── Lead Detail API (for Kanban popup) ───────────────────────────────────────
 
 @login_required
@@ -742,6 +812,9 @@ def api_lead_search(request):
             'stage': stage_name,
             'stage_color': stage_color,
             'score_tier': l.score_tier,
+            'broker_id': l.broker_id if l.broker else None,
+            'broker_name': l.broker.name if l.broker else '',
+            'broker_rate': str(l.broker.default_commission_rate) if l.broker else '',
             'text': f"{l.full_name} ({phone_display})" if phone_display else l.full_name,
         })
 

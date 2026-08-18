@@ -69,3 +69,10 @@ def auth_sales_client(client, sales_user):
     """Returns a client authenticated as a sales user."""
     client.force_login(sales_user)
     return client
+
+@pytest.fixture
+def auth_manager_client(client, sales_manager_user):
+    """Returns a client authenticated as a sales manager user."""
+    client.force_login(sales_manager_user)
+    return client
+

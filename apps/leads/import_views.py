@@ -67,6 +67,7 @@ def download_import_template_view(request):
         ('هاتف بديل', 'اختياري'),
         ('البريد الإلكتروني', 'اختياري'),
         ('المصدر', 'مثل: فيسبوك، إحالة، معرض'),
+        ('البروكر / الوسيط', 'اسم شركة البروكر (اختياري)'),
         ('المشروع المفضل', 'اسم المشروع'),
         ('نوع الوحدة', 'شقة، فيلا، تجاري'),
         ('الميزانية من', 'أرقام فقط'),
@@ -95,9 +96,9 @@ def download_import_template_view(request):
 
     # Sample rows
     sample_data = [
-        ["محمود إبراهيم الشناوي", "01012345678", "01198765432", "mahmoud@example.com", "فيسبوك", "مشروع اللوتس", "شقة", 3000000, 4500000, "التجمع الخامس", 3, "مهتم بالتقسيط على 7 سنوات ومعاينة قريبة"],
-        ["سارة عبد العزيز", "01234567890", "", "sara@example.com", "إحالة عميل", "كمبوند الياسمين", "فيلا", 8000000, 12000000, "الشيخ زايد", 4, "طلب إرسال بروشور وتفاصيل أنظمة السداد على الواتساب"],
-        ["خالد مصطفى علام", "01511223344", "01099887766", "", "موقع الشركة", "", "تجاري", 2000000, 3500000, "العاصمة الإدارية", 1, "يبحث عن محل تجاري أو مكتب استثماري"],
+        ["محمود إبراهيم الشناوي", "01012345678", "01198765432", "mahmoud@example.com", "فيسبوك", "شركة الأهرام للوساطة", "مشروع اللوتس", "شقة", 3000000, 4500000, "التجمع الخامس", 3, "مهتم بالتقسيط على 7 سنوات ومعاينة قريبة"],
+        ["سارة عبد العزيز", "01234567890", "", "sara@example.com", "إحالة عميل", "", "كمبوند الياسمين", "فيلا", 8000000, 12000000, "الشيخ زايد", 4, "طلب إرسال بروشور وتفاصيل أنظمة السداد على الواتساب"],
+        ["خالد مصطفى علام", "01511223344", "01099887766", "", "موقع الشركة", "كولدويل بانكر", "", "تجاري", 2000000, 3500000, "العاصمة الإدارية", 1, "يبحث عن محل تجاري أو مكتب استثماري"],
     ]
 
     sample_font = Font(name="Arial", size=10)
@@ -194,6 +195,7 @@ def _process_import_file(file, user):
     email_cols = ['البريد', 'الايميل', 'email', 'بريد', 'البريد الإلكتروني']
     national_id_cols = ['الرقم القومي', 'الهوية', 'national_id', 'بطاقة', 'رقم الهوية']
     source_cols = ['المصدر', 'source', 'مصدر', 'القناة', 'مصدر العميل']
+    broker_cols = ['البروكر', 'الوسيط', 'شركة البروكر', 'وسيط', 'broker', 'broker_company']
     project_cols = ['المشروع', 'المشروع المفضل', 'project', 'preferred_project', 'اسم المشروع']
     unit_type_cols = ['نوع الوحدة', 'الوحدة', 'unit_type', 'preferred_unit_type', 'نوع العقار']
     budget_min_cols = ['الميزانية من', 'budget_min', 'الحد الأدنى', 'اقل ميزانية']
@@ -266,6 +268,14 @@ def _process_import_file(file, user):
                     profile__role__name='sales_agent'
                 ).filter(first_name__icontains=ag_str).first()
 
+            # Broker resolution
+            broker = None
+            broker_val = get_val(row, broker_cols)
+            if broker_val:
+                from apps.brokers.models import BrokerCompany
+                b_str = str(broker_val).strip()
+                broker = BrokerCompany.objects.filter(name__icontains=b_str, is_active=True).first()
+
             # Create lead
             lead = Lead.objects.create(
                 full_name=name,
@@ -274,6 +284,7 @@ def _process_import_file(file, user):
                 email=str(get_val(row, email_cols) or '').strip(),
                 national_id=str(get_val(row, national_id_cols) or '').strip(),
                 source=source,
+                broker=broker,
                 preferred_project=project,
                 preferred_unit_type=unit_type,
                 preferred_location=str(get_val(row, location_cols) or '').strip(),

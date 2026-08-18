@@ -14,6 +14,7 @@ urlpatterns = [
     path('<int:pk>/change-stage/', views.lead_change_stage, name='lead_change_stage'),
     path('<int:pk>/inline-stage/', views.inline_change_stage, name='inline_change_stage'),
     path('<int:pk>/assign/', views.assign_lead_view, name='assign_lead'),
+    path('<int:pk>/assign-broker/', views.assign_broker_view, name='assign_broker'),
     path('<int:pk>/recalculate-score/', views.lead_recalculate_score_view, name='lead_recalculate_score'),
     path('export/', views.lead_export_view, name='lead_export'),
     path('duplicates/', views.lead_duplicates_view, name='lead_duplicates'),

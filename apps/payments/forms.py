@@ -52,11 +52,13 @@ class InvoiceCreateForm(forms.ModelForm):
         if not self.is_bound and not self.initial.get('contract_date'):
             self.fields['contract_date'].initial = timezone.now().date()
 
-        # Only show active leads
+        # Only show active leads with broker select_related
         if user and not getattr(user.profile, 'is_manager', False) and not getattr(user.profile, 'is_admin', False):
-            self.fields['lead'].queryset = Lead.objects.filter(assigned_to=user, is_active=True)
+            self.fields['lead'].queryset = Lead.objects.filter(assigned_to=user, is_active=True).select_related('broker')
         else:
-            self.fields['lead'].queryset = Lead.objects.filter(is_active=True)
+            self.fields['lead'].queryset = Lead.objects.filter(is_active=True).select_related('broker')
+
+        self.fields['lead'].label_from_instance = lambda obj: f"{obj.full_name}" + (f" ({obj.phone})" if obj.phone else "") + (f" [وسيط: {obj.broker.name}]" if obj.broker else "")
 
         # Only show available units (plus the currently selected unit if provided via initial or POST)
         from django.db.models import Q

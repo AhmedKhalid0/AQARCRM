@@ -4,6 +4,7 @@ from django.contrib.auth.models import User
 from .models import Lead, LeadSource, LeadDocument
 from apps.pipeline.models import Stage
 from apps.projects.models import Project, UnitType
+from apps.brokers.models import BrokerCompany
 
 
 class LeadForm(forms.ModelForm):
@@ -13,7 +14,7 @@ class LeadForm(forms.ModelForm):
         model = Lead
         fields = [
             'full_name', 'phone', 'phone_alt', 'email', 'social_media_url', 'national_id',
-            'assigned_to', 'current_stage', 'source',
+            'assigned_to', 'current_stage', 'source', 'broker',
             'budget_min', 'budget_max', 'monthly_income',
             'preferred_project', 'preferred_unit_type',
             'preferred_area_min', 'preferred_area_max',
@@ -30,6 +31,7 @@ class LeadForm(forms.ModelForm):
             'assigned_to': forms.Select(attrs={'class': 'form-select searchable-select'}),
             'current_stage': forms.Select(attrs={'class': 'form-select'}),
             'source': forms.Select(attrs={'class': 'form-select searchable-select'}),
+            'broker': forms.Select(attrs={'class': 'form-select searchable-select'}),
             'budget_min': forms.NumberInput(attrs={'class': 'form-control', 'dir': 'ltr'}),
             'budget_max': forms.NumberInput(attrs={'class': 'form-control', 'dir': 'ltr'}),
             'monthly_income': forms.NumberInput(attrs={'class': 'form-control', 'dir': 'ltr', 'placeholder': 'الدخل الشهري'}),
@@ -53,6 +55,10 @@ class LeadForm(forms.ModelForm):
         ).select_related('profile')
         self.fields['assigned_to'].label_from_instance = lambda obj: obj.get_full_name() or obj.username
         
+        self.fields['broker'].queryset = BrokerCompany.objects.filter(is_active=True).order_by('name')
+        self.fields['broker'].empty_label = "-- عميل مباشر (بدون وسيط) --"
+        self.fields['broker'].label_from_instance = lambda obj: f"{obj.name} (عمولة: {obj.default_commission_rate}%)"
+
         self.fields['preferred_project'].queryset = Project.objects.filter(is_active=True)
         self.fields['preferred_unit_type'].queryset = UnitType.objects.filter(is_active=True)
 
@@ -68,11 +74,12 @@ class LeadQuickForm(forms.ModelForm):
 
     class Meta:
         model = Lead
-        fields = ['full_name', 'phone', 'source', 'assigned_to', 'current_stage', 'notes']
+        fields = ['full_name', 'phone', 'source', 'broker', 'assigned_to', 'current_stage', 'notes']
         widgets = {
             'full_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'الاسم الكامل'}),
             'phone': forms.TextInput(attrs={'class': 'form-control', 'dir': 'ltr', 'placeholder': '+20xxxxxxxxxx'}),
             'source': forms.Select(attrs={'class': 'form-select'}),
+            'broker': forms.Select(attrs={'class': 'form-select'}),
             'assigned_to': forms.Select(attrs={'class': 'form-select'}),
             'current_stage': forms.HiddenInput(),
             'notes': forms.Textarea(attrs={'class': 'form-control', 'rows': 2, 'placeholder': 'ملاحظات...'}),
@@ -81,6 +88,10 @@ class LeadQuickForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['source'].queryset = LeadSource.objects.filter(is_active=True)
+        self.fields['broker'].queryset = BrokerCompany.objects.filter(is_active=True).order_by('name')
+        self.fields['broker'].empty_label = "-- بدون وسيط (مباشر) --"
+        self.fields['broker'].label_from_instance = lambda obj: f"{obj.name} ({obj.default_commission_rate}%)"
+
         self.fields['assigned_to'].queryset = User.objects.filter(
             is_active=True, profile__isnull=False
         ).select_related('profile')

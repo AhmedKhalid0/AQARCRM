@@ -344,6 +344,35 @@
                                     </div>
                                 </div>
                             </div>
+                            <div class="col-md-6">
+                                <div class="info-card">
+                                    <div class="info-icon" style="background:#fef3c7;color:#b45309;"><i class="bi bi-briefcase-fill"></i></div>
+                                    <div class="flex-grow-1">
+                                        <div class="text-muted small fw-bold mb-1">وسيط التعاقد / البروكر</div>
+                                        <div class="d-flex align-items-center justify-content-between">
+                                            <div>
+                                                {% if lead.broker %}
+                                                <a href="{% url 'broker_detail' lead.broker.pk %}" class="fw-bold fs-5 text-dark text-decoration-none">
+                                                    {{ lead.broker.name }}
+                                                </a>
+                                                <div class="small text-muted mt-1">
+                                                    <span class="badge bg-warning bg-opacity-25 text-dark px-2 py-0 rounded-pill small fw-bold">عمولة: {{ lead.broker.default_commission_rate }}%</span>
+                                                    {% if lead.broker.contact_person %}<span class="mx-1">•</span>{{ lead.broker.contact_person }}{% endif %}
+                                                    {% if lead.broker.phone %}<span class="mx-1">•</span><span dir="ltr">{{ lead.broker.phone }}</span>{% endif %}
+                                                </div>
+                                                {% else %}
+                                                <span class="text-muted fw-semibold">مباشر (بدون وسيط)</span>
+                                                {% endif %}
+                                            </div>
+                                            {% if is_manager %}
+                                            <button class="btn btn-sm btn-light border rounded-pill px-3 shadow-sm fw-bold" style="font-size: var(--fs-xs);" data-bs-toggle="modal" data-bs-target="#assignBrokerModal">
+                                                {% if lead.broker %}تغيير{% else %}ربط وسيط{% endif %}
+                                            </button>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                             {% if lead.national_id %}
                             <div class="col-md-6">
                                 <div class="info-card">
@@ -747,6 +776,60 @@
                             </div>
                         </div>
                         {% endif %}
+
+                        {% if broker_commissions %}
+                        <!-- Broker Commissions Section -->
+                        <div class="p-4 border-top bg-light">
+                            <h6 class="fw-bold mb-3 d-flex align-items-center gap-2">
+                                <i class="bi bi-briefcase-fill text-warning"></i>
+                                عمولات وسيط التعاقد (البروكر) المرتبطة بالعقود
+                            </h6>
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0 bg-white rounded-3 shadow-sm">
+                                    <thead class="table-light text-muted small">
+                                        <tr>
+                                            <th class="py-3 px-4">شركة البروكر</th>
+                                            <th class="py-3">رقم العقد</th>
+                                            <th class="py-3">قيمة الصفقة</th>
+                                            <th class="py-3">نسبة العمولة</th>
+                                            <th class="py-3">مبلغ العمولة</th>
+                                            <th class="py-3 px-4">الحالة</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for comm in broker_commissions %}
+                                        <tr>
+                                            <td class="px-4 fw-bold">
+                                                <a href="{% url 'broker_detail' comm.broker.pk %}" class="text-dark text-decoration-none">
+                                                    {{ comm.broker.name }}
+                                                </a>
+                                            </td>
+                                            <td>
+                                                <a href="{% url 'invoice_detail' comm.invoice.pk %}" class="text-primary text-decoration-none fw-semibold">
+                                                    {{ comm.invoice.invoice_number }}
+                                                </a>
+                                            </td>
+                                            <td class="fw-bold" dir="ltr">{{ comm.deal_amount|floatformat:0 }} ج.م</td>
+                                            <td><span class="badge bg-light text-dark border">{{ comm.commission_rate }}%</span></td>
+                                            <td class="fw-bold text-success" dir="ltr">{{ comm.commission_amount|floatformat:0 }} ج.م</td>
+                                            <td class="px-4">
+                                                {% if comm.status == 'paid' %}
+                                                <span class="badge bg-success rounded-pill px-3 py-1">مدفوعة</span>
+                                                {% elif comm.status == 'approved' %}
+                                                <span class="badge bg-primary rounded-pill px-3 py-1">معتمدة</span>
+                                                {% elif comm.status == 'pending' %}
+                                                <span class="badge bg-warning text-dark rounded-pill px-3 py-1">قيد المراجعة</span>
+                                                {% else %}
+                                                <span class="badge bg-danger rounded-pill px-3 py-1">مرفوضة</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        {% endif %}
                     </div>
                 </div>
             </div>
@@ -888,6 +971,44 @@
         </div>
     </div>
 </div>
+
+<!-- Assign Broker Modal -->
+<div class="modal fade" id="assignBrokerModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header border-bottom px-4 pt-4 pb-3">
+                <h5 class="modal-title fw-bold"><i class="bi bi-briefcase-fill me-2 text-warning"></i>وسيط التعاقد (البروكر)</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="assignBrokerForm" method="post" action="{% url 'assign_broker' lead.pk %}">
+                {% csrf_token %}
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold text-muted small">اختر شركة البروكر</label>
+                        <select name="broker_id" class="form-select rounded-3">
+                            <option value="">-- عميل مباشر (بدون وسيط) --</option>
+                            {% for b in brokers %}
+                            <option value="{{ b.id }}" {% if lead.broker.id == b.id %}selected{% endif %}>
+                                {{ b.name }} (عمولة: {{ b.default_commission_rate }}%)
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="alert alert-info border-0 rounded-3 p-3 small mb-0 d-flex gap-2 align-items-start">
+                        <i class="bi bi-info-circle-fill fs-5 text-info mt-1"></i>
+                        <div>
+                            عند اختيار وسيط لهذا العميل، سيتم ضمان واحتساب عمولة البروكر تلقائياً فور تحرير أي عقد بيع أو فاتورة للعميل.
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer px-4 py-3 bg-light border-top-0 rounded-bottom-4">
+                    <button type="button" class="btn btn-light border rounded-pill px-4 shadow-sm fw-bold" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 shadow-sm fw-bold">حفظ الوسيط</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 {% endif %}
 {% endblock %}
 
@@ -945,6 +1066,31 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             }).catch(err => {
                 alert('حدث خطأ أثناء تعيين البائع.');
+            });
+        });
+    }
+
+    // ===== ASSIGN BROKER AJAX =====
+    const assignBrokerForm = document.getElementById('assignBrokerForm');
+    if (assignBrokerForm) {
+        assignBrokerForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const formData = new FormData(this);
+            fetch(`/leads/${leadId}/assign-broker/`, {
+                method: 'POST',
+                headers: { 
+                    'X-CSRFToken': csrfToken,
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: formData,
+            }).then(r => r.json()).then(data => {
+                if (data.status === 'ok') {
+                    window.location.reload();
+                } else if (data.error) {
+                    alert(data.error);
+                }
+            }).catch(err => {
+                assignBrokerForm.submit();
             });
         });
     }
