@@ -1,0 +1,90 @@
+{% load static %}
+
+<div class="card shadow-sm border-0 rounded-4 overflow-hidden mb-4">
+    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-whatsapp fs-5" style="color: #25d366;"></i>
+            <h6 class="fw-bold mb-0">محادثة الواتساب المباشرة</h6>
+        </div>
+        <div>
+            {% if conversation %}
+                {% if conversation.is_window_open %}
+                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1" style="font-size: 0.75rem;">
+                    <i class="bi bi-clock-history me-1"></i> نافذة 24 ساعة نشطة
+                </span>
+                {% else %}
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2 py-1" style="font-size: 0.75rem;">
+                    <i class="bi bi-exclamation-circle me-1"></i> نافذة 24 ساعة منتهية
+                </span>
+                {% endif %}
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card-body p-0 d-flex flex-column" style="height: 380px; background: #efeae2;">
+        <!-- Messages Area -->
+        <div class="flex-grow-1 p-3 overflow-y-auto d-flex flex-column gap-2" id="leadWidgetMessages">
+            {% for msg in chat_messages %}
+            <div class="p-2 rounded-3 shadow-sm {% if msg.direction == 'inbound' %}align-self-start bg-white text-dark{% else %}align-self-end text-dark{% endif %}"
+                 style="max-width: 80%; font-size: 0.88rem; {% if msg.direction == 'outbound' %}background-color: #dcf8c6;{% endif %}">
+                <div>{{ msg.text|linebreaksbr }}</div>
+                <div class="d-flex justify-content-end align-items-center gap-1 text-muted mt-1" style="font-size: 0.68rem;">
+                    <span>{{ msg.created_at|date:"h:i A" }}</span>
+                    {% if msg.direction == 'outbound' %}
+                        {% if msg.status == 'read' %}
+                        <i class="bi bi-check2-all text-primary"></i>
+                        {% elif msg.status == 'delivered' %}
+                        <i class="bi bi-check2-all text-muted"></i>
+                        {% elif msg.status == 'sent' %}
+                        <i class="bi bi-check2 text-muted"></i>
+                        {% elif msg.status == 'failed' %}
+                        <i class="bi bi-exclamation-circle text-danger"></i>
+                        {% endif %}
+                    {% endif %}
+                </div>
+            </div>
+            {% empty %}
+            <div class="text-center my-auto text-muted">
+                <i class="bi bi-chat-text fs-2 text-muted opacity-50"></i>
+                <p class="small mb-0 mt-2">لا توجد رسائل واتساب سابقة مع هذا العميل</p>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Input Area -->
+        {% if conversation %}
+        <div class="p-2 bg-white border-top">
+            <form class="d-flex gap-2"
+                  hx-post="{% url 'whatsapp_send_message' conversation.pk %}"
+                  hx-target="#leadChatWidgetContainer"
+                  hx-swap="innerHTML"
+                  onsubmit="setTimeout(() => { document.getElementById('widgetMsgInput').value = ''; }, 50);">
+                {% csrf_token %}
+                <input type="text"
+                       name="text"
+                       id="widgetMsgInput"
+                       class="form-control form-control-sm rounded-pill px-3"
+                       placeholder="اكتب ردك للعميل هنا..."
+                       required
+                       autocomplete="off">
+                <button type="submit" class="btn btn-success btn-sm rounded-circle d-flex align-items-center justify-content-center p-0" style="width: 34px; height: 34px; flex-shrink: 0; background-color: #25d366; border-color: #25d366;">
+                    <i class="bi bi-send-fill" style="transform: rotate(180deg); font-size: 0.8rem;"></i>
+                </button>
+            </form>
+        </div>
+        {% else %}
+        <div class="p-3 bg-white border-top text-center text-muted small">
+            <span>لم تبدأ محادثة واتساب سحابية مع هذا الرقم بعد.</span>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+(function() {
+    var container = document.getElementById('leadWidgetMessages');
+    if (container) {
+        container.scrollTop = container.scrollHeight;
+    }
+})();
+</script>

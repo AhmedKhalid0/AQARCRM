@@ -28,6 +28,7 @@ urlpatterns = [
     path('settings/', include('apps.settings_app.urls')),
     path('audit/', include('apps.audit.urls')),
     path('notifications/', include('apps.notifications.urls')),
+    path('whatsapp/', include('apps.whatsapp.urls')),
 
     # API URLs
     path('api/v1/auth/', include('apps.accounts.api_urls')),
@@ -36,6 +37,7 @@ urlpatterns = [
     path('api/v1/leads/', include('apps.leads.api_urls')),
     path('api/v1/pipeline/', include('apps.pipeline.api_urls')),
     path('api/v1/activities/', include('apps.activities.api_urls')),
+    path('api/whatsapp/', include('apps.whatsapp.api_urls')),
 
     # Utility APIs
     path('api/check-phone/', check_phone_api, name='check_phone_api'),

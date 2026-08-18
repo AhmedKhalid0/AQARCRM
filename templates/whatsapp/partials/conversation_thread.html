@@ -1,0 +1,113 @@
+{% load static %}
+
+<!-- Thread Header -->
+<div class="chat-header">
+    <div class="d-flex align-items-center gap-3">
+        <div class="chat-avatar {% if active_conversation.ad_id %}ad-avatar{% endif %}" style="width: 42px; height: 42px; font-size: 1rem;">
+            {% if active_conversation.ad_id %}
+            <i class="bi bi-meta"></i>
+            {% else %}
+            {{ active_conversation.display_name|slice:":1"|upper }}
+            {% endif %}
+        </div>
+        <div>
+            <div class="d-flex align-items-center gap-2">
+                <h6 class="mb-0 fw-bold text-dark">{{ active_conversation.display_name }}</h6>
+                {% if active_conversation.lead %}
+                <a href="{% url 'lead_detail' active_conversation.lead.pk %}" class="badge bg-light text-primary border text-decoration-none" target="_blank">
+                    ملف العميل <i class="bi bi-box-arrow-up-left me-1"></i>
+                </a>
+                {% endif %}
+            </div>
+            <div class="d-flex align-items-center gap-2 mt-1">
+                <span class="text-muted small dir-ltr" style="font-size: 0.78rem;">
+                    <i class="bi bi-telephone-fill me-1"></i>{{ active_conversation.phone }}
+                </span>
+                {% if active_conversation.ad_title %}
+                <span class="badge bg-primary-subtle text-primary" style="font-size: 0.7rem;" title="{{ active_conversation.ad_title }}">
+                    <i class="bi bi-megaphone-fill me-1"></i>{{ active_conversation.ad_title|truncatechars:25 }}
+                </span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex align-items-center gap-2">
+        {% if active_conversation.is_window_open %}
+        <span class="window-badge-open" title="يمكنك مراسلة العميل بحرية مجاناً طوال فترة الـ 24 ساعة">
+            <i class="bi bi-clock-history me-1"></i> نافذة 24 ساعة مفتوحة
+        </span>
+        {% else %}
+        <span class="window-badge-closed" title="انتهت نافذة الـ 24 ساعة منذ آخر رسالة من العميل">
+            <i class="bi bi-exclamation-circle me-1"></i> نافذة الـ 24 ساعة مغلقة
+        </span>
+        {% endif %}
+
+        {% if active_conversation.assigned_to %}
+        <span class="badge bg-secondary-subtle text-secondary px-2 py-1" style="font-size: 0.75rem;">
+            المسؤول: {{ active_conversation.assigned_to.first_name|default:active_conversation.assigned_to.username }}
+        </span>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Message Bubbles Area -->
+<div class="chat-messages" id="messagesList">
+    {% for msg in chat_messages %}
+    <div class="msg-bubble {% if msg.direction == 'inbound' %}msg-inbound{% else %}msg-outbound{% endif %}">
+        <div class="msg-text">{{ msg.text|linebreaksbr }}</div>
+        
+        <div class="msg-meta">
+            <span>{{ msg.created_at|date:"h:i A" }}</span>
+            {% if msg.direction == 'outbound' %}
+                {% if msg.status == 'read' %}
+                <i class="bi bi-check2-all text-primary" title="تمت القراءة"></i>
+                {% elif msg.status == 'delivered' %}
+                <i class="bi bi-check2-all text-muted" title="تم التسليم"></i>
+                {% elif msg.status == 'sent' %}
+                <i class="bi bi-check2 text-muted" title="تم الإرسال"></i>
+                {% elif msg.status == 'failed' %}
+                <i class="bi bi-exclamation-circle-fill text-danger" title="{{ msg.error_message|default:'فشل الإرسال' }}"></i>
+                {% endif %}
+            {% endif %}
+        </div>
+    </div>
+    {% empty %}
+    <div class="text-center py-5 text-muted">
+        <i class="bi bi-chat-dots" style="font-size: 2rem; color: #94a3b8;"></i>
+        <p class="mt-2 mb-0 small">لا توجد رسائل سابقة في هذه المحادثة</p>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Footer Input Form -->
+<div class="chat-footer">
+    <form class="w-100 d-flex align-items-center gap-2"
+          hx-post="{% url 'whatsapp_send_message' active_conversation.pk %}"
+          hx-target="#chatThreadArea"
+          hx-swap="innerHTML"
+          onsubmit="setTimeout(() => { document.getElementById('msgInput').value = ''; }, 50);">
+        {% csrf_token %}
+        
+        <input type="text"
+               name="text"
+               id="msgInput"
+               class="form-control rounded-pill px-3"
+               placeholder="اكتب رسالة للعميل هنا..."
+               required
+               autocomplete="off">
+
+        <button type="submit" class="btn btn-success rounded-circle d-flex align-items-center justify-content-center p-0" style="width: 42px; height: 42px; flex-shrink: 0; background-color: #25d366; border-color: #25d366;">
+            <i class="bi bi-send-fill" style="transform: rotate(180deg);"></i>
+        </button>
+    </form>
+</div>
+
+<script>
+(function() {
+    var container = document.getElementById('messagesList');
+    if (container) {
+        container.scrollTop = container.scrollHeight;
+    }
+})();
+</script>

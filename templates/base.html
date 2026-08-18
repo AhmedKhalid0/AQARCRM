@@ -98,6 +98,10 @@
                 <i class="bi bi-calendar3 text-warning"></i>
                 <span>التقويم والمواعيد</span>
             </a>
+            <a href="{% url 'whatsapp_inbox' %}" class="sidebar__link {% if '/whatsapp/' in request.path and 'settings' not in request.path %}active{% endif %}">
+                <i class="bi bi-chat-dots-fill" style="color:#25d366;"></i>
+                <span>محادثات الواتساب</span>
+            </a>
             <a href="{% url 'whatsapp_templates_list' %}" class="sidebar__link {% if 'whatsapp-templates' in request.path %}active{% endif %}">
                 <i class="bi bi-whatsapp" style="color:#25d366;"></i>
                 <span>قوالب الواتساب</span>

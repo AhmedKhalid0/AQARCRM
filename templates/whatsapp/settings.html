@@ -1,0 +1,240 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}إعدادات WhatsApp Cloud API - AQAR CRM{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="fw-bold mb-1 d-flex align-items-center gap-2">
+                <i class="bi bi-whatsapp text-success fs-3"></i>
+                إعدادات الربط السحابي مع Meta WhatsApp API
+            </h4>
+            <p class="text-muted small mb-0">تهيئة مفاتيح الربط واستقبال رسائل إعلانات فيسبوك وتحويلها لليدز</p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-outline-success btn-sm rounded-pill px-3" id="btnTestConnection">
+                <i class="bi bi-broadcast me-1"></i> فحص الاتصال مع Meta
+            </button>
+            <a href="{% url 'whatsapp_inbox' %}" class="btn btn-success btn-sm rounded-pill px-3" style="background-color: #25d366; border-color: #25d366;">
+                <i class="bi bi-chat-dots-fill me-1"></i> فتح صندوق المحادثات
+            </a>
+        </div>
+    </div>
+
+    <!-- Test Result Alert (Dynamic) -->
+    <div id="testResultContainer" style="display: none;" class="mb-4"></div>
+
+    <div class="row g-4">
+        <!-- ─── Left Column: Settings Form ─── -->
+        <div class="col-lg-8">
+            <div class="card shadow-sm border-0 rounded-4">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="fw-bold mb-0 text-dark">
+                        <i class="bi bi-sliders me-2 text-primary"></i>بيانات الاعتماد وحساب Meta
+                    </h6>
+                </div>
+                <div class="card-body p-4">
+                    <form method="post" action="{% url 'whatsapp_settings' %}">
+                        {% csrf_token %}
+
+                        <!-- Active Toggle -->
+                        <div class="form-check form-switch mb-4 p-3 bg-light rounded-3 border">
+                            <input class="form-check-input ms-0 me-3" type="checkbox" name="is_active" id="id_is_active" {% if form.is_active.value %}checked{% endif %} style="transform: scale(1.3);">
+                            <label class="form-check-label fw-bold text-dark" for="id_is_active">
+                                تفعيل الربط السحابي (Meta Cloud API Active)
+                            </label>
+                            <div class="text-muted small mt-1">عند التفعيل، سيقوم النظام باستقبال الرسائل الواردة وإرسال الردود تلقائياً.</div>
+                        </div>
+
+                        <!-- Credentials -->
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-muted">Phone Number ID *</label>
+                                {{ form.phone_number_id }}
+                                <div class="form-text small">مُعرّف رقم الهاتف من لوحة مطوري Meta.</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-muted">WhatsApp Business Account ID (WABA ID)</label>
+                                {{ form.business_account_id }}
+                                <div class="form-text small">مُعرّف حساب واتساب للأعمال في Meta.</div>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fw-semibold small text-muted">Permanent Access Token *</label>
+                                {{ form.access_token }}
+                                <div class="form-text small">رمز الوصول الدائم (System User Token) الصادر من Meta Business Manager.</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-muted">Verify Token (كود التحقق الخاص بك)</label>
+                                {{ form.verify_token }}
+                                <div class="form-text small">الرمز السري الذي تقوم بإدخاله في إعدادات Webhook على Meta.</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-muted">App Secret (اختياري)</label>
+                                {{ form.app_secret }}
+                                <div class="form-text small">للتحقق من توقيع الحزم الأمنية (SHA256).</div>
+                            </div>
+                        </div>
+
+                        <hr class="my-4 text-muted opacity-25">
+
+                        <!-- Lead Ingestion & Auto Reply -->
+                        <h6 class="fw-bold mb-3 text-dark">
+                            <i class="bi bi-robot me-2 text-success"></i>أتمتة العملاء الجدد والردود الفورية
+                        </h6>
+
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" name="auto_create_lead" id="id_auto_create_lead" {% if form.auto_create_lead.value %}checked{% endif %}>
+                            <label class="form-check-label fw-semibold text-dark" for="id_auto_create_lead">
+                                إنشاء عميل (Lead) تلقائياً عند استلام أول رسالة من رقم جديد
+                            </label>
+                            <div class="text-muted small">يقوم النظام باستخراج اسم البروفايل، وبيانات إعلان فيسبوك وتوزيع الليد آلياً للبائع.</div>
+                        </div>
+
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" name="auto_reply_enabled" id="id_auto_reply_enabled" {% if form.auto_reply_enabled.value %}checked{% endif %}>
+                            <label class="form-check-label fw-semibold text-dark" for="id_auto_reply_enabled">
+                                تفعيل الرد الترحيبي الآلي الفوري
+                            </label>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold small text-muted">نص الرسالة الترحيبية</label>
+                            {{ form.auto_reply_text }}
+                        </div>
+
+                        <div class="text-end">
+                            <button type="submit" class="btn btn-primary px-4 py-2 rounded-pill fw-semibold">
+                                <i class="bi bi-save2-fill me-1"></i> حفظ إعدادات الواتساب
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- ─── Right Column: Webhook Setup Guide ─── -->
+        <div class="col-lg-4">
+            <div class="card shadow-sm border-0 rounded-4 mb-4">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="fw-bold mb-0 text-dark">
+                        <i class="bi bi-link-45deg me-2 text-info fs-5"></i>بيانات ربط Webhook في Meta
+                    </h6>
+                </div>
+                <div class="card-body p-4">
+                    <p class="small text-muted mb-3">
+                        انسخ هذا الرابط والرمز وضعهما في لوحة تحكم مطوري Meta لتوجيه الرسائل للـ CRM:
+                    </p>
+
+                    <!-- Webhook Callback URL -->
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-dark">Callback URL:</label>
+                        <div class="input-group input-group-sm">
+                            <input type="text" class="form-control bg-light" id="webhookUrlInput" value="{{ webhook_url }}" readonly>
+                            <button class="btn btn-outline-secondary" type="button" onclick="copyToClipboard('webhookUrlInput', this)">
+                                <i class="bi bi-clipboard"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Verify Token -->
+                    <div class="mb-4">
+                        <label class="form-label small fw-semibold text-dark">Verify Token:</label>
+                        <div class="input-group input-group-sm">
+                            <input type="text" class="form-control bg-light" id="verifyTokenInput" value="{{ config.verify_token }}" readonly>
+                            <button class="btn btn-outline-secondary" type="button" onclick="copyToClipboard('verifyTokenInput', this)">
+                                <i class="bi bi-clipboard"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="p-3 bg-light rounded-3 border">
+                        <h6 class="fw-bold small mb-2 text-dark"><i class="bi bi-check2-circle text-success me-1"></i>حقول الاشتراك المطلوبة (Webhook Fields):</h6>
+                        <ul class="small text-muted mb-0 ps-3">
+                            <li><code>messages</code> (لاستقبال الرسائل)</li>
+                            <li><code>message_status</code> (لمعرفة التسليم والقراءة)</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Meta Cloud Free Tier Notice -->
+            <div class="card shadow-sm border-0 rounded-4 bg-success-subtle border border-success-subtle">
+                <div class="card-body p-4">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <i class="bi bi-gift-fill text-success fs-5"></i>
+                        <h6 class="fw-bold mb-0 text-success">1,000 محادثة مجانية شهرياً</h6>
+                    </div>
+                    <p class="small text-muted mb-0">
+                        تمنحك Meta شهرياً 1,000 محادثة خدمة عملاء مجاناً بالكامل. كافة الردود على استفسارات إعلانات فيسبوك تكون مجانية بنسبة 100%.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function copyToClipboard(elementId, btn) {
+    var copyText = document.getElementById(elementId);
+    copyText.select();
+    copyText.setSelectionRange(0, 99999);
+    navigator.clipboard.writeText(copyText.value);
+    
+    var originalHtml = btn.innerHTML;
+    btn.innerHTML = '<i class="bi bi-check-lg text-success"></i>';
+    setTimeout(function() {
+        btn.innerHTML = originalHtml;
+    }, 2000);
+}
+
+document.getElementById('btnTestConnection')?.addEventListener('click', function() {
+    var btn = this;
+    var container = document.getElementById('testResultContainer');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> جاري الفحص...';
+
+    fetch("{% url 'whatsapp_test_connection' %}", {
+        method: "POST",
+        headers: {
+            "X-CSRFToken": "{{ csrf_token }}",
+            "Content-Type": "application/json"
+        }
+    })
+    .then(res => res.json())
+    .then(data => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-broadcast me-1"></i> فحص الاتصال مع Meta';
+        container.style.display = 'block';
+        if (data.status === 'success') {
+            container.innerHTML = `
+                <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+                    <i class="bi bi-check-circle-fill me-2 fs-5"></i><strong>ممتاز!</strong> ${data.message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+        } else {
+            container.innerHTML = `
+                <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i><strong>خطأ:</strong> ${data.message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+        }
+    })
+    .catch(err => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-broadcast me-1"></i> فحص الاتصال مع Meta';
+        container.style.display = 'block';
+        container.innerHTML = `
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                <strong>فشل الاتصال:</strong> ${err}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        `;
+    });
+});
+</script>
+{% endblock %}

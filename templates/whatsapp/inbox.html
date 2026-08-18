@@ -1,0 +1,283 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}صندوق محادثات الواتساب - AQAR CRM{% endblock %}
+
+{% block extra_css %}
+<style>
+.chat-container {
+    height: calc(100vh - 140px);
+    min-height: 600px;
+    background: #ffffff;
+    border-radius: 16px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+    border: 1px solid #e9ecef;
+    overflow: hidden;
+    display: flex;
+}
+.chat-sidebar {
+    width: 380px;
+    border-left: 1px solid #e9ecef;
+    background: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+.chat-sidebar-header {
+    padding: 16px;
+    background: #ffffff;
+    border-bottom: 1px solid #e9ecef;
+}
+.chat-list {
+    flex: 1;
+    overflow-y: auto;
+}
+.chat-item {
+    padding: 14px 16px;
+    border-bottom: 1px solid #f1f5f9;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: relative;
+    text-decoration: none;
+    color: inherit;
+}
+.chat-item:hover {
+    background: #f1f5f9;
+}
+.chat-item.active {
+    background: #e6f4ea;
+    border-right: 4px solid #10b981;
+}
+.chat-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 1.1rem;
+    flex-shrink: 0;
+}
+.chat-avatar.ad-avatar {
+    background: linear-gradient(135deg, #1877f2, #0d6efd);
+}
+.chat-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: #efeae2;
+    background-image: radial-gradient(#d1d5db 1px, transparent 1px);
+    background-size: 20px 20px;
+    position: relative;
+}
+.chat-header {
+    padding: 14px 20px;
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 10;
+}
+.chat-messages {
+    flex: 1;
+    padding: 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.msg-bubble {
+    max-width: 70%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    position: relative;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    word-break: break-word;
+}
+.msg-inbound {
+    align-self: flex-start;
+    background: #ffffff;
+    color: #1e293b;
+    border-bottom-right-radius: 4px;
+}
+.msg-outbound {
+    align-self: flex-end;
+    background: #dcf8c6;
+    color: #0f172a;
+    border-bottom-left-radius: 4px;
+}
+.msg-meta {
+    font-size: 0.72rem;
+    color: #64748b;
+    margin-top: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+}
+.chat-footer {
+    padding: 14px 20px;
+    background: #ffffff;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.window-badge-open {
+    background: #d1fae5;
+    color: #065f46;
+    font-size: 0.75rem;
+    padding: 3px 8px;
+    border-radius: 20px;
+    font-weight: 600;
+}
+.window-badge-closed {
+    background: #fee2e2;
+    color: #991b1b;
+    font-size: 0.75rem;
+    padding: 3px 8px;
+    border-radius: 20px;
+    font-weight: 600;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-3 py-2">
+    <!-- Top Bar -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h4 class="fw-bold mb-1 d-flex align-items-center gap-2">
+                <i class="bi bi-whatsapp" style="color: #25d366; font-size: 1.5rem;"></i>
+                صندوق محادثات الواتساب الموحد
+            </h4>
+            <p class="text-muted small mb-0">إدارة المحادثات الواردة من إعلانات فيسبوك والرد الفوري على العملاء</p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            {% if is_manager_or_admin %}
+            <a href="{% url 'whatsapp_settings' %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+                <i class="bi bi-gear-fill me-1"></i> إعدادات الربط مع Meta
+            </a>
+            {% endif %}
+            <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill">
+                <i class="bi bi-shield-check me-1"></i> الربط السحابي الرسمي
+            </span>
+        </div>
+    </div>
+
+    <!-- Main Chat Workspace -->
+    <div class="chat-container">
+        <!-- ─── Sidebar: Conversations List ─── -->
+        <div class="chat-sidebar">
+            <div class="chat-sidebar-header">
+                <!-- Search -->
+                <form method="get" action="{% url 'whatsapp_inbox' %}" class="mb-2">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+                        <input type="text" name="q" value="{{ search_query }}" class="form-control bg-light border-start-0" placeholder="بحث بالاسم أو الهاتف...">
+                    </div>
+                </form>
+
+                <!-- Manager Agent Filter -->
+                {% if is_manager_or_admin and agents %}
+                <form method="get" action="{% url 'whatsapp_inbox' %}" id="agentFilterForm">
+                    {% if search_query %}<input type="hidden" name="q" value="{{ search_query }}">{% endif %}
+                    <select name="agent" class="form-select form-select-sm bg-light" onchange="document.getElementById('agentFilterForm').submit();">
+                        <option value="">-- جميع البائعين ({{ conversations.count }}) --</option>
+                        {% for ag in agents %}
+                        <option value="{{ ag.pk }}" {% if selected_agent == ag.pk|stringformat:"i" %}selected{% endif %}>
+                            بائع: {{ ag.get_full_name|default:ag.username }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </form>
+                {% endif %}
+            </div>
+
+            <!-- Conversation Items -->
+            <div class="chat-list">
+                {% for conv in conversations %}
+                <a href="{% url 'whatsapp_inbox' %}?chat={{ conv.pk }}{% if search_query %}&q={{ search_query }}{% endif %}{% if selected_agent %}&agent={{ selected_agent }}{% endif %}"
+                   class="chat-item {% if active_conversation and active_conversation.pk == conv.pk %}active{% endif %}"
+                   hx-get="{% url 'whatsapp_thread' conv.pk %}"
+                   hx-target="#chatThreadArea"
+                   hx-swap="innerHTML"
+                   hx-push-url="{% url 'whatsapp_inbox' %}?chat={{ conv.pk }}">
+                    
+                    <div class="chat-avatar {% if conv.ad_id %}ad-avatar{% endif %}">
+                        {% if conv.ad_id %}
+                        <i class="bi bi-meta" title="قادم من إعلان فيسبوك"></i>
+                        {% else %}
+                        {{ conv.display_name|slice:":1"|upper }}
+                        {% endif %}
+                    </div>
+
+                    <div class="flex-grow-1 min-w-0">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <h6 class="mb-0 fw-semibold text-truncate text-dark" style="font-size: 0.92rem;">
+                                {{ conv.display_name }}
+                            </h6>
+                            <span class="text-muted small" style="font-size: 0.72rem;">
+                                {{ conv.last_message_at|date:"h:i A" }}
+                            </span>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center">
+                            <p class="text-muted small mb-0 text-truncate" style="max-width: 190px; font-size: 0.8rem;">
+                                {{ conv.last_message_preview|default:"بدء محادثة جديدة" }}
+                            </p>
+                            {% if conv.unread_count > 0 %}
+                            <span class="badge bg-success rounded-pill px-2" style="font-size: 0.7rem;">
+                                {{ conv.unread_count }}
+                            </span>
+                            {% endif %}
+                        </div>
+
+                        <!-- Sub-badges (Ad attribution & Agent) -->
+                        <div class="d-flex align-items-center gap-1 mt-1">
+                            {% if conv.ad_id %}
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 0.65rem;">
+                                <i class="bi bi-badge-ad me-1"></i>إعلان فيسبوك
+                            </span>
+                            {% endif %}
+                            {% if is_manager_or_admin and conv.assigned_to %}
+                            <span class="badge bg-secondary-subtle text-secondary" style="font-size: 0.65rem;">
+                                {{ conv.assigned_to.first_name|default:conv.assigned_to.username }}
+                            </span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </a>
+                {% empty %}
+                <div class="text-center py-5 text-muted">
+                    <i class="bi bi-chat-square-text text-muted" style="font-size: 2.5rem;"></i>
+                    <p class="mt-2 mb-0 small">لا توجد محادثات مطابقة</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- ─── Main Chat Thread Area ─── -->
+        <div class="chat-main" id="chatThreadArea">
+            {% if active_conversation %}
+                {% include 'whatsapp/partials/conversation_thread.html' %}
+            {% else %}
+                <div class="d-flex flex-column align-items-center justify-content-center h-100 text-muted">
+                    <i class="bi bi-whatsapp" style="font-size: 4rem; color: #cbd5e1;"></i>
+                    <h5 class="fw-semibold mt-3 text-secondary">صندوق محادثات الواتساب الرسمي</h5>
+                    <p class="small text-muted">اختر محادثة من القائمة للبدء في المراسلة ومتابعة العميل</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

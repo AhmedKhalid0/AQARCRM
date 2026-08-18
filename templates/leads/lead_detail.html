@@ -170,6 +170,11 @@
                 </button>
             </li>
             <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-whatsapp" type="button" role="tab" hx-get="{% url 'whatsapp_lead_chat' lead.pk %}" hx-target="#leadChatWidgetContainer" hx-swap="innerHTML">
+                    <i class="bi bi-whatsapp me-1 text-success"></i>شات الواتساب
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
                 <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-audit" type="button" role="tab">
                     <i class="bi bi-clock-history me-1"></i>التغييرات
                 </button>
@@ -830,6 +835,16 @@
                             </div>
                         </div>
                         {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab: WhatsApp Live Chat -->
+            <div class="tab-pane fade" id="tab-whatsapp" role="tabpanel">
+                <div id="leadChatWidgetContainer" hx-get="{% url 'whatsapp_lead_chat' lead.pk %}" hx-trigger="load" hx-swap="innerHTML">
+                    <div class="text-center py-5">
+                        <div class="spinner-border text-success" role="status"></div>
+                        <p class="small text-muted mt-2">جاري تحميل محادثة الواتساب المباشرة...</p>
                     </div>
                 </div>
             </div>
