@@ -8,14 +8,21 @@
         <p class="page-header__subtitle">{{ total_count }} عميل</p>
     </div>
     <div class="page-header__actions">
-        <a href="{% url 'lead_export' %}" class="btn btn-outline-success rounded-pill px-3"><i
-                class="bi bi-file-earmark-excel me-1"></i>تصدير</a>
-        <a href="{% url 'pipeline' %}" class="btn btn-outline-primary rounded-pill px-3"><i
-                class="bi bi-kanban me-1"></i>Kanban</a>
-        <a href="{% url 'lead_create' %}" class="btn btn-primary rounded-pill px-4 shadow-sm"><i
-                class="bi bi-plus-lg me-1"></i>إضافة عميل</a>
+        <a href="{% url 'lead_duplicates' %}" class="btn btn-outline-warning rounded-pill px-3 fw-bold">
+            <i class="bi bi-intersect me-1"></i>فحص التكرار
+        </a>
+        <a href="{% url 'lead_export' %}" class="btn btn-outline-success rounded-pill px-3">
+            <i class="bi bi-file-earmark-excel me-1"></i>تصدير
+        </a>
+        <a href="{% url 'pipeline' %}" class="btn btn-outline-primary rounded-pill px-3">
+            <i class="bi bi-kanban me-1"></i>Kanban
+        </a>
+        <a href="{% url 'lead_create' %}" class="btn btn-primary rounded-pill px-4 shadow-sm">
+            <i class="bi bi-plus-lg me-1"></i>إضافة عميل
+        </a>
     </div>
 </div>
+
 <!-- Filter Card -->
 <div class="card border-0 shadow-sm rounded-4 mb-4">
     <div class="card-body p-4">
@@ -27,23 +34,19 @@
             </a>
             <a href="?{% if search %}search={{ search }}&{% endif %}{% if stage_filter %}stage={{ stage_filter }}&{% endif %}{% if source_filter %}source={{ source_filter }}&{% endif %}{% if assigned_filter %}assigned={{ assigned_filter }}&{% endif %}tier=ready"
                 class="btn btn-sm rounded-pill px-3 fw-bold {% if tier_filter == 'ready' and not is_stale_filter %}btn-success shadow-sm text-white{% else %}btn-light text-success border{% endif %}">
-                <i class="bi bi-bullseye me-1"></i>عملاء جادين <span
-                    class="badge rounded-pill bg-success text-white ms-1">{{ ready_count }}</span>
+                <i class="bi bi-bullseye me-1"></i>عملاء جادين <span class="badge rounded-pill bg-success text-white ms-1">{{ ready_count }}</span>
             </a>
             <a href="?{% if search %}search={{ search }}&{% endif %}{% if stage_filter %}stage={{ stage_filter }}&{% endif %}{% if source_filter %}source={{ source_filter }}&{% endif %}{% if assigned_filter %}assigned={{ assigned_filter }}&{% endif %}tier=interested"
                 class="btn btn-sm rounded-pill px-3 fw-bold {% if tier_filter == 'interested' and not is_stale_filter %}btn-warning shadow-sm text-dark{% else %}btn-light text-dark border{% endif %}">
-                <i class="bi bi-hourglass-split me-1"></i>عملاء مهتمين <span
-                    class="badge rounded-pill bg-warning text-dark ms-1">{{ interested_count }}</span>
+                <i class="bi bi-hourglass-split me-1"></i>عملاء مهتمين <span class="badge rounded-pill bg-warning text-dark ms-1">{{ interested_count }}</span>
             </a>
             <a href="?{% if search %}search={{ search }}&{% endif %}{% if stage_filter %}stage={{ stage_filter }}&{% endif %}{% if source_filter %}source={{ source_filter }}&{% endif %}{% if assigned_filter %}assigned={{ assigned_filter }}&{% endif %}tier=inquiry"
                 class="btn btn-sm rounded-pill px-3 fw-bold {% if tier_filter == 'inquiry' and not is_stale_filter %}btn-secondary shadow-sm text-white{% else %}btn-light text-muted border{% endif %}">
-                <i class="bi bi-chat-dots me-1"></i>استفسار عام <span
-                    class="badge rounded-pill bg-secondary text-white ms-1">{{ inquiry_count }}</span>
+                <i class="bi bi-chat-dots me-1"></i>استفسار عام <span class="badge rounded-pill bg-secondary text-white ms-1">{{ inquiry_count }}</span>
             </a>
             <a href="?{% if search %}search={{ search }}&{% endif %}{% if stage_filter %}stage={{ stage_filter }}&{% endif %}{% if source_filter %}source={{ source_filter }}&{% endif %}{% if assigned_filter %}assigned={{ assigned_filter }}&{% endif %}filter=stale"
                 class="btn btn-sm rounded-pill px-3 fw-bold {% if is_stale_filter %}btn-danger shadow-sm text-white{% else %}btn-light text-danger border border-danger-subtle{% endif %}">
-                <i class="bi bi-exclamation-triangle-fill me-1"></i>بحاجة لتدخل عاجل (مهمل) <span
-                    class="badge rounded-pill bg-danger text-white ms-1">{{ stale_count }}</span>
+                <i class="bi bi-exclamation-triangle-fill me-1"></i>بحاجة لتدخل عاجل (مهمل) <span class="badge rounded-pill bg-danger text-white ms-1">{{ stale_count }}</span>
             </a>
         </div>
 
@@ -60,8 +63,7 @@
                 <label class="form-label fw-bold small text-muted">بحث عام</label>
                 <div class="input-group">
                     <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
-                    <input type="text" name="search" value="{{ search }}" class="form-control border-start-0 ps-0"
-                        placeholder="بحث بالاسم أو الهاتف...">
+                    <input type="text" name="search" value="{{ search }}" class="form-control border-start-0 ps-0" placeholder="بحث بالاسم أو الهاتف...">
                 </div>
             </div>
 
@@ -115,21 +117,17 @@
     <div class="card-body p-0">
         {% if leads %}
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0"
-                style="border-collapse: separate; border-spacing: 0; font-family: 'Cairo', sans-serif;">
-                <thead class="bg-light text-secondary"
-                    style="font-size: 0.95rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">
+            <table class="table table-hover align-middle mb-0" style="border-collapse: separate; border-spacing: 0; font-family: 'Cairo', sans-serif;">
+                <thead class="bg-light text-secondary" style="font-size: 0.95rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">
                     <tr>
-                        <th class="py-3 px-4 border-0" style="border-top-right-radius: 8px; color: var(--neutral-700);">
-                            العميل</th>
+                        <th class="py-3 px-4 border-0" style="border-top-right-radius: 8px; color: var(--neutral-700);">العميل</th>
                         <th class="py-3 border-0" style="color: var(--neutral-700);">الجدية والتقييم</th>
                         <th class="py-3 border-0" style="color: var(--neutral-700);">الهاتف</th>
                         <th class="py-3 border-0" style="color: var(--neutral-700);">المرحلة</th>
                         <th class="py-3 border-0" style="color: var(--neutral-700);">المصدر</th>
                         <th class="py-3 border-0" style="color: var(--neutral-700);">البائع</th>
                         <th class="py-3 border-0" style="color: var(--neutral-700);">التاريخ</th>
-                        <th class="py-3 px-4 text-center border-0"
-                            style="border-top-left-radius: 8px; color: var(--neutral-700);">إجراءات</th>
+                        <th class="py-3 px-4 text-center border-0" style="border-top-left-radius: 8px; color: var(--neutral-700);">إجراءات</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -137,12 +135,9 @@
                     <tr id="lead-row-{{ lead.pk }}">
                         <td class="px-4">
                             <div class="d-flex align-items-center gap-2">
-                                <a href="{% url 'lead_detail' lead.pk %}" class="fw-bold text-decoration-none"
-                                    style="color:var(--primary-700); font-size: 1.1rem;">{{ lead.full_name }}</a>
+                                <a href="{% url 'lead_detail' lead.pk %}" class="fw-bold text-decoration-none" style="color:var(--primary-700); font-size: 1.1rem;">{{ lead.full_name }}</a>
                                 {% if is_stale_filter %}
-                                <span
-                                    class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2 py-1 small"
-                                    style="font-size:0.75rem;">
+                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2 py-1 small" style="font-size:0.75rem;">
                                     <i class="bi bi-exclamation-circle-fill me-1"></i>مهمل
                                 </span>
                                 {% endif %}
@@ -155,25 +150,21 @@
                         </td>
                         <td>
                             {% if lead.score_tier == 'ready' %}
-                            <span class="badge rounded-pill px-3 py-2 text-white shadow-sm"
-                                style="background:#10b981; font-size:0.8rem; font-weight:700;">
+                            <span class="badge rounded-pill px-3 py-2 text-white shadow-sm" style="background:#10b981; font-size:0.8rem; font-weight:700;">
                                 <i class="bi bi-bullseye me-1"></i>{{ lead.score }} • عميل جاد
                             </span>
                             {% elif lead.score_tier == 'interested' %}
-                            <span class="badge rounded-pill px-3 py-2 text-dark shadow-sm"
-                                style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; font-size:0.8rem; font-weight:700;">
+                            <span class="badge rounded-pill px-3 py-2 text-dark shadow-sm" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; font-size:0.8rem; font-weight:700;">
                                 <i class="bi bi-hourglass-split me-1"></i>{{ lead.score }} • عميل مهتم
                             </span>
                             {% else %}
-                            <span class="badge rounded-pill px-3 py-2 bg-light text-muted border shadow-sm"
-                                style="font-size:0.8rem; font-weight:600;">
+                            <span class="badge rounded-pill px-3 py-2 bg-light text-muted border shadow-sm" style="font-size:0.8rem; font-weight:600;">
                                 <i class="bi bi-chat-dots me-1"></i>{{ lead.score }} • استفسار عام
                             </span>
                             {% endif %}
                         </td>
                         <td dir="ltr">
-                            <span class="text-muted fw-bold" style="font-size:1rem; letter-spacing: 0.5px;">{{
-                                lead.phone }}</span>
+                            <span class="text-muted fw-bold" style="font-size:1rem; letter-spacing: 0.5px;">{{ lead.phone }}</span>
                         </td>
                         <td>
                             <select class="form-select form-select-sm inline-stage-select shadow-sm"
@@ -184,40 +175,48 @@
                                 {% endfor %}
                             </select>
                         </td>
-                        <td style="font-size:0.95rem; font-weight:600; color:var(--neutral-700);">{{
-                            lead.source.name_ar|default:"-" }}</td>
+                        <td style="font-size:0.95rem; font-weight:600; color:var(--neutral-700);">
+                            {{ lead.source.name_ar|default:"-" }}
+                        </td>
                         <td>
                             {% if lead.assigned_to %}
                             <div class="d-flex align-items-center gap-2">
-                                <span class="lead-card__avatar shadow-sm"
-                                    style="width:30px; height:30px; font-size:0.8rem;">{{
-                                    lead.assigned_to.first_name|first }}</span>
-                                <span style="font-size:0.95rem; font-weight:600; color:var(--neutral-800);">{{
-                                    lead.assigned_to.get_full_name }}</span>
+                                <span class="lead-card__avatar shadow-sm" style="width:30px; height:30px; font-size:0.8rem;">
+                                    {{ lead.assigned_to.first_name|first|default:lead.assigned_to.username|first }}
+                                </span>
+                                <span style="font-size:0.95rem; font-weight:600; color:var(--neutral-800);">
+                                    {{ lead.assigned_to.get_full_name|default:lead.assigned_to.username }}
+                                </span>
                             </div>
-                            {% else %}<span class="text-muted fw-bold">-</span>{% endif %}
+                            {% else %}
+                            <span class="text-muted fw-bold">-</span>
+                            {% endif %}
                         </td>
-                        <td style="font-size:0.95rem; font-weight:600; color:var(--neutral-500);">{{
-                            lead.created_at|date:"Y/m/d" }}</td>
+                        <td style="font-size:0.95rem; font-weight:600; color:var(--neutral-500);">
+                            {{ lead.created_at|date:"Y/m/d" }}
+                        </td>
                         <td class="px-4 text-center">
                             <div class="d-flex justify-content-center gap-2">
                                 <a href="https://wa.me/{{ lead.phone|cut:'+' }}" target="_blank"
                                     class="btn btn-sm rounded-circle shadow-sm"
                                     style="background:#25D366;color:#fff;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;transition: transform 0.2s;"
                                     onmouseover="this.style.transform='scale(1.1)'"
-                                    onmouseout="this.style.transform='scale(1)'" title="واتساب"><i
-                                        class="bi bi-whatsapp fs-6"></i></a>
+                                    onmouseout="this.style.transform='scale(1)'" title="واتساب">
+                                    <i class="bi bi-whatsapp fs-6"></i>
+                                </a>
                                 <a href="tel:{{ lead.phone }}" class="btn btn-sm rounded-circle shadow-sm"
                                     style="background:#007bff;color:#fff;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;transition: transform 0.2s;"
                                     onmouseover="this.style.transform='scale(1.1)'"
-                                    onmouseout="this.style.transform='scale(1)'" title="اتصال"><i
-                                        class="bi bi-telephone fs-6"></i></a>
+                                    onmouseout="this.style.transform='scale(1)'" title="اتصال">
+                                    <i class="bi bi-telephone fs-6"></i>
+                                </a>
                                 <a href="{% url 'lead_detail' lead.pk %}"
                                     class="btn btn-sm btn-outline-primary rounded-circle shadow-sm"
                                     style="width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;transition: transform 0.2s;"
                                     onmouseover="this.style.transform='scale(1.1)'"
-                                    onmouseout="this.style.transform='scale(1)'" title="التفاصيل"><i
-                                        class="bi bi-eye fs-6"></i></a>
+                                    onmouseout="this.style.transform='scale(1)'" title="التفاصيل">
+                                    <i class="bi bi-eye fs-6"></i>
+                                </a>
                             </div>
                         </td>
                     </tr>
@@ -247,14 +246,11 @@
             </div>
             <div class="modal-body">
                 <p style="font-size:var(--fs-sm);">يرجى إدخال سبب خسارة هذا العميل:</p>
-                <textarea id="lossReasonText" class="form-control" rows="3" placeholder="سبب الخسارة..."
-                    required></textarea>
+                <textarea id="lossReasonText" class="form-control" rows="3" placeholder="سبب الخسارة..." required></textarea>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline-custom" data-bs-dismiss="modal"
-                    id="lossReasonCancel">إلغاء</button>
-                <button type="button" class="btn btn-danger" id="lossReasonSubmit"><i
-                        class="bi bi-check-lg me-1"></i>تأكيد</button>
+                <button type="button" class="btn btn-outline-custom" data-bs-dismiss="modal" id="lossReasonCancel">إلغاء</button>
+                <button type="button" class="btn btn-danger" id="lossReasonSubmit"><i class="bi bi-check-lg me-1"></i>تأكيد</button>
             </div>
         </div>
     </div>
