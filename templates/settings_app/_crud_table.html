@@ -12,7 +12,7 @@
                 <small class="text-muted">{{ items|length }} عنصر مسجل</small>
             </div>
         </div>
-        <button class="btn btn-primary rounded-pill px-4 fw-bold shadow-sm d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#add{{ title|slugify }}Modal">
+        <button class="btn btn-primary rounded-pill px-4 fw-bold shadow-sm d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#addModal_{{ add_url }}">
             <i class="bi bi-plus-lg"></i>
             <span>إضافة {{ title }}</span>
         </button>
@@ -96,14 +96,97 @@
                         </span>
                         {% endif %}
                     </td>
-                    <td class="text-end pe-4">
+                    <td class="text-end pe-4 text-nowrap">
+                        <button type="button" class="btn btn-sm btn-light border text-primary rounded-pill px-3 me-1 shadow-2xs" data-bs-toggle="modal" data-bs-target="#editModal_{{ edit_url_name }}_{{ item.pk }}" title="تعديل">
+                            <i class="bi bi-pencil-square me-1"></i>تعديل
+                        </button>
                         <form method="POST" action="{% url delete_url_name item.pk %}" style="display:inline;"
                               onsubmit="return confirm('هل أنت متأكد من رغبتك في حذف هذا العنصر؟')">
                             {% csrf_token %}
-                            <button type="submit" class="btn btn-sm btn-light border text-danger rounded-pill px-3" title="حذف">
+                            <button type="submit" class="btn btn-sm btn-light border text-danger rounded-pill px-3 shadow-2xs" title="حذف">
                                 <i class="bi bi-trash3 me-1"></i>حذف
                             </button>
                         </form>
+
+                        <!-- Edit Modal for item {{ item.pk }} -->
+                        <div class="modal fade" id="editModal_{{ edit_url_name }}_{{ item.pk }}" tabindex="-1" aria-hidden="true">
+                            <div class="modal-dialog modal-dialog-centered">
+                                <form method="POST" action="{% url edit_url_name item.pk %}" novalidate>
+                                    {% csrf_token %}
+                                    <div class="modal-content rounded-4 border-0 shadow-lg text-start">
+                                        <div class="modal-header bg-primary text-white border-0 py-3 px-4">
+                                            <h5 class="modal-title fw-bold d-flex align-items-center gap-2">
+                                                <i class="bi bi-pencil-square"></i>
+                                                <span>تعديل {{ title }}: {{ item.name_ar }}</span>
+                                            </h5>
+                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body p-4 text-start">
+                                            <div class="mb-3">
+                                                <label class="form-label small fw-bold text-secondary mb-1">الاسم بالعربية <span class="text-danger">*</span></label>
+                                                <input type="text" name="name_ar" class="form-control rounded-3" value="{{ item.name_ar }}" required>
+                                            </div>
+                                            <div class="mb-3">
+                                                <label class="form-label small fw-bold text-secondary mb-1">الاسم بالإنجليزية (Slug / Code) <span class="text-danger">*</span></label>
+                                                <input type="text" name="name" class="form-control rounded-3" value="{{ item.name }}" required>
+                                            </div>
+                                            
+                                            {% if has_color %}
+                                            <div class="mb-3">
+                                                <label class="form-label small fw-bold text-secondary mb-1">اللون المميز</label>
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <input type="color" name="color" class="form-control form-control-color rounded-3" value="{{ item.color|default:'#0d6efd' }}" id="colorInput_{{ edit_url_name }}_{{ item.pk }}" style="width:54px;height:38px;" onchange="document.getElementById('colorText_{{ edit_url_name }}_{{ item.pk }}').value=this.value">
+                                                    <input type="text" class="form-control rounded-3 font-monospace" id="colorText_{{ edit_url_name }}_{{ item.pk }}" value="{{ item.color|default:'#0d6efd' }}" oninput="document.getElementById('colorInput_{{ edit_url_name }}_{{ item.pk }}').value=this.value">
+                                                </div>
+                                            </div>
+                                            {% endif %}
+
+                                            {% if item.order is not None %}
+                                            <div class="mb-3">
+                                                <label class="form-label small fw-bold text-secondary mb-1">الترتيب</label>
+                                                <input type="number" name="order" class="form-control rounded-3" value="{{ item.order }}">
+                                            </div>
+                                            {% endif %}
+
+                                            {% if item.is_default is not None %}
+                                            <div class="form-check form-switch p-3 bg-light rounded-3 border mb-3">
+                                                <input class="form-check-input" type="checkbox" name="is_default" id="edit_is_default_{{ edit_url_name }}_{{ item.pk }}" {% if item.is_default %}checked{% endif %}>
+                                                <label class="form-check-label fw-bold text-dark ms-2" for="edit_is_default_{{ edit_url_name }}_{{ item.pk }}">المرحلة الافتراضية للعملاء الجدد</label>
+                                            </div>
+                                            {% endif %}
+
+                                            {% if item.is_won is not None %}
+                                            <div class="row g-2 mb-3">
+                                                <div class="col-6">
+                                                    <div class="form-check form-switch p-3 bg-light rounded-3 border h-100">
+                                                        <input class="form-check-input" type="checkbox" name="is_won" id="edit_is_won_{{ edit_url_name }}_{{ item.pk }}" {% if item.is_won %}checked{% endif %}>
+                                                        <label class="form-check-label fw-bold text-success ms-2" for="edit_is_won_{{ edit_url_name }}_{{ item.pk }}">حالة بيع ناجح (Won)</label>
+                                                    </div>
+                                                </div>
+                                                <div class="col-6">
+                                                    <div class="form-check form-switch p-3 bg-light rounded-3 border h-100">
+                                                        <input class="form-check-input" type="checkbox" name="is_lost" id="edit_is_lost_{{ edit_url_name }}_{{ item.pk }}" {% if item.is_lost %}checked{% endif %}>
+                                                        <label class="form-check-label fw-bold text-danger ms-2" for="edit_is_lost_{{ edit_url_name }}_{{ item.pk }}">حالة بيع خاسر (Lost)</label>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            {% endif %}
+
+                                            <div class="form-check form-switch p-3 bg-light rounded-3 border">
+                                                <input class="form-check-input" type="checkbox" name="is_active" id="edit_is_active_{{ edit_url_name }}_{{ item.pk }}" {% if item.is_active %}checked{% endif %}>
+                                                <label class="form-check-label fw-bold text-dark ms-2" for="edit_is_active_{{ edit_url_name }}_{{ item.pk }}">الحالة نشط</label>
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer border-0 p-3 px-4 pt-0">
+                                            <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">إلغاء</button>
+                                            <button type="submit" class="btn btn-primary rounded-pill px-5 fw-bold shadow-sm">
+                                                <i class="bi bi-check2-circle me-1"></i>حفظ التعديلات
+                                            </button>
+                                        </div>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
                     </td>
                 </tr>
                 {% empty %}
@@ -113,7 +196,7 @@
                             <i class="bi bi-inbox fs-1 text-secondary d-block mb-2 opacity-50"></i>
                             <h6 class="fw-bold text-dark">لا توجد عناصر مسجلة</h6>
                             <p class="small text-muted mb-3">ابدأ بإضافة عنصر جديد لتنظيم البيانات</p>
-                            <button class="btn btn-primary rounded-pill px-4 fw-bold" data-bs-toggle="modal" data-bs-target="#add{{ title|slugify }}Modal">
+                            <button class="btn btn-primary rounded-pill px-4 fw-bold" data-bs-toggle="modal" data-bs-target="#addModal_{{ add_url }}">
                                 + إضافة {{ title }}
                             </button>
                         </div>
@@ -126,7 +209,7 @@
 </div>
 
 <!-- Add Modal -->
-<div class="modal fade" id="add{{ title|slugify }}Modal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="addModal_{{ add_url }}" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <form method="POST" action="{% url add_url %}" novalidate>
             {% csrf_token %}

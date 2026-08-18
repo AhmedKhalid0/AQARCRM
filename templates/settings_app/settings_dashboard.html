@@ -830,3 +830,54 @@
     </div>
 </div>
 {% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // 1. Tab Persistence via URL Hash and SessionStorage
+    const tabLinks = document.querySelectorAll('#settingsTabs .nav-link');
+    
+    // Check URL hash or sessionStorage
+    const activeTabId = window.location.hash || sessionStorage.getItem('activeSettingsTab');
+    if (activeTabId) {
+        const targetTabLink = document.querySelector(`#settingsTabs .nav-link[href="${activeTabId}"]`);
+        if (targetTabLink) {
+            const bsTab = new bootstrap.Tab(targetTabLink);
+            bsTab.show();
+        }
+    }
+
+    // Save active tab on click
+    tabLinks.forEach(link => {
+        link.addEventListener('shown.bs.tab', function (e) {
+            const targetHash = e.target.getAttribute('href');
+            if (history.replaceState) {
+                history.replaceState(null, null, targetHash);
+            } else {
+                location.hash = targetHash;
+            }
+            sessionStorage.setItem('activeSettingsTab', targetHash);
+        });
+    });
+
+    // 2. Real-time logo image preview
+    const logoInput = document.querySelector('input[name="company_logo"]');
+    if (logoInput) {
+        logoInput.addEventListener('change', function (e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function (evt) {
+                    const previewBox = document.querySelector('.logo-preview-box');
+                    if (previewBox) {
+                        previewBox.innerHTML = `<img src="${evt.target.result}" alt="Logo Preview" id="logoPreviewImg" style="max-height: 90px; max-width: 90%; object-fit: contain;">`;
+                    }
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+    }
+});
+</script>
+{% endblock %}
+
