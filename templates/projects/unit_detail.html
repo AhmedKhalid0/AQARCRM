@@ -832,10 +832,11 @@
                     <div class="flex-grow-1">
                         <div class="d-flex justify-content-between align-items-center mb-1">
                             <strong style="font-size:var(--fs-sm);">{{ inv.invoice_number }}</strong>
-                            {% if inv.status == 'active' %}<span class="badge bg-primary" style="font-size:0.65rem;">جارية</span>
-                            {% elif inv.status == 'completed' %}<span class="badge bg-success" style="font-size:0.65rem;">مكتملة</span>
-                            {% elif inv.status == 'transferred' %}<span class="badge bg-info" style="font-size:0.65rem;">تنازل</span>
-                            {% else %}<span class="badge bg-danger" style="font-size:0.65rem;">ملغاة</span>{% endif %}
+                            {% if inv.status == 'active' %}<span class="badge bg-primary" style="font-size:0.65rem;">جاري</span>
+                            {% elif inv.status == 'completed' %}<span class="badge bg-success" style="font-size:0.65rem;">مدفوع</span>
+                            {% elif inv.status == 'transferred' %}<span class="badge bg-info" style="font-size:0.65rem;">تم التنازل</span>
+                            {% elif inv.status == 'draft' %}<span class="badge bg-secondary" style="font-size:0.65rem;">مسودة</span>
+                            {% else %}<span class="badge bg-danger" style="font-size:0.65rem;">ملغي</span>{% endif %}
                         </div>
                         <div class="d-flex justify-content-between" style="font-size:var(--fs-xs);color:var(--neutral-400);">
                             <span>{{ inv.lead.full_name }}</span>

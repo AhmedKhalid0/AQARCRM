@@ -694,7 +694,7 @@
                                         <span class="fw-bold text-primary">{{ inv.unit.project.name }} / {{ inv.unit.unit_number }}</span>
                                     </div>
                                     <span class="badge rounded-pill px-3 py-2 {% if inv.status == 'active' %}bg-success{% elif inv.status == 'completed' %}bg-primary{% elif inv.status == 'cancelled' %}bg-danger{% else %}bg-secondary{% endif %}">
-                                        {% if inv.status == 'active' %}جارية{% elif inv.status == 'completed' %}مدفوعة{% elif inv.status == 'cancelled' %}ملغاة{% else %}{{ inv.status }}{% endif %}
+                                        {% if inv.status == 'active' %}جاري{% elif inv.status == 'completed' %}مدفوع{% elif inv.status == 'cancelled' %}ملغي{% elif inv.status == 'transferred' %}تم التنازل{% elif inv.status == 'draft' %}مسودة{% else %}{{ inv.status }}{% endif %}
                                     </span>
                                 </div>
                                 <div class="d-flex justify-content-between align-items-center fw-bold text-muted">

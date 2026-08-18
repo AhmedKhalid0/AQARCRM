@@ -42,10 +42,11 @@
                 <div class="fw-bold mb-1">تاريخ الإصدار: {{ now|date:"Y/m/d" }}</div>
                 <div>رقم العقد: <strong>{{ invoice.invoice_number }}</strong></div>
                 <div>حالة العقد: 
-                    {% if invoice.status == 'active' %}جارية
-                    {% elif invoice.status == 'completed' %}مكتملة ومدفوعة
-                    {% elif invoice.status == 'cancelled' %}ملغية
-                    {% elif invoice.status == 'transferred' %}متنازل عنها
+                    {% if invoice.status == 'active' %}جاري
+                    {% elif invoice.status == 'completed' %}مدفوع
+                    {% elif invoice.status == 'cancelled' %}ملغي
+                    {% elif invoice.status == 'transferred' %}تم التنازل
+                    {% elif invoice.status == 'draft' %}مسودة
                     {% endif %}
                 </div>
             </div>

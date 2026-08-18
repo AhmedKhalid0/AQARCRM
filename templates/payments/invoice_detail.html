@@ -16,13 +16,13 @@
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
             {% if invoice.status == 'active' %}
-            <span class="badge bg-primary px-3 py-2 fs-6 rounded-pill"><i class="bi bi-circle-fill me-1 small"></i> جارية</span>
+            <span class="badge bg-primary px-3 py-2 fs-6 rounded-pill"><i class="bi bi-circle-fill me-1 small"></i> جاري</span>
             {% elif invoice.status == 'draft' %}
             <span class="badge bg-secondary px-3 py-2 fs-6 rounded-pill"><i class="bi bi-file-earmark-diff me-1 small"></i> مسودة</span>
             {% elif invoice.status == 'completed' %}
-            <span class="badge bg-success px-3 py-2 fs-6 rounded-pill"><i class="bi bi-check-circle-fill me-1 small"></i> مدفوعة</span>
+            <span class="badge bg-success px-3 py-2 fs-6 rounded-pill"><i class="bi bi-check-circle-fill me-1 small"></i> مدفوع</span>
             {% elif invoice.status == 'cancelled' %}
-            <span class="badge bg-danger px-3 py-2 fs-6 rounded-pill"><i class="bi bi-x-circle-fill me-1 small"></i> ملغية</span>
+            <span class="badge bg-danger px-3 py-2 fs-6 rounded-pill"><i class="bi bi-x-circle-fill me-1 small"></i> ملغي</span>
             {% elif invoice.status == 'transferred' %}
             <span class="badge bg-info px-3 py-2 fs-6 rounded-pill"><i class="bi bi-arrow-left-right me-1 small"></i> تم التنازل</span>
             {% endif %}
@@ -703,9 +703,9 @@
                         <label for="id_status" class="form-label fw-bold">الحالة الجديدة</label>
                         <select name="status" id="id_status" class="form-select form-select-lg rounded-3" required>
                             <option value="draft" {% if invoice.status == 'draft' %}selected{% endif %}>مسودة (Draft)</option>
-                            <option value="active" {% if invoice.status == 'active' %}selected{% endif %}>جارية (Active)</option>
-                            <option value="completed" {% if invoice.status == 'completed' %}selected{% endif %}>مدفوعة (Completed)</option>
-                            <option value="cancelled" {% if invoice.status == 'cancelled' %}selected{% endif %}>ملغية (Cancelled)</option>
+                            <option value="active" {% if invoice.status == 'active' %}selected{% endif %}>جاري (Active)</option>
+                            <option value="completed" {% if invoice.status == 'completed' %}selected{% endif %}>مدفوع (Completed)</option>
+                            <option value="cancelled" {% if invoice.status == 'cancelled' %}selected{% endif %}>ملغي (Cancelled)</option>
                             <option value="transferred" {% if invoice.status == 'transferred' %}selected{% endif %}>تم التنازل (Transferred)</option>
                         </select>
                     </div>

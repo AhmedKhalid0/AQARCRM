@@ -31,7 +31,17 @@
                         <div class="text-muted small">مشروع {{ invoice.unit.project.name }} — وحدة {{ invoice.unit.unit_number }}</div>
                     </div>
                     <div>
-                        <span class="badge bg-primary px-3 py-2 rounded-pill fs-6">جارية</span>
+                        {% if invoice.status == 'active' %}
+                        <span class="badge bg-primary px-3 py-2 rounded-pill fs-6">جاري</span>
+                        {% elif invoice.status == 'completed' %}
+                        <span class="badge bg-success px-3 py-2 rounded-pill fs-6">مدفوع</span>
+                        {% elif invoice.status == 'cancelled' %}
+                        <span class="badge bg-danger px-3 py-2 rounded-pill fs-6">ملغي</span>
+                        {% elif invoice.status == 'transferred' %}
+                        <span class="badge bg-info px-3 py-2 rounded-pill fs-6">تم التنازل</span>
+                        {% else %}
+                        <span class="badge bg-secondary px-3 py-2 rounded-pill fs-6">مسودة</span>
+                        {% endif %}
                     </div>
                 </div>
 

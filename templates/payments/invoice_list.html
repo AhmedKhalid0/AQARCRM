@@ -169,11 +169,11 @@
                     </td>
                     <td class="py-3 px-4 text-center" style="border-bottom: 1px solid rgba(0,0,0,0.03);">
                         {% if inv.status == 'active' %}
-                        <span class="badge rounded-pill bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-3 py-2 fw-medium">جارية</span>
+                        <span class="badge rounded-pill bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-3 py-2 fw-medium">جاري</span>
                         {% elif inv.status == 'completed' %}
-                        <span class="badge rounded-pill bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-3 py-2 fw-medium">مدفوعة</span>
+                        <span class="badge rounded-pill bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-3 py-2 fw-medium">مدفوع</span>
                         {% elif inv.status == 'cancelled' %}
-                        <span class="badge rounded-pill bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-3 py-2 fw-medium">ملغية</span>
+                        <span class="badge rounded-pill bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-3 py-2 fw-medium">ملغي</span>
                         {% elif inv.status == 'transferred' %}
                         <span class="badge rounded-pill bg-info bg-opacity-10 text-info border border-info border-opacity-25 px-3 py-2 fw-medium">تم التنازل</span>
                         {% elif inv.status == 'draft' %}

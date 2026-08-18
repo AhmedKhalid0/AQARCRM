@@ -224,9 +224,9 @@ class PaymentPlanTemplate(models.Model):
 
 INVOICE_STATUS_CHOICES = [
     ('draft', 'مسودة'),
-    ('active', 'جارية'),
-    ('completed', 'مدفوعة'),
-    ('cancelled', 'ملغية'),
+    ('active', 'جاري'),
+    ('completed', 'مدفوع'),
+    ('cancelled', 'ملغي'),
     ('transferred', 'تم التنازل'),
 ]
 
