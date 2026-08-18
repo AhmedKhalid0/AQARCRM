@@ -1,6 +1,7 @@
 """Payments Models — Professional invoicing and installment system."""
 from django.db import models
 from django.contrib.auth.models import User
+from django.utils import timezone
 from decimal import Decimal
 
 
@@ -233,6 +234,7 @@ INVOICE_STATUS_CHOICES = [
 class Invoice(models.Model):
     """فاتورة بيع وحدة لعميل"""
     invoice_number = models.CharField(max_length=50, unique=True, verbose_name='رقم الفاتورة')
+    contract_date = models.DateField(default=timezone.now, verbose_name='تاريخ التعاقد')
     lead = models.ForeignKey('leads.Lead', on_delete=models.PROTECT,
                              related_name='invoices', verbose_name='العميل')
     original_lead = models.ForeignKey('leads.Lead', on_delete=models.SET_NULL,

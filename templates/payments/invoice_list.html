@@ -141,7 +141,7 @@
                 <tr style="transition: background-color 0.2s;">
                     <td class="py-3 px-4" style="border-bottom: 1px solid rgba(0,0,0,0.03);">
                         <a href="{% url 'invoice_detail' pk=inv.pk %}" class="fw-bold text-decoration-none text-dark d-block">{{ inv.invoice_number }}</a>
-                        <span class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-calendar3 me-1"></i>{{ inv.created_at|date:"Y/m/d" }}</span>
+                        <span class="text-muted" style="font-size: 0.75rem;" title="تاريخ التعاقد"><i class="bi bi-calendar-check me-1 text-primary"></i>{{ inv.contract_date|default:inv.created_at|date:"Y/m/d" }}</span>
                     </td>
                     <td class="py-3 px-4" style="border-bottom: 1px solid rgba(0,0,0,0.03);">
                         <div class="d-flex align-items-center gap-2">

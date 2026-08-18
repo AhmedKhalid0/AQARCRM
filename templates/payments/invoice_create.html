@@ -231,6 +231,49 @@
         background: #ffffff;
         border-color: #93c5fd;
     }
+
+    /* Date Configuration Toolbar */
+    .dates-config-box {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 12px 16px;
+        transition: all 0.2s ease;
+    }
+    .dates-config-box:focus-within {
+        border-color: #93c5fd;
+        background: #ffffff;
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.06);
+    }
+    .btn-quick-date {
+        font-size: 0.76rem;
+        font-weight: 600;
+        padding: 4px 10px;
+        border-radius: 20px;
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #475569;
+        transition: all 0.15s ease;
+        display: inline-flex;
+        align-items: center;
+        text-decoration: none;
+    }
+    .btn-quick-date:hover {
+        background: #eff6ff;
+        border-color: #3b82f6;
+        color: #1d4ed8;
+    }
+    .btn-quick-date.active {
+        background: #2563eb;
+        border-color: #2563eb;
+        color: #ffffff;
+    }
+    .btn-quick-date.active i {
+        color: #ffffff !important;
+    }
+    .text-purple {
+        color: #8b5cf6 !important;
+    }
 </style>
 {% endblock %}
 
@@ -286,7 +329,7 @@
                         </div>
                     </div>
                     <div class="row g-3">
-                        <div class="col-md-6">
+                        <div class="col-md-5">
                             <div class="d-flex align-items-center mb-2" style="min-height: 24px;">
                                 <label class="form-label fw-bold small text-secondary mb-0" for="id_unit">
                                     الوحدة العقارية <span class="text-danger">*</span>
@@ -295,7 +338,7 @@
                             {{ form.unit }}
                             {% if form.unit.errors %}<div class="text-danger small mt-1">{{ form.unit.errors.0 }}</div>{% endif %}
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="d-flex align-items-center justify-content-between mb-2" style="min-height: 24px;">
                                 <label class="form-label fw-bold small text-secondary mb-0" for="id_lead">
                                     العميل (الطرف الثاني) <span class="text-danger">*</span>
@@ -306,6 +349,15 @@
                             </div>
                             {{ form.lead }}
                             {% if form.lead.errors %}<div class="text-danger small mt-1">{{ form.lead.errors.0 }}</div>{% endif %}
+                        </div>
+                        <div class="col-md-3">
+                            <div class="d-flex align-items-center mb-2" style="min-height: 24px;">
+                                <label class="form-label fw-bold small text-secondary mb-0" for="id_contract_date">
+                                    <i class="bi bi-calendar-check text-primary me-1"></i> تاريخ التعاقد <span class="text-danger">*</span>
+                                </label>
+                            </div>
+                            {{ form.contract_date }}
+                            {% if form.contract_date.errors %}<div class="text-danger small mt-1">{{ form.contract_date.errors.0 }}</div>{% endif %}
                         </div>
                     </div>
                 </div>
@@ -427,6 +479,41 @@
 
                     <!-- Manual / Generated installments -->
                     <div id="manualSection" class="d-none">
+                        <!-- Installments Schedule Date Config Toolbar -->
+                        <div class="dates-config-box mb-3 shadow-xs">
+                            <div class="row g-3 align-items-center">
+                                <div class="col-md-5">
+                                    <label class="form-label fw-bold small text-dark mb-1 d-flex align-items-center gap-1" for="id_first_installment_date">
+                                        <i class="bi bi-calendar-event text-primary"></i>
+                                        <span>تاريخ بداية الأقساط (استحقاق أول قسط)</span>
+                                    </label>
+                                    <input type="date" id="id_first_installment_date" class="form-control form-control-sm" onchange="onFirstInstallmentDateChanged()">
+                                    <small class="text-muted d-block mt-1" style="font-size: 0.73rem;">
+                                        تتوالى تواريخ الأقساط التالية دورياً بناءً على هذا التاريخ
+                                    </small>
+                                </div>
+                                <div class="col-md-7">
+                                    <label class="form-label small text-secondary fw-semibold mb-1 d-block">
+                                        <i class="bi bi-lightning-charge-fill text-warning me-1"></i>خيارات ضبط سريعة لبداية الأقساط:
+                                    </label>
+                                    <div class="d-flex flex-wrap gap-1">
+                                        <button type="button" class="btn-quick-date" onclick="applyQuickStartDate('plan_interval')">
+                                            <i class="bi bi-clock-history me-1 text-primary"></i>حسب دورية الخطة
+                                        </button>
+                                        <button type="button" class="btn-quick-date" onclick="applyQuickStartDate('next_month_1st')">
+                                            <i class="bi bi-calendar-month me-1 text-info"></i>أول الشهر القادم
+                                        </button>
+                                        <button type="button" class="btn-quick-date" onclick="applyQuickStartDate('next_month_same_day')">
+                                            <i class="bi bi-calendar-plus me-1 text-success"></i>بعد شهر (نفس اليوم)
+                                        </button>
+                                        <button type="button" class="btn-quick-date" onclick="applyQuickStartDate('next_quarter_1st')">
+                                            <i class="bi bi-calendar3 me-1 text-purple"></i>أول الربع القادم
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <div class="fw-bold small text-dark d-flex align-items-center gap-1">
                                 <i class="bi bi-list-check text-primary"></i>
@@ -532,9 +619,138 @@ const discountValue = document.getElementById('id_discount_value');
 const templateSection = document.getElementById('templateSection');
 const manualSection = document.getElementById('manualSection');
 const manualContainer = document.getElementById('manualInstallments');
+const contractDateInput = document.getElementById('id_contract_date');
+const firstInstallmentDateInput = document.getElementById('id_first_installment_date');
 
 let currentProjectId = null;
 let currentProjectPlans = [];
+
+// ─── Date Utility Functions ───────────────────────────────────────────
+function parseDateISO(str) {
+    if (!str) return new Date();
+    const parts = str.split('-');
+    if (parts.length === 3) {
+        return new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+    }
+    return new Date();
+}
+
+function formatDateISO(d) {
+    if (!(d instanceof Date) || isNaN(d.getTime())) return '';
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+}
+
+function getContractDate() {
+    if (contractDateInput && contractDateInput.value) {
+        return parseDateISO(contractDateInput.value);
+    }
+    return new Date();
+}
+
+function addMonthsToDate(dateObj, months) {
+    const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+    const day = d.getDate();
+    const expectedMonth = d.getMonth() + months;
+    d.setMonth(expectedMonth);
+    // If overflowing month day (e.g. 31st -> month with only 30 days)
+    if (d.getDate() !== day && d.getMonth() !== ((expectedMonth % 12 + 12) % 12)) {
+        d.setDate(0); // Clamp to last day of previous month
+    }
+    return d;
+}
+
+function computeQuickStartDate(type, intervalMonths = 1) {
+    const base = getContractDate();
+    let target = new Date(base);
+    
+    if (type === 'plan_interval') {
+        target = addMonthsToDate(base, intervalMonths || 1);
+    } else if (type === 'next_month_1st') {
+        // 1st of next month relative to contract date
+        target = new Date(base.getFullYear(), base.getMonth() + 1, 1);
+    } else if (type === 'next_month_same_day') {
+        // Same day next month (+1 month)
+        target = addMonthsToDate(base, 1);
+    } else if (type === 'next_quarter_1st') {
+        // 1st of next quarter (Jan 1, Apr 1, Jul 1, Oct 1)
+        const currentMonth = base.getMonth();
+        const currentQuarter = Math.floor(currentMonth / 3);
+        const nextQuarterMonth = (currentQuarter + 1) * 3;
+        target = new Date(base.getFullYear(), nextQuarterMonth, 1);
+    }
+    return target;
+}
+
+function applyQuickStartDate(type) {
+    const planId = parseInt(planSelect.value);
+    const p = planTemplates.find(x => x.id === planId) || currentProjectPlans.find(x => x.id === planId);
+    const interval = p ? (parseInt(p.installment_interval_months) || 1) : 1;
+    
+    const targetDate = computeQuickStartDate(type, interval);
+    if (firstInstallmentDateInput) {
+        firstInstallmentDateInput.value = formatDateISO(targetDate);
+    }
+    
+    // Update active class on buttons
+    document.querySelectorAll('.btn-quick-date').forEach(btn => btn.classList.remove('active'));
+    if (event && event.currentTarget) {
+        event.currentTarget.classList.add('active');
+    }
+    
+    recalculateInstallmentDates();
+}
+
+function onFirstInstallmentDateChanged() {
+    document.querySelectorAll('.btn-quick-date').forEach(btn => btn.classList.remove('active'));
+    recalculateInstallmentDates();
+}
+
+function recalculateInstallmentDates() {
+    const contractDateStr = contractDateInput && contractDateInput.value ? contractDateInput.value : formatDateISO(new Date());
+    const firstDateStr = firstInstallmentDateInput ? firstInstallmentDateInput.value : '';
+    
+    const planId = parseInt(planSelect.value);
+    const p = planTemplates.find(x => x.id === planId) || currentProjectPlans.find(x => x.id === planId);
+    const interval = p ? (parseInt(p.installment_interval_months) || 1) : 1;
+
+    let baseFirstDate = firstDateStr ? parseDateISO(firstDateStr) : addMonthsToDate(parseDateISO(contractDateStr), interval);
+    
+    let installmentIndex = 0;
+    const rows = manualContainer.querySelectorAll('.manual-inst-row');
+    
+    rows.forEach(row => {
+        const labelInput = row.querySelector('input[name="inst_label[]"]');
+        const dateInput = row.querySelector('input[name="inst_date[]"]');
+        if (!labelInput || !dateInput) return;
+        
+        const label = (labelInput.value || '').trim();
+        if (label.includes('مقدم')) {
+            dateInput.value = contractDateStr;
+        } else {
+            const instDueDate = addMonthsToDate(baseFirstDate, installmentIndex * interval);
+            dateInput.value = formatDateISO(instDueDate);
+            installmentIndex++;
+        }
+    });
+}
+
+// When contract date changes, update down payment and sync installment dates
+if (contractDateInput) {
+    contractDateInput.addEventListener('change', function() {
+        const planId = parseInt(planSelect.value);
+        const p = planTemplates.find(x => x.id === planId) || currentProjectPlans.find(x => x.id === planId);
+        const interval = p ? (parseInt(p.installment_interval_months) || 1) : 1;
+        
+        if (firstInstallmentDateInput && (!firstInstallmentDateInput.value || document.querySelector('.btn-quick-date.active'))) {
+            const newFirstDate = addMonthsToDate(getContractDate(), interval);
+            firstInstallmentDateInput.value = formatDateISO(newFirstDate);
+        }
+        recalculateInstallmentDates();
+    });
+}
 
 // When unit changes, fetch unit info via AJAX
 function handleUnitChange(unitId) {
@@ -814,19 +1030,26 @@ function generateInstallmentsFromPlan(planId) {
     
     let lastInstAmt = totalWithInterest - (instAmt * (numInst - 1));
     
+    // Set First Installment Date field (Contract Date + Interval)
+    const contractDate = getContractDate();
+    const firstInstDate = addMonthsToDate(contractDate, interval);
+    if (firstInstallmentDateInput) {
+        firstInstallmentDateInput.value = formatDateISO(firstInstDate);
+    }
+    document.querySelectorAll('.btn-quick-date').forEach(btn => btn.classList.remove('active'));
+    
     manualContainer.innerHTML = ''; // clear old rows
     
     // 1. Down Payment
     if (downAmt > 0) {
-        addManualRow('مقدم تعاقد', downAmt, new Date());
+        addManualRow('مقدم تعاقد', downAmt, contractDate);
     }
     
     // 2. Installments
-    let currentDate = new Date();
     for (let i = 1; i <= numInst; i++) {
-        currentDate.setMonth(currentDate.getMonth() + interval);
         let amt = (i === numInst) ? lastInstAmt : instAmt;
-        addManualRow(`قسط ${i}`, amt, new Date(currentDate));
+        let instDate = addMonthsToDate(firstInstDate, (i - 1) * interval);
+        addManualRow(`قسط ${i}`, amt, instDate);
     }
     
     updateSummary();
@@ -846,7 +1069,7 @@ function togglePaymentMethod() {
         planSelect.value = '';
         document.querySelectorAll('.plan-card-item').forEach(c => c.classList.remove('active'));
         if (manualContainer.children.length === 0) {
-            addManualRow('مقدم تعاقد');
+            addManualRow('مقدم تعاقد', '', getContractDate());
         }
     } else if (method === 'template') {
         if (planSelect.value) {
@@ -867,11 +1090,12 @@ function addManualRow(label = '', amount = '', dateObj = null) {
     row.className = 'row g-2 manual-inst-row align-items-center';
     
     let dateStr = '';
-    if (dateObj) {
-        const y = dateObj.getFullYear();
-        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-        const d = String(dateObj.getDate()).padStart(2, '0');
-        dateStr = `${y}-${m}-${d}`;
+    if (typeof dateObj === 'string') {
+        dateStr = dateObj;
+    } else if (dateObj instanceof Date && !isNaN(dateObj.getTime())) {
+        dateStr = formatDateISO(dateObj);
+    } else if (!dateObj) {
+        dateStr = contractDateInput && contractDateInput.value ? contractDateInput.value : formatDateISO(new Date());
     }
     
     row.innerHTML = `

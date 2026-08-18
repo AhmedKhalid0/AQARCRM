@@ -12,7 +12,7 @@
     <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
             <h4 class="mb-1 fw-bold text-dark"><i class="bi bi-file-earmark-text me-2 text-accent"></i>تفاصيل العقد: {{ invoice.invoice_number }}</h4>
-            <div class="text-muted small">تاريخ التحرير: {{ invoice.created_at|date:"Y/m/d" }} | بواسطة: {% if invoice.created_by %}{{ invoice.created_by.get_full_name|default:invoice.created_by.username }}{% else %}نظام{% endif %}</div>
+            <div class="text-muted small"><i class="bi bi-calendar-check text-primary me-1"></i>تاريخ التعاقد: <strong>{{ invoice.contract_date|default:invoice.created_at|date:"Y/m/d" }}</strong> | تاريخ التسجيل: {{ invoice.created_at|date:"Y/m/d" }} | بواسطة: {% if invoice.created_by %}{{ invoice.created_by.get_full_name|default:invoice.created_by.username }}{% else %}نظام{% endif %}</div>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
             {% if invoice.status == 'active' %}
@@ -80,6 +80,10 @@
                         <a href="{% url 'unit_detail' invoice.unit.pk %}" class="text-decoration-none text-dark">{{ invoice.unit.project.name }} — وحدة {{ invoice.unit.unit_number }}</a>
                     </div>
                     <div class="d-flex justify-content-between mt-3 text-muted small">
+                        <span>تاريخ التعاقد:</span>
+                        <strong class="text-dark"><i class="bi bi-calendar-check text-primary me-1"></i>{{ invoice.contract_date|default:invoice.created_at|date:"Y/m/d" }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mt-1 text-muted small">
                         <span>السعر الأصلي:</span>
                         <strong dir="ltr">{{ invoice.unit_price|floatformat:0 }} ج.م</strong>
                     </div>

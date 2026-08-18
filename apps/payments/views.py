@@ -267,7 +267,7 @@ def _create_cash_installment(invoice):
         installment_number=1,
         label='دفعة كاش كاملة',
         amount=invoice.total_amount,
-        due_date=timezone.now().date(),
+        due_date=invoice.contract_date or timezone.now().date(),
     )
 
 
@@ -287,13 +287,15 @@ def _create_template_installments(invoice):
     total_with_interest = calc['total_with_interest'] 
     installment_amount = calc['installment_amount']
 
+    start_date = invoice.contract_date or timezone.now().date()
+
     # Down payment
     Installment.objects.create(
         invoice=invoice,
         installment_number=0,
         label='مقدم حجز',
         amount=down_amount,
-        due_date=timezone.now().date(),
+        due_date=start_date,
     )
 
     # Save interest on invoice
@@ -301,7 +303,7 @@ def _create_template_installments(invoice):
     invoice.save(update_fields=['interest_amount', 'updated_at'])
 
     for i in range(1, plan.num_installments + 1):
-        due = timezone.now().date() + relativedelta(months=plan.installment_interval_months * i)
+        due = start_date + relativedelta(months=plan.installment_interval_months * i)
         # Last installment gets any rounding remainder
         if i == plan.num_installments:
             amt = total_with_interest - (installment_amount * (plan.num_installments - 1))

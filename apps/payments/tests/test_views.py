@@ -64,9 +64,11 @@ class TestInvoiceViews:
         lead = LeadFactory(assigned_to=admin_user, created_by=admin_user)
         unit = UnitFactory(price=Decimal('1000000'))
         url = reverse('invoice_create')
+        contract_d = date.today() - timedelta(days=2)
         post_data = {
             'unit': unit.pk,
             'lead': lead.pk,
+            'contract_date': str(contract_d),
             'unit_price': '1000000',
             'discount_type': 'percentage',
             'discount_value': '10',
@@ -78,13 +80,14 @@ class TestInvoiceViews:
             'interest_rate': '0',
             'inst_label[]': ['مقدم تعاقد', 'قسط 1', 'قسط 2'],
             'inst_amount[]': ['90000', '405000', '405000'],
-            'inst_date[]': [str(date.today()), str(date.today() + timedelta(days=90)), str(date.today() + timedelta(days=180))],
+            'inst_date[]': [str(contract_d), str(contract_d + timedelta(days=90)), str(contract_d + timedelta(days=180))],
         }
         response = auth_client.post(url, data=post_data)
         assert response.status_code == 302
         invoice = Invoice.objects.filter(unit=unit, lead=lead).first()
         assert invoice is not None
         assert invoice.total_amount == Decimal('900000')
+        assert invoice.contract_date == contract_d
         assert invoice.installments.count() == 3
 
     def test_invoice_detail_url_resolves(self, admin_user):

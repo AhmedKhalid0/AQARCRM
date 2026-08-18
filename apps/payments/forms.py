@@ -1,5 +1,6 @@
 """Payments Forms — Invoice creation, installment management."""
 from django import forms
+from django.utils import timezone
 from decimal import Decimal
 from .models import (
     Invoice, Installment, InstallmentPayment, PaymentPlanTemplate,
@@ -25,10 +26,11 @@ class InvoiceCreateForm(forms.ModelForm):
 
     class Meta:
         model = Invoice
-        fields = ['lead', 'unit', 'unit_price', 'discount_type', 'discount_value', 'total_amount', 'payment_plan', 'status', 'notes']
+        fields = ['lead', 'unit', 'contract_date', 'unit_price', 'discount_type', 'discount_value', 'total_amount', 'payment_plan', 'status', 'notes']
         widgets = {
             'lead': forms.Select(attrs={'class': 'form-select searchable-select', 'id': 'id_lead'}),
             'unit': forms.Select(attrs={'class': 'form-select searchable-select', 'id': 'id_unit'}),
+            'contract_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date', 'id': 'id_contract_date'}),
             'unit_price': forms.NumberInput(attrs={
                 'class': 'form-control', 'step': '1', 'dir': 'ltr', 'id': 'id_unit_price'
             }),
@@ -47,6 +49,8 @@ class InvoiceCreateForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         user = kwargs.pop('user', None)
         super().__init__(*args, **kwargs)
+        if not self.is_bound and not self.initial.get('contract_date'):
+            self.fields['contract_date'].initial = timezone.now().date()
 
         # Only show active leads
         if user and not getattr(user.profile, 'is_manager', False) and not getattr(user.profile, 'is_admin', False):
