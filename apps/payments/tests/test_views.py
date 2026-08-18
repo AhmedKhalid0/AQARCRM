@@ -34,6 +34,59 @@ class TestInvoiceViews:
         response = auth_client.get(url)
         assert response.status_code == 200
 
+    def test_api_unit_info_returns_payment_plans(self, auth_client):
+        project = ProjectFactory()
+        unit = UnitFactory(project=project, price=Decimal('2000000'))
+        plan = PaymentPlanTemplate.objects.create(
+            project=project,
+            name='5-Year Plan',
+            name_ar='خطة 5 سنوات',
+            down_payment_type='percentage',
+            down_payment_value=Decimal('10'),
+            num_installments=20,
+            installment_interval_months=3,
+            interest_type='simple',
+            interest_rate=Decimal('5.0'),
+            is_active=True
+        )
+        url = reverse('api_unit_info', kwargs={'unit_id': unit.pk})
+        response = auth_client.get(url)
+        assert response.status_code == 200
+        data = response.json()
+        assert data['unit_price'] == 2000000.0
+        assert data['project_id'] == project.pk
+        assert len(data['payment_plans']) == 1
+        assert data['payment_plans'][0]['name_ar'] == 'خطة 5 سنوات'
+        assert data['payment_plans'][0]['interest_type'] == 'simple'
+        assert data['payment_plans'][0]['interest_rate'] == 5.0
+
+    def test_invoice_create_post_with_installments(self, auth_client, admin_user):
+        lead = LeadFactory(assigned_to=admin_user, created_by=admin_user)
+        unit = UnitFactory(price=Decimal('1000000'))
+        url = reverse('invoice_create')
+        post_data = {
+            'unit': unit.pk,
+            'lead': lead.pk,
+            'unit_price': '1000000',
+            'discount_type': 'percentage',
+            'discount_value': '10',
+            'total_amount': '900000',
+            'status': 'draft',
+            'payment_method_choice': 'template',
+            'markup_type': 'simple',
+            'markup_value': '0',
+            'interest_rate': '0',
+            'inst_label[]': ['مقدم تعاقد', 'قسط 1', 'قسط 2'],
+            'inst_amount[]': ['90000', '405000', '405000'],
+            'inst_date[]': [str(date.today()), str(date.today() + timedelta(days=90)), str(date.today() + timedelta(days=180))],
+        }
+        response = auth_client.post(url, data=post_data)
+        assert response.status_code == 302
+        invoice = Invoice.objects.filter(unit=unit, lead=lead).first()
+        assert invoice is not None
+        assert invoice.total_amount == Decimal('900000')
+        assert invoice.installments.count() == 3
+
     def test_invoice_detail_url_resolves(self, admin_user):
         lead = LeadFactory(assigned_to=admin_user, created_by=admin_user)
         unit = UnitFactory()

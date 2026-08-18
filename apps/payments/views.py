@@ -657,11 +657,12 @@ def api_unit_info(request, unit_id):
         project=unit.project, is_active=True
     ).values(
         'id', 'name_ar', 'down_payment_type', 'down_payment_value',
-        'num_installments', 'installment_interval_months', 'interest_rate'
+        'num_installments', 'installment_interval_months', 'interest_type', 'interest_rate'
     ))
     for p in plans:
         p['down_payment_value'] = float(p['down_payment_value'])
         p['interest_rate'] = float(p['interest_rate'] or 0)
+        p['project_id'] = unit.project_id
 
     return JsonResponse({
         'unit_price': float(unit.price),

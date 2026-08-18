@@ -117,6 +117,120 @@
         border-color: #93c5fd;
         box-shadow: 0 2px 6px rgba(0,0,0,0.03);
     }
+
+    /* Payment Plan Card / Pill styling */
+    .plan-card-item {
+        border: 2px solid #e2e8f0;
+        border-radius: 14px;
+        background: #ffffff;
+        padding: 16px 18px;
+        cursor: pointer;
+        transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-height: 140px;
+    }
+    .plan-card-item:hover {
+        border-color: #3b82f6;
+        background: #f8fafc;
+        box-shadow: 0 6px 18px rgba(59, 130, 246, 0.12);
+        transform: translateY(-2px);
+    }
+    .plan-card-item.active {
+        border-color: #2563eb;
+        background: linear-gradient(135deg, #f0f7ff 0%, #e0f2fe 100%);
+        box-shadow: 0 8px 24px rgba(37, 99, 235, 0.16);
+    }
+    .plan-card-item .plan-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 10px;
+    }
+    .plan-card-item .plan-title {
+        font-size: 0.95rem;
+        font-weight: 800;
+        color: #0f172a;
+        margin: 0;
+        line-height: 1.3;
+    }
+    .plan-card-item.active .plan-title {
+        color: #1d4ed8;
+    }
+    .plan-card-item .plan-check-badge {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: #e2e8f0;
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.75rem;
+        transition: all 0.2s ease;
+        flex-shrink: 0;
+    }
+    .plan-card-item.active .plan-check-badge {
+        background: #2563eb;
+        box-shadow: 0 2px 8px rgba(37, 99, 235, 0.4);
+    }
+    .plan-card-item .plan-badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 12px;
+    }
+    .plan-badge-pill {
+        font-size: 0.76rem;
+        font-weight: 600;
+        padding: 4px 8px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+    .plan-badge-down {
+        background: #ecfdf5;
+        color: #065f46;
+        border: 1px solid #a7f3d0;
+    }
+    .plan-badge-duration {
+        background: #f1f5f9;
+        color: #334155;
+        border: 1px solid #e2e8f0;
+    }
+    .plan-badge-interest {
+        background: #fefce8;
+        color: #854d0e;
+        border: 1px solid #fef08a;
+    }
+    .plan-card-item.active .plan-badge-down {
+        background: #d1fae5;
+        border-color: #6ee7b7;
+    }
+    .plan-card-item.active .plan-badge-duration {
+        background: #ffffff;
+        border-color: #cbd5e1;
+    }
+    .plan-card-footer {
+        background: rgba(255, 255, 255, 0.75);
+        border: 1px dashed #cbd5e1;
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 0.8rem;
+        color: #475569;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .plan-card-item.active .plan-card-footer {
+        background: #ffffff;
+        border-color: #93c5fd;
+    }
 </style>
 {% endblock %}
 
@@ -153,6 +267,9 @@
     <form method="POST" id="contractForm" novalidate>
         {% csrf_token %}
         <input type="hidden" name="total_amount" id="id_total_amount" value="0">
+        <input type="hidden" name="markup_type" id="id_markup_type" value="fixed">
+        <input type="hidden" name="markup_value" id="id_markup_value" value="0">
+        <input type="hidden" name="interest_rate" id="id_interest_rate" value="0">
         {% if request.GET.request %}<input type="hidden" name="client_request_id" value="{{ request.GET.request }}">{% endif %}
 
         <div class="row g-4">
@@ -268,14 +385,43 @@
                         </div>
                     </div>
 
-                    <!-- Template selector -->
+                    <!-- Template selector & Plan Cards -->
                     <div id="templateSection" class="mb-4">
-                        <label class="form-label fw-bold small text-secondary mb-2" for="id_payment_plan">
-                            اختر قالب السداد لتوليد الجدول آلياً
-                        </label>
-                        {{ form.payment_plan }}
-                        <div id="noPlansMsg" class="alert alert-warning mt-2 d-none rounded-3 py-2 px-3">
-                            <i class="bi bi-exclamation-triangle-fill me-1"></i> لا توجد قوالب سداد مسجلة لهذا المشروع. يمكنك استخدام الجدولة اليدوية المخصصة.
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <label class="form-label fw-bold small text-secondary mb-0">
+                                <i class="bi bi-grid-1x2-fill text-primary me-1"></i> خطط وقوالب سداد المشروع المعتمدة
+                            </label>
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1 small" id="plansCountBadge" style="display:none;"></span>
+                        </div>
+
+                        <!-- Dynamic Plan Cards Grid -->
+                        <div id="planCardsContainer" class="row g-3 mb-2">
+                            <!-- Injected dynamically via JS -->
+                        </div>
+
+                        <!-- Hidden select for Django form binding -->
+                        <div class="d-none">
+                            {{ form.payment_plan }}
+                        </div>
+
+                        <!-- Empty state when no unit selected yet -->
+                        <div id="selectUnitFirstMsg" class="alert alert-info rounded-3 py-3 px-3 d-flex align-items-center gap-2 mb-0">
+                            <i class="bi bi-info-circle-fill fs-5 text-primary flex-shrink-0"></i>
+                            <div>
+                                <strong class="d-block">يرجى اختيار الوحدة العقارية أولاً</strong>
+                                <small class="text-muted">سيتم عرض خطط السداد الخاصة بمشروع الوحدة المحددة فور اختيارها من الخطوة 1 أعلاه.</small>
+                            </div>
+                        </div>
+
+                        <!-- Empty state when project has no active plans -->
+                        <div id="noPlansMsg" class="alert alert-warning rounded-3 py-3 px-3 d-none mb-0">
+                            <div class="d-flex align-items-start gap-2">
+                                <i class="bi bi-exclamation-triangle-fill fs-5 text-warning flex-shrink-0 mt-1"></i>
+                                <div>
+                                    <strong class="d-block">لا توجد قوالب سداد مسجلة لهذا المشروع</strong>
+                                    <small class="text-muted">يمكنك الانتقال إلى خيار "جدولة يدوية مخصصة" لتحديد الأقساط يدوياً أو إضافة قوالب سداد في إعدادات المشروع.</small>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -387,10 +533,18 @@ const templateSection = document.getElementById('templateSection');
 const manualSection = document.getElementById('manualSection');
 const manualContainer = document.getElementById('manualInstallments');
 
+let currentProjectId = null;
+let currentProjectPlans = [];
+
 // When unit changes, fetch unit info via AJAX
-unitSelect.addEventListener('change', function() {
-    const unitId = this.value;
-    if (!unitId) return;
+function handleUnitChange(unitId) {
+    if (!unitId) {
+        currentProjectId = null;
+        currentProjectPlans = [];
+        renderPlanCards([]);
+        updateSummary();
+        return;
+    }
     
     fetch('/contracts/api/unit/' + unitId + '/info/')
         .then(r => {
@@ -398,87 +552,228 @@ unitSelect.addEventListener('change', function() {
             return r.json();
         })
         .then(data => {
-            priceInput.value = data.unit_price;
-            document.getElementById('priceHint').innerHTML = '<i class="bi bi-check-circle-fill text-success me-1"></i> السعر الأساسي المعتمد للوحدة: <strong class="text-dark">' + Number(data.unit_price).toLocaleString() + ' ج.م</strong>';
+            if (data.unit_price) {
+                priceInput.value = data.unit_price;
+            }
+            const hint = document.getElementById('priceHint');
+            if (hint) {
+                hint.innerHTML = '<i class="bi bi-check-circle-fill text-success me-1"></i> السعر الأساسي المعتمد للوحدة: <strong class="text-dark">' + Number(data.unit_price || priceInput.value).toLocaleString() + ' ج.م</strong>';
+            }
+            currentProjectId = data.project_id;
+            
+            // Filter plans from planTemplates (which has all details) or fallback to data.payment_plans
+            currentProjectPlans = planTemplates.filter(p => p.project_id === data.project_id);
+            if (currentProjectPlans.length === 0 && data.payment_plans && data.payment_plans.length > 0) {
+                currentProjectPlans = data.payment_plans;
+            }
+            
             filterPlans(data.project_id);
             updateSummary();
+        })
+        .catch(err => {
+            console.error('Error fetching unit info:', err);
         });
+}
+
+unitSelect.addEventListener('change', function() {
+    handleUnitChange(this.value);
 });
 
 function filterPlans(projectId) {
-    const projectPlans = planTemplates.filter(p => p.project_id === projectId);
-    let ts = planSelect.tomselect;
-    const currentVal = planSelect.value || new URLSearchParams(window.location.search).get('plan');
+    currentProjectPlans = planTemplates.filter(p => p.project_id === projectId);
     
-    if (ts) {
-        ts.clearOptions();
-        ts.clear(true);
-        projectPlans.forEach(p => {
-            ts.addOption({value: p.id, text: p.name_ar});
-        });
-        ts.refreshOptions(false);
-        if (currentVal && projectPlans.some(p => String(p.id) === String(currentVal))) {
-            ts.setValue(currentVal, false);
+    // Update underlying select options
+    planSelect.innerHTML = '<option value="">— اختر قالب سداد —</option>';
+    currentProjectPlans.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = p.name_ar || p.name;
+        planSelect.appendChild(opt);
+    });
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const preselectedPlanId = parseInt(planSelect.value) || parseInt(urlParams.get('plan'));
+
+    // Render interactive cards
+    renderPlanCards(currentProjectPlans, preselectedPlanId);
+
+    // If preselected, apply it
+    if (preselectedPlanId && currentProjectPlans.some(p => p.id === preselectedPlanId)) {
+        selectPlanCard(preselectedPlanId);
+    }
+}
+
+function renderPlanCards(projectPlans, activePlanId = null) {
+    const container = document.getElementById('planCardsContainer');
+    const selectUnitMsg = document.getElementById('selectUnitFirstMsg');
+    const noPlansMsg = document.getElementById('noPlansMsg');
+    const badge = document.getElementById('plansCountBadge');
+    
+    if (!unitSelect.value) {
+        if (selectUnitMsg) selectUnitMsg.classList.remove('d-none');
+        if (noPlansMsg) noPlansMsg.classList.add('d-none');
+        if (badge) badge.style.display = 'none';
+        container.innerHTML = '';
+        return;
+    }
+    
+    if (selectUnitMsg) selectUnitMsg.classList.add('d-none');
+    container.innerHTML = '';
+    
+    if (!projectPlans || projectPlans.length === 0) {
+        if (noPlansMsg) noPlansMsg.classList.remove('d-none');
+        if (badge) badge.style.display = 'none';
+        return;
+    }
+    
+    if (noPlansMsg) noPlansMsg.classList.add('d-none');
+    if (badge) {
+        badge.textContent = `${projectPlans.length} خطط متاحة`;
+        badge.style.display = 'inline-block';
+    }
+    
+    const price = parseFloat(priceInput.value) || 0;
+    const dVal = parseFloat(discountValue.value) || 0;
+    const discountAmt = discountType.value === 'percentage' ? price * dVal / 100 : dVal;
+    let net = Math.max(0, Math.round(price - discountAmt));
+    
+    const selectedId = activePlanId || parseInt(planSelect.value);
+    
+    projectPlans.forEach(p => {
+        const col = document.createElement('div');
+        col.className = 'col-md-6 col-lg-6';
+        
+        const isSelected = selectedId && p.id === selectedId;
+        
+        // Interval label
+        let intervalName = 'شهري';
+        if (p.installment_interval_months === 3) intervalName = 'ربع سنوي';
+        else if (p.installment_interval_months === 6) intervalName = 'نصف سنوي';
+        else if (p.installment_interval_months === 12) intervalName = 'سنوي';
+        else if (p.installment_interval_months > 1) intervalName = `كل ${p.installment_interval_months} أشهر`;
+        
+        // Duration years
+        const totalMonths = (p.num_installments || 0) * (p.installment_interval_months || 1);
+        const years = totalMonths / 12;
+        const yearsDisplay = (years % 1 === 0) ? `${years} سنوات` : `${years.toFixed(1)} سنة`;
+        
+        // Down payment calculation preview
+        const downVal = parseFloat(p.down_payment_value) || 0;
+        let downAmt = p.down_payment_type === 'percentage' ? Math.round(net * downVal / 100) : Math.round(downVal);
+        let downDisplay = p.down_payment_type === 'percentage' ? `مقدم ${downVal}%` : `مقدم ${downVal.toLocaleString()} ج.م`;
+        if (net > 0 && p.down_payment_type === 'percentage') {
+            downDisplay += ` (${downAmt.toLocaleString()} ج.م)`;
         }
-    } else {
-        planSelect.innerHTML = '<option value="">— اختر قالب سداد —</option>';
-        projectPlans.forEach(p => {
-            const opt = document.createElement('option');
-            opt.value = p.id;
-            opt.textContent = p.name_ar;
-            planSelect.appendChild(opt);
-        });
-        if (currentVal && projectPlans.some(p => String(p.id) === String(currentVal))) {
-            planSelect.value = currentVal;
-            planSelect.dispatchEvent(new Event('change'));
+        
+        // Interest / Markup calculation preview
+        const interestRate = parseFloat(p.interest_rate) || 0;
+        const interestType = p.interest_type || 'simple';
+        let interestLabel = 'بدون زيادة (0%)';
+        if (interestRate > 0) {
+            if (interestType === 'flat') interestLabel = `زيادة ${interestRate}% مقطوعة`;
+            else if (interestType === 'declining') interestLabel = `فائدة ${interestRate}% متناقصة`;
+            else interestLabel = `فائدة ${interestRate}% سنوية`;
+        }
+        
+        // Calculate estimated installment preview
+        let remaining = Math.max(0, net - downAmt);
+        let instAmt = 0;
+        if (p.num_installments > 0) {
+            if (interestType === 'flat') {
+                let interestAmt = Math.round(net * (interestRate / 100));
+                instAmt = Math.round((remaining + interestAmt) / p.num_installments);
+            } else if (interestType === 'declining') {
+                if (interestRate > 0) {
+                    const periodsPerYear = 12 / (p.installment_interval_months || 1);
+                    const ratePerPeriod = (interestRate / 100) / periodsPerYear;
+                    const factor = Math.pow(1 + ratePerPeriod, p.num_installments);
+                    instAmt = Math.round(remaining * (ratePerPeriod * factor) / (factor - 1));
+                } else {
+                    instAmt = Math.round(remaining / p.num_installments);
+                }
+            } else {
+                let interestAmt = Math.round(remaining * (interestRate / 100) * (totalMonths / 12));
+                instAmt = Math.round((remaining + interestAmt) / p.num_installments);
+            }
+        }
+        
+        col.innerHTML = `
+            <div class="plan-card-item ${isSelected ? 'active' : ''}" data-plan-id="${p.id}" onclick="selectPlanCard(${p.id})">
+                <div>
+                    <div class="plan-header">
+                        <h4 class="plan-title">${p.name_ar || p.name}</h4>
+                        <div class="plan-check-badge">
+                            <i class="bi bi-check-lg"></i>
+                        </div>
+                    </div>
+                    <div class="plan-badges">
+                        <span class="plan-badge-pill plan-badge-down">
+                            <i class="bi bi-wallet2"></i> ${downDisplay}
+                        </span>
+                        <span class="plan-badge-pill plan-badge-duration">
+                            <i class="bi bi-clock-history"></i> ${yearsDisplay} (${p.num_installments} قسط ${intervalName})
+                        </span>
+                        <span class="plan-badge-pill plan-badge-interest">
+                            <i class="bi bi-graph-up-arrow"></i> ${interestLabel}
+                        </span>
+                    </div>
+                </div>
+                <div class="plan-card-footer">
+                    <span><i class="bi bi-calculator me-1 text-primary"></i> القسط التقديري:</span>
+                    <strong class="text-primary fs-6" dir="ltr">${instAmt > 0 ? instAmt.toLocaleString() + ' ج.م' : '—'}</strong>
+                </div>
+            </div>
+        `;
+        container.appendChild(col);
+    });
+}
+
+function selectPlanCard(planId) {
+    // 1. Highlight card
+    document.querySelectorAll('.plan-card-item').forEach(card => {
+        if (parseInt(card.getAttribute('data-plan-id')) === planId) {
+            card.classList.add('active');
         } else {
-            planSelect.value = '';
+            card.classList.remove('active');
         }
+    });
+    
+    // 2. Set planSelect value
+    planSelect.value = planId;
+    
+    // 3. Make sure template radio is checked
+    const templateRadio = document.getElementById('pmc_template');
+    if (templateRadio && !templateRadio.checked) {
+        templateRadio.checked = true;
+        togglePaymentMethod();
     }
     
-    if (projectPlans.length === 0) {
-        document.getElementById('noPlansMsg').classList.remove('d-none');
-    } else {
-        document.getElementById('noPlansMsg').classList.add('d-none');
-    }
+    // 4. Generate installments schedule
+    generateInstallmentsFromPlan(planId);
 }
 
-// Payment method toggle
-document.querySelectorAll('[name="payment_method_choice"]').forEach(radio => {
-    radio.addEventListener('change', togglePaymentMethod);
-});
-
-function togglePaymentMethod() {
-    const method = document.querySelector('[name="payment_method_choice"]:checked').value;
-    
-    templateSection.classList.toggle('d-none', method === 'cash');
-    manualSection.classList.toggle('d-none', method === 'cash');
-    
-    if (method === 'manual' && manualContainer.children.length === 0) {
-        addManualRow('مقدم تعاقد');
-    }
-    
-    updateSummary();
-}
-
-// Generate rows when template is selected
-planSelect.addEventListener('change', function() {
-    const method = document.querySelector('[name="payment_method_choice"]:checked').value;
-    if (method !== 'template') return;
-    
-    const planId = parseInt(this.value);
-    const p = planTemplates.find(x => x.id === planId);
+function generateInstallmentsFromPlan(planId) {
+    const p = planTemplates.find(x => x.id === planId) || currentProjectPlans.find(x => x.id === planId);
     if (!p) {
         manualContainer.innerHTML = '';
         updateSummary();
         return;
     }
     
+    // Set hidden fields for contract interest & markup
+    const markupTypeInp = document.getElementById('id_markup_type');
+    const markupValInp = document.getElementById('id_markup_value');
+    const interestRateInp = document.getElementById('id_interest_rate');
+    if (markupTypeInp) markupTypeInp.value = p.interest_type || 'simple';
+    if (interestRateInp) interestRateInp.value = p.interest_rate || 0;
+    
+    // Reveal the installment schedule table
+    manualSection.classList.remove('d-none');
+    
     const price = parseFloat(priceInput.value) || 0;
     const dVal = parseFloat(discountValue.value) || 0;
     const discountAmt = discountType.value === 'percentage' ? price * dVal / 100 : dVal;
-    let net = Math.round(price - discountAmt);
-    if (net < 0) net = 0;
+    let net = Math.max(0, Math.round(price - discountAmt));
     
     const downType = p.down_payment_type;
     const downVal = parseFloat(p.down_payment_value) || 0;
@@ -535,6 +830,36 @@ planSelect.addEventListener('change', function() {
     }
     
     updateSummary();
+}
+
+function togglePaymentMethod() {
+    const method = document.querySelector('[name="payment_method_choice"]:checked').value;
+    
+    templateSection.classList.toggle('d-none', method === 'cash' || method === 'manual');
+    manualSection.classList.toggle('d-none', method === 'cash');
+    
+    if (method === 'cash') {
+        manualContainer.innerHTML = '';
+        planSelect.value = '';
+        document.querySelectorAll('.plan-card-item').forEach(c => c.classList.remove('active'));
+    } else if (method === 'manual') {
+        planSelect.value = '';
+        document.querySelectorAll('.plan-card-item').forEach(c => c.classList.remove('active'));
+        if (manualContainer.children.length === 0) {
+            addManualRow('مقدم تعاقد');
+        }
+    } else if (method === 'template') {
+        if (planSelect.value) {
+            generateInstallmentsFromPlan(parseInt(planSelect.value));
+        }
+    }
+    
+    updateSummary();
+}
+
+// Payment method toggle radio listeners
+document.querySelectorAll('[name="payment_method_choice"]').forEach(radio => {
+    radio.addEventListener('change', togglePaymentMethod);
 });
 
 function addManualRow(label = '', amount = '', dateObj = null) {
@@ -568,26 +893,29 @@ function addManualRow(label = '', amount = '', dateObj = null) {
     manualContainer.appendChild(row);
 }
 
-// Summary Calculation
+// Summary Calculation & Re-render
 function updateFromInputs() {
     const method = document.querySelector('[name="payment_method_choice"]:checked').value;
+    if (currentProjectPlans.length > 0) {
+        renderPlanCards(currentProjectPlans, parseInt(planSelect.value) || null);
+    }
     if (method === 'template' && planSelect.value) {
-        planSelect.dispatchEvent(new Event('change'));
+        generateInstallmentsFromPlan(parseInt(planSelect.value));
     } else {
         updateSummary();
     }
 }
 
 [priceInput, discountType, discountValue].forEach(el => {
-    el.addEventListener('input', updateFromInputs);
+    if (el) el.addEventListener('input', updateFromInputs);
+    if (el) el.addEventListener('change', updateFromInputs);
 });
 
 function updateSummary() {
     const price = parseFloat(priceInput.value) || 0;
     const dVal = parseFloat(discountValue.value) || 0;
     let discountAmt = Math.round(discountType.value === 'percentage' ? price * dVal / 100 : dVal);
-    let net = Math.round(price - discountAmt);
-    if (net < 0) net = 0;
+    let net = Math.max(0, Math.round(price - discountAmt));
     
     document.getElementById('sumPrice').textContent = price.toLocaleString() + ' ج.م';
     
@@ -617,7 +945,7 @@ function updateSummary() {
             document.getElementById('sumGrandTotal').textContent = tableTotal.toLocaleString() + ' ج.م';
         } else {
             document.getElementById('sumInterestRow').style.display = 'none';
-            document.getElementById('sumGrandTotal').textContent = net.toLocaleString() + ' ج.م';
+            document.getElementById('sumGrandTotal').textContent = (tableTotal > 0 ? tableTotal : net).toLocaleString() + ' ج.م';
         }
     } else {
         document.getElementById('id_total_amount').value = net;
@@ -626,15 +954,27 @@ function updateSummary() {
     }
 }
 
-// Initialize
-togglePaymentMethod();
-updateSummary();
-
-// Handle URL param (pre-selected unit)
+// Initialize on page load
 document.addEventListener('DOMContentLoaded', function() {
+    togglePaymentMethod();
+    updateSummary();
+
+    // Check pre-selected unit
     if (unitSelect.value) {
-        unitSelect.dispatchEvent(new Event('change'));
+        handleUnitChange(unitSelect.value);
     }
+    
+    // Check TomSelect instances after base.html initializes them
+    setTimeout(function() {
+        if (unitSelect.tomselect) {
+            unitSelect.tomselect.on('change', function(val) {
+                handleUnitChange(val);
+            });
+            if (unitSelect.value && !currentProjectId) {
+                handleUnitChange(unitSelect.value);
+            }
+        }
+    }, 150);
     
     document.getElementById('contractForm').addEventListener('submit', function() {
         const btn = document.getElementById('submitContractBtn');
