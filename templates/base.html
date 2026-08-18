@@ -138,6 +138,10 @@
                 <i class="bi bi-wallet2 text-success"></i>
                 <span>تحصيل الأقساط</span>
             </a>
+            <a href="{% url 'cheques_dashboard' %}" class="sidebar__link {% if '/cheques/' in request.path %}active{% endif %}">
+                <i class="bi bi-card-checklist text-primary"></i>
+                <span>الشيكات وحوافظ الإيداع</span>
+            </a>
             <a href="{% url 'calculator' %}" class="sidebar__link {% if '/calculator/' in request.path %}active{% endif %}">
                 <i class="bi bi-calculator-fill text-info"></i>
                 <span>حاسبة الأسعار والأقساط</span>

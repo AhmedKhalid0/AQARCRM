@@ -1,0 +1,120 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}توليد شيكات الأقساط - العقد {{ invoice.invoice_number }} | AQAR CRM{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4 px-lg-4">
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-9">
+            <!-- Header -->
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1">
+                    <li class="breadcrumb-item"><a href="{% url 'dashboard' %}" class="text-decoration-none text-muted">الرئيسية</a></li>
+                    <li class="breadcrumb-item"><a href="{% url 'invoices_list' %}" class="text-decoration-none text-muted">العقود</a></li>
+                    <li class="breadcrumb-item"><a href="{% url 'invoice_detail' invoice.pk %}" class="text-decoration-none text-muted">{{ invoice.invoice_number }}</a></li>
+                    <li class="breadcrumb-item active text-primary" aria-current="page">توليد شيكات الأقساط</li>
+                </ol>
+            </nav>
+            <h1 class="h3 mb-2 fw-bold text-dark d-flex align-items-center gap-2">
+                <i class="bi bi-wallet2 text-primary"></i>
+                توليد شيكات أقساط العقد آلياً
+            </h1>
+            <p class="text-muted small mb-4">إنشاء دفتر شيكات متسلسل وربط كل شيك بالقسط المقابل له في العقد آلياً</p>
+
+            <div class="card border-0 shadow-sm rounded-3 mb-4">
+                <div class="card-header bg-light border-0 py-3">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="text-muted small">العقد:</span>
+                            <strong class="font-monospace text-dark fs-6">{{ invoice.invoice_number }}</strong>
+                            <span class="ms-3 text-muted small">العميل:</span>
+                            <strong class="text-dark">{{ invoice.lead.full_name }}</strong>
+                        </div>
+                        <span class="badge bg-primary fs-6">{{ unpaid_installments|length }} قسط غير مسدد</span>
+                    </div>
+                </div>
+                <div class="card-body p-4">
+                    <form method="post">
+                        {% csrf_token %}
+
+                        <div class="row g-3 mb-4">
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">رقم بداية دفتر الشيكات <span class="text-danger">*</span></label>
+                                {{ form.starting_number }}
+                                <div class="form-text">أدخل أول رقم في دفتر الشيكات (مثال: 100450) وسيتولى النظام زيادة الرقم تسلسلياً لكل قسط.</div>
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">البنك المسحوب عليه <span class="text-danger">*</span></label>
+                                {{ form.bank_name }}
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">الفرع (اختياري)</label>
+                                {{ form.branch }}
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">اسم الساحب (صاحب الشيك)</label>
+                                {{ form.drawer_name }}
+                                <div class="form-text">الاسم المطبوع على الشيك (افتراضياً: اسم العميل).</div>
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">رقم حساب الساحب (اختياري)</label>
+                                {{ form.drawer_account_no }}
+                            </div>
+                        </div>
+
+                        <!-- Preview of Installments to be linked -->
+                        <h6 class="fw-bold text-dark mb-3">الأقساط التي سيتم توليد شيكات لها:</h6>
+                        <div class="table-responsive border rounded-3 mb-4">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr class="text-muted small">
+                                        <th>رقم القسط</th>
+                                        <th>الوصف</th>
+                                        <th>تاريخ الاستحقاق</th>
+                                        <th>المبلغ المستحق</th>
+                                        <th>الحالة الحالية</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for inst in unpaid_installments %}
+                                    <tr>
+                                        <td class="font-monospace fw-bold">{{ inst.installment_number }}</td>
+                                        <td>{{ inst.label }}</td>
+                                        <td class="font-monospace">{{ inst.due_date|date:"Y-m-d" }}</td>
+                                        <td class="fw-bold font-monospace text-primary">{{ inst.amount|floatformat:0 }} ج.م</td>
+                                        <td>
+                                            <span class="badge bg-warning-subtle text-dark border border-warning-subtle">{{ inst.get_status_display }}</span>
+                                        </td>
+                                    </tr>
+                                    {% empty %}
+                                    <tr>
+                                        <td colspan="5" class="text-center py-4 text-muted">
+                                            جميع أقساط هذا العقد إما مسددة أو مرتبط بها شيكات بالفعل!
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center pt-3 border-top">
+                            <a href="{% url 'invoice_detail' invoice.pk %}" class="btn btn-light">إلغاء</a>
+                            {% if unpaid_installments %}
+                            <button type="submit" class="btn btn-primary px-4 py-2 fw-semibold">
+                                <i class="bi bi-check2-all me-1"></i>
+                                توليد وحفظ الشيكات بالخزينة
+                            </button>
+                            {% endif %}
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

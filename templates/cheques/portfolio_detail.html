@@ -1,0 +1,187 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}حافظة شيكات {{ portfolio.portfolio_number }} | AQAR CRM{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4 px-lg-4">
+    <!-- Header -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1">
+                    <li class="breadcrumb-item"><a href="{% url 'dashboard' %}" class="text-decoration-none text-muted">الرئيسية</a></li>
+                    <li class="breadcrumb-item"><a href="{% url 'cheques_dashboard' %}" class="text-decoration-none text-muted">إدارة الشيكات</a></li>
+                    <li class="breadcrumb-item"><a href="{% url 'portfolio_list' %}" class="text-decoration-none text-muted">حوافظ البنوك</a></li>
+                    <li class="breadcrumb-item active text-primary" aria-current="page">{{ portfolio.portfolio_number }}</li>
+                </ol>
+            </nav>
+            <div class="d-flex align-items-center gap-3">
+                <h1 class="h3 mb-0 fw-bold text-dark font-monospace">{{ portfolio.portfolio_number }}</h1>
+                <span class="badge {% if portfolio.status == 'fully_collected' %}bg-success{% elif portfolio.status == 'partially_collected' %}bg-warning text-dark{% else %}bg-info{% endif %} fs-6 px-3 py-2 rounded-pill">
+                    {{ portfolio.get_status_display }}
+                </span>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'portfolio_print' portfolio.pk %}" target="_blank" class="btn btn-outline-dark d-flex align-items-center gap-2 shadow-sm">
+                <i class="bi bi-printer fs-5"></i>
+                <span>طباعة حافظة البنك الرسمية</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Portfolio Info Card -->
+    <div class="card border-0 shadow-sm rounded-3 mb-4">
+        <div class="card-body p-4">
+            <div class="row g-3">
+                <div class="col-12 col-md-3">
+                    <label class="text-muted small d-block">البنك المودع به الحافظة</label>
+                    <span class="fs-5 fw-bold text-primary">{{ portfolio.depositing_bank }}</span>
+                    {% if portfolio.bank_account_number %}
+                    <div class="text-muted small font-monospace">حساب الشركة: {{ portfolio.bank_account_number }}</div>
+                    {% endif %}
+                </div>
+                <div class="col-12 col-md-3">
+                    <label class="text-muted small d-block">تاريخ تسليم الحافظة للبنك</label>
+                    <span class="fs-5 fw-bold text-dark font-monospace">{{ portfolio.submission_date|date:"Y-m-d" }}</span>
+                </div>
+                <div class="col-12 col-md-3">
+                    <label class="text-muted small d-block">إجمالي مبالغ الشيكات</label>
+                    <span class="fs-4 fw-bold text-dark font-monospace">{{ portfolio.total_amount|floatformat:0 }} ج.م</span>
+                    <div class="text-muted small">{{ portfolio.cheques_count }} شيك بالحافظة</div>
+                </div>
+                <div class="col-12 col-md-3">
+                    <label class="text-muted small d-block">المبلغ المحصل الفعلي</label>
+                    <span class="fs-4 fw-bold text-success font-monospace">{{ portfolio.collected_amount|floatformat:0 }} ج.م</span>
+                    <div class="text-success small fw-semibold">{{ portfolio.collected_count }} من {{ portfolio.cheques_count }} تم تحصيلها ({{ portfolio.progress_percentage }}%)</div>
+                </div>
+
+                <div class="col-12 mt-2">
+                    <div class="progress" style="height: 10px;">
+                        <div class="progress-bar bg-success" role="progressbar" style="width: {{ portfolio.progress_percentage }}%;"></div>
+                    </div>
+                </div>
+
+                <hr class="my-2">
+
+                <div class="col-12 col-md-4">
+                    <span class="text-muted small d-block">المندوب المسلّم:</span>
+                    <span class="fw-semibold text-dark">{{ portfolio.delivered_by.get_full_name|default:portfolio.delivered_by.username|default:"-" }}</span>
+                </div>
+                <div class="col-12 col-md-4">
+                    <span class="text-muted small d-block">مستلم البنك:</span>
+                    <span class="fw-semibold text-dark">{{ portfolio.bank_receiver_name|default:"-" }}</span>
+                </div>
+                <div class="col-12 col-md-4">
+                    {% if portfolio.bank_slip_attachment %}
+                    <span class="text-muted small d-block">إيصال استلام البنك:</span>
+                    <a href="{{ portfolio.bank_slip_attachment.url }}" target="_blank" class="btn btn-sm btn-outline-primary mt-1">
+                        <i class="bi bi-file-earmark-image me-1"></i>معاينة إيصال البنك
+                    </a>
+                    {% endif %}
+                </div>
+
+                {% if portfolio.notes %}
+                <div class="col-12">
+                    <div class="p-3 bg-light rounded-3 small text-dark">
+                        <strong>ملاحظات:</strong> {{ portfolio.notes }}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Cheques in this Portfolio Table -->
+    <div class="card border-0 shadow-sm rounded-3">
+        <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+            <h5 class="mb-0 fw-bold text-dark d-flex align-items-center gap-2">
+                <i class="bi bi-check2-square text-primary"></i>
+                الشيكات المدرجة بالحافظة ({{ cheques|length }})
+            </h5>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr class="text-muted small">
+                            <th>#</th>
+                            <th>رقم الشيك</th>
+                            <th>العميل / الساحب</th>
+                            <th>البنك والفرع المسحوب عليه</th>
+                            <th>تاريخ الاستحقاق</th>
+                            <th>المبلغ</th>
+                            <th>القسط / العقد</th>
+                            <th>الحالة</th>
+                            <th class="text-center">إجراءات سريعة</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for chq in cheques %}
+                        <tr id="row-cheque-{{ chq.pk }}">
+                            <td class="text-muted small">{{ forloop.counter }}</td>
+                            <td>
+                                <a href="{% url 'cheque_detail' chq.pk %}" class="fw-bold font-monospace text-decoration-none text-primary">
+                                    #{{ chq.cheque_number }}
+                                </a>
+                            </td>
+                            <td>
+                                <div class="fw-semibold text-dark">{{ chq.lead.full_name }}</div>
+                                <div class="text-muted small">{{ chq.drawer_name }}</div>
+                            </td>
+                            <td>
+                                <div class="fw-semibold small">{{ chq.bank_name }}</div>
+                                <div class="text-muted small">{{ chq.branch|default:"-" }}</div>
+                            </td>
+                            <td>
+                                <span class="badge bg-light text-dark border font-monospace">
+                                    {{ chq.due_date|date:"Y-m-d" }}
+                                </span>
+                            </td>
+                            <td class="fw-bold text-dark font-monospace">{{ chq.amount|floatformat:0 }} ج.م</td>
+                            <td>
+                                <a href="{% url 'invoice_detail' chq.invoice.pk %}" class="text-decoration-none font-monospace small text-secondary">
+                                    {{ chq.invoice.invoice_number }}
+                                </a>
+                                {% if chq.installment %}
+                                <div class="text-muted small">قسط #{{ chq.installment.installment_number }}</div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if chq.status == 'collected' %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle">تم التحصيل</span>
+                                {% elif chq.status == 'bounced' %}
+                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle">مرتد</span>
+                                {% else %}
+                                    <span class="badge bg-info-subtle text-info border border-info-subtle">برسم التحصيل</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-center">
+                                <div class="d-flex justify-content-center gap-1">
+                                    <a href="{% url 'cheque_detail' chq.pk %}" class="btn btn-sm btn-light p-1 px-2" title="تفاصيل">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                    {% if chq.status != 'collected' %}
+                                    <a href="{% url 'cheque_detail' chq.pk %}#collect" class="btn btn-sm btn-success p-1 px-2" title="تحصيل الشيك">
+                                        <i class="bi bi-check2"></i>
+                                    </a>
+                                    <a href="{% url 'cheque_detail' chq.pk %}#bounce" class="btn btn-sm btn-outline-danger p-1 px-2" title="تسجيل ارتداد">
+                                        <i class="bi bi-x-lg"></i>
+                                    </a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="9" class="text-center py-4 text-muted">لا توجد شيكات بالحافظة</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

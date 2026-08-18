@@ -1,0 +1,114 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ page_title }} | AQAR CRM{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4 px-lg-4">
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-8">
+            <!-- Header -->
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1">
+                    <li class="breadcrumb-item"><a href="{% url 'dashboard' %}" class="text-decoration-none text-muted">الرئيسية</a></li>
+                    <li class="breadcrumb-item"><a href="{% url 'cheques_dashboard' %}" class="text-decoration-none text-muted">إدارة الشيكات</a></li>
+                    <li class="breadcrumb-item"><a href="{% url 'cheques_list' %}" class="text-decoration-none text-muted">سجل الشيكات</a></li>
+                    <li class="breadcrumb-item active text-primary" aria-current="page">{{ page_title }}</li>
+                </ol>
+            </nav>
+            <h1 class="h3 mb-4 fw-bold text-dark">{{ page_title }}</h1>
+
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-body p-4">
+                    <form method="post" enctype="multipart/form-data">
+                        {% csrf_token %}
+
+                        {% if form.errors %}
+                        <div class="alert alert-danger border-0 rounded-3 mb-4">
+                            <h6 class="fw-bold mb-2">يرجى تصحيح الأخطاء التالية:</h6>
+                            <ul class="mb-0 small">
+                                {% for field, errors in form.errors.items %}
+                                    {% for error in errors %}
+                                        <li>{{ field }}: {{ error }}</li>
+                                    {% endfor %}
+                                {% endfor %}
+                            </ul>
+                        </div>
+                        {% endif %}
+
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">رقم الشيك <span class="text-danger">*</span></label>
+                                {{ form.cheque_number }}
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">مبلغ الشيك (ج.م) <span class="text-danger">*</span></label>
+                                {{ form.amount }}
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">تاريخ الاستحقاق <span class="text-danger">*</span></label>
+                                {{ form.due_date }}
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">حالة الشيك</label>
+                                {{ form.status }}
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">البنك المسحوب عليه <span class="text-danger">*</span></label>
+                                {{ form.bank_name }}
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">الفرع</label>
+                                {{ form.branch }}
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">اسم الساحب (صاحب الحساب) <span class="text-danger">*</span></label>
+                                {{ form.drawer_name }}
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">رقم حساب الساحب (اختياري)</label>
+                                {{ form.drawer_account_no }}
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">العقد المرتبط <span class="text-danger">*</span></label>
+                                {{ form.invoice }}
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">القسط المرتبط بالعقد (اختياري)</label>
+                                {{ form.installment }}
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">صورة الشيك (اختياري)</label>
+                                {{ form.cheque_image }}
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">ملاحظات</label>
+                                {{ form.notes }}
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
+                            <a href="{% url 'cheques_list' %}" class="btn btn-light">إلغاء</a>
+                            <button type="submit" class="btn btn-primary px-4">
+                                <i class="bi bi-check-lg me-1"></i>
+                                حفظ الشيك
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

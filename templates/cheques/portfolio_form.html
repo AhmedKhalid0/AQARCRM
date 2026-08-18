@@ -1,0 +1,191 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}إنشاء حافظة إيداع شيكات بنكية | AQAR CRM{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4 px-lg-4">
+    <!-- Header -->
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb mb-1">
+            <li class="breadcrumb-item"><a href="{% url 'dashboard' %}" class="text-decoration-none text-muted">الرئيسية</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'cheques_dashboard' %}" class="text-decoration-none text-muted">إدارة الشيكات</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'portfolio_list' %}" class="text-decoration-none text-muted">حوافظ البنوك</a></li>
+            <li class="breadcrumb-item active text-primary" aria-current="page">إنشاء حافظة إيداع</li>
+        </ol>
+    </nav>
+    <h1 class="h3 mb-4 fw-bold text-dark d-flex align-items-center gap-2">
+        <i class="bi bi-folder-plus text-primary"></i>
+        إنشاء حافظة إيداع شيكات بنكية وتسليمها للبنك
+    </h1>
+
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <input type="hidden" name="create_portfolio" value="1">
+
+        <div class="row g-4">
+            <!-- Left: Available Cheques in Safe -->
+            <div class="col-12 col-lg-7">
+                <div class="card border-0 shadow-sm rounded-3 h-100">
+                    <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0 fw-bold text-dark">
+                            <i class="bi bi-safe text-primary me-1"></i>
+                            اختر الشيكات من الخزينة لإضافتها للحافظة
+                        </h5>
+                        <div class="form-check form-check-inline mb-0">
+                            <input class="form-check-input" type="checkbox" id="select-all-safe-cheques">
+                            <label class="form-check-label small fw-semibold" for="select-all-safe-cheques">تحديد الكل</label>
+                        </div>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive" style="max-height: 480px; overflow-y: auto;">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light sticky-top">
+                                    <tr class="text-muted small">
+                                        <th style="width: 40px;" class="text-center">اختيار</th>
+                                        <th>رقم الشيك</th>
+                                        <th>العميل</th>
+                                        <th>البنك المسحوب عليه</th>
+                                        <th>تاريخ الاستحقاق</th>
+                                        <th>المبلغ</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for chq in safe_cheques %}
+                                    <tr>
+                                        <td class="text-center">
+                                            <input type="checkbox" name="cheques_to_include" value="{{ chq.pk }}" class="form-check-input safe-chq-cb" data-amount="{{ chq.amount }}" {% if chq.pk in preselected_ids %}checked{% endif %}>
+                                        </td>
+                                        <td>
+                                            <span class="fw-bold font-monospace text-primary">#{{ chq.cheque_number }}</span>
+                                            <div class="text-muted small font-monospace">{{ chq.invoice.invoice_number }}</div>
+                                        </td>
+                                        <td>
+                                            <div class="fw-semibold small">{{ chq.lead.full_name }}</div>
+                                            <div class="text-muted small">{{ chq.drawer_name }}</div>
+                                        </td>
+                                        <td class="small">{{ chq.bank_name }}</td>
+                                        <td>
+                                            <span class="badge bg-light text-dark border font-monospace">
+                                                {{ chq.due_date|date:"Y-m-d" }}
+                                            </span>
+                                        </td>
+                                        <td class="fw-bold text-dark font-monospace">{{ chq.amount|floatformat:0 }} ج.م</td>
+                                    </tr>
+                                    {% empty %}
+                                    <tr>
+                                        <td colspan="6" class="text-center py-5 text-muted">
+                                            <i class="bi bi-safe2 fs-2 d-block mb-2"></i>
+                                            لا توجد شيكات بالخزينة حالياً قابلة للإيداع
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="card-footer bg-light border-0 py-3 d-flex justify-content-between align-items-center">
+                        <span class="text-muted small">الشيكات المحددة: <strong id="safe-selected-count" class="text-primary font-monospace">0</strong> شيك</span>
+                        <span class="text-muted small">إجمالي المبالغ: <strong id="safe-selected-sum" class="text-primary font-monospace fs-6">0</strong> ج.م</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Portfolio Details -->
+            <div class="col-12 col-lg-5">
+                <div class="card border-0 shadow-sm rounded-3">
+                    <div class="card-header bg-white border-0 py-3">
+                        <h5 class="mb-0 fw-bold text-dark">
+                            <i class="bi bi-bank text-primary me-1"></i>
+                            بيانات بنك الإيداع والتسليم
+                        </h5>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">اسم بنك الإيداع <span class="text-danger">*</span></label>
+                                {{ form.depositing_bank }}
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">رقم حساب الشركة المودع به (اختياري)</label>
+                                {{ form.bank_account_number }}
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">تاريخ تسليم الحافظة للبنك <span class="text-danger">*</span></label>
+                                {{ form.submission_date }}
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">المندوب المسلّم للحافظة</label>
+                                {{ form.delivered_by }}
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">اسم موظف البنك المستلم (اختياري)</label>
+                                {{ form.bank_receiver_name }}
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">صورة إيصال استلام البنك (اختياري)</label>
+                                {{ form.bank_slip_attachment }}
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">ملاحظات الحافظة</label>
+                                {{ form.notes }}
+                            </div>
+                        </div>
+
+                        <div class="d-grid gap-2 mt-4 pt-3 border-top">
+                            <button type="submit" class="btn btn-primary py-2 fw-semibold d-flex align-items-center justify-content-center gap-2" id="btn-save-portfolio">
+                                <i class="bi bi-check-circle-fill"></i>
+                                <span>إنشاء الحافظة وتسليمها للبنك</span>
+                            </button>
+                            <a href="{% url 'portfolio_list' %}" class="btn btn-light">إلغاء</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const selectAllCb = document.getElementById('select-all-safe-cheques');
+    const chqCbs = document.querySelectorAll('.safe-chq-cb');
+    const countSpan = document.getElementById('safe-selected-count');
+    const sumSpan = document.getElementById('safe-selected-sum');
+    const submitBtn = document.getElementById('btn-save-portfolio');
+
+    function updateStats() {
+        let count = 0;
+        let sum = 0;
+        chqCbs.forEach(cb => {
+            if (cb.checked) {
+                count++;
+                sum += parseFloat(cb.dataset.amount || 0);
+            }
+        });
+        countSpan.textContent = count;
+        sumSpan.textContent = Math.round(sum).toLocaleString();
+        submitBtn.disabled = count === 0;
+    }
+
+    if (selectAllCb) {
+        selectAllCb.addEventListener('change', function() {
+            chqCbs.forEach(cb => cb.checked = selectAllCb.checked);
+            updateStats();
+        });
+    }
+
+    chqCbs.forEach(cb => {
+        cb.addEventListener('change', updateStats);
+    });
+
+    updateStats();
+});
+</script>
+{% endblock %}

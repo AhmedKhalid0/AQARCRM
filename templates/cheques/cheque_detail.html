@@ -1,0 +1,436 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}تفاصيل شيك رقم #{{ cheque.cheque_number }} | AQAR CRM{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4 px-lg-4">
+    <!-- Header -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1">
+                    <li class="breadcrumb-item"><a href="{% url 'dashboard' %}" class="text-decoration-none text-muted">الرئيسية</a></li>
+                    <li class="breadcrumb-item"><a href="{% url 'cheques_dashboard' %}" class="text-decoration-none text-muted">إدارة الشيكات</a></li>
+                    <li class="breadcrumb-item"><a href="{% url 'cheques_list' %}" class="text-decoration-none text-muted">سجل الشيكات</a></li>
+                    <li class="breadcrumb-item active text-primary" aria-current="page">شيك #{{ cheque.cheque_number }}</li>
+                </ol>
+            </nav>
+            <div class="d-flex align-items-center gap-3">
+                <h1 class="h3 mb-0 fw-bold text-dark font-monospace">شيك رقم #{{ cheque.cheque_number }}</h1>
+                {% if cheque.status == 'in_safe' %}
+                    <span class="badge bg-primary fs-6 px-3 py-2 rounded-pill"><i class="bi bi-safe me-1"></i> بالخزينة</span>
+                {% elif cheque.status == 'in_portfolio' %}
+                    <span class="badge bg-info text-dark fs-6 px-3 py-2 rounded-pill"><i class="bi bi-bank me-1"></i> برسم التحصيل (بالبنك)</span>
+                {% elif cheque.status == 'collected' %}
+                    <span class="badge bg-success fs-6 px-3 py-2 rounded-pill"><i class="bi bi-check-circle-fill me-1"></i> تم التحصيل والصرف</span>
+                {% elif cheque.status == 'bounced' %}
+                    <span class="badge bg-danger fs-6 px-3 py-2 rounded-pill"><i class="bi bi-x-circle-fill me-1"></i> مرتد / مرفوض</span>
+                {% elif cheque.status == 'replaced' %}
+                    <span class="badge bg-secondary fs-6 px-3 py-2 rounded-pill"><i class="bi bi-arrow-repeat me-1"></i> تم استبداله</span>
+                {% elif cheque.status == 'returned' %}
+                    <span class="badge bg-dark fs-6 px-3 py-2 rounded-pill"><i class="bi bi-arrow-return-right me-1"></i> مرتجع للعميل</span>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Action Buttons -->
+        <div class="d-flex flex-wrap gap-2">
+            {% if cheque.status != 'collected' and cheque.status != 'returned' %}
+            <button type="button" class="btn btn-success d-flex align-items-center gap-2 shadow-sm" data-bs-toggle="modal" data-bs-target="#collectModal">
+                <i class="bi bi-check2-circle fs-5"></i>
+                <span>تحصيل وصرف الشيك</span>
+            </button>
+            <button type="button" class="btn btn-outline-danger d-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#bounceModal">
+                <i class="bi bi-exclamation-triangle fs-5"></i>
+                <span>تسجيل ارتداد الشيك</span>
+            </button>
+            <button type="button" class="btn btn-outline-warning text-dark d-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#replaceModal">
+                <i class="bi bi-arrow-repeat fs-5"></i>
+                <span>استبدال الشيك</span>
+            </button>
+            {% endif %}
+            <a href="{% url 'cheque_update' cheque.pk %}" class="btn btn-outline-secondary d-flex align-items-center gap-2">
+                <i class="bi bi-pencil"></i>
+                <span>تعديل</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Main Grid -->
+    <div class="row g-4">
+        <!-- Left: Details & Information -->
+        <div class="col-12 col-lg-8">
+            <!-- Cheque Overview Card -->
+            <div class="card border-0 shadow-sm rounded-3 mb-4">
+                <div class="card-header bg-white border-0 py-3">
+                    <h5 class="mb-0 fw-bold text-dark d-flex align-items-center gap-2">
+                        <i class="bi bi-info-circle text-primary"></i>
+                        بيانات الشيك البنكي
+                    </h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-4">
+                            <label class="text-muted small d-block">مبلغ الشيك</label>
+                            <span class="fs-4 fw-bold text-primary font-monospace">{{ cheque.amount|floatformat:0 }} ج.م</span>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="text-muted small d-block">تاريخ الاستحقاق</label>
+                            <span class="fs-5 fw-bold text-dark font-monospace">{{ cheque.due_date|date:"Y-m-d" }}</span>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="text-muted small d-block">البنك المسحوب عليه</label>
+                            <span class="fs-6 fw-bold text-dark">{{ cheque.bank_name }}</span>
+                            {% if cheque.branch %}
+                            <div class="text-muted small">فرع: {{ cheque.branch }}</div>
+                            {% endif %}
+                        </div>
+                        
+                        <hr class="my-2">
+
+                        <div class="col-12 col-md-6">
+                            <label class="text-muted small d-block">اسم الساحب (صاحب الحساب)</label>
+                            <span class="fs-6 fw-semibold text-dark">{{ cheque.drawer_name }}</span>
+                            {% if cheque.drawer_account_no %}
+                            <div class="text-muted small font-monospace">رقم الحساب: {{ cheque.drawer_account_no }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label class="text-muted small d-block">العميل المرتبط</label>
+                            <a href="{% url 'lead_detail' cheque.lead.pk %}" class="fs-6 fw-bold text-decoration-none text-primary">
+                                <i class="bi bi-person me-1"></i>{{ cheque.lead.full_name }}
+                            </a>
+                            <div class="text-muted small">{{ cheque.lead.phone }}</div>
+                        </div>
+
+                        <hr class="my-2">
+
+                        <div class="col-12 col-md-6">
+                            <label class="text-muted small d-block">العقد والوحدة</label>
+                            <a href="{% url 'invoice_detail' cheque.invoice.pk %}" class="fs-6 fw-bold text-decoration-none font-monospace text-secondary">
+                                <i class="bi bi-file-earmark-text me-1"></i>{{ cheque.invoice.invoice_number }}
+                            </a>
+                            {% if cheque.invoice.unit %}
+                            <div class="text-muted small">{{ cheque.invoice.unit.project.name }} - الوحدة {{ cheque.invoice.unit.unit_number }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label class="text-muted small d-block">القسط المرتبط بالعقد</label>
+                            {% if cheque.installment %}
+                            <span class="fs-6 fw-semibold text-dark">
+                                قسط رقم {{ cheque.installment.installment_number }} ({{ cheque.installment.label }})
+                            </span>
+                            <div>
+                                <span class="badge {% if cheque.installment.status == 'paid' %}bg-success{% elif cheque.installment.status == 'overdue' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                                    حالة القسط: {{ cheque.installment.get_status_display }}
+                                </span>
+                            </div>
+                            {% else %}
+                            <span class="text-muted small">غير مرتبط بقسط محدد</span>
+                            {% endif %}
+                        </div>
+
+                        {% if cheque.portfolio %}
+                        <div class="col-12">
+                            <div class="p-3 bg-light rounded-3 d-flex justify-content-between align-items-center">
+                                <div>
+                                    <span class="text-muted small d-block">الحافظة البنكية المودع بها</span>
+                                    <a href="{% url 'portfolio_detail' cheque.portfolio.pk %}" class="fw-bold text-decoration-none text-info font-monospace fs-6">
+                                        <i class="bi bi-folder-check me-1"></i>{{ cheque.portfolio.portfolio_number }} - {{ cheque.portfolio.depositing_bank }}
+                                    </a>
+                                </div>
+                                <span class="badge bg-info text-dark">{{ cheque.portfolio.get_status_display }}</span>
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        {% if cheque.notes %}
+                        <div class="col-12">
+                            <label class="text-muted small d-block">ملاحظات الشيك</label>
+                            <div class="p-3 bg-light rounded-3 small text-dark" style="white-space: pre-line;">{{ cheque.notes }}</div>
+                        </div>
+                        {% endif %}
+
+                        {% if cheque.cheque_image %}
+                        <div class="col-12">
+                            <label class="text-muted small d-block mb-2">صورة الشيك المرفقة</label>
+                            <a href="{{ cheque.cheque_image.url }}" target="_blank">
+                                <img src="{{ cheque.cheque_image.url }}" alt="صورة الشيك" class="img-fluid rounded-3 border shadow-sm" style="max-height: 250px;">
+                            </a>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action History Log (Audit Trail) -->
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-header bg-white border-0 py-3">
+                    <h5 class="mb-0 fw-bold text-dark d-flex align-items-center gap-2">
+                        <i class="bi bi-clock-history text-secondary"></i>
+                        سجل حركات وتاريخ الشيك (Audit Trail)
+                    </h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="timeline">
+                        {% for log in action_logs %}
+                        <div class="d-flex gap-3 mb-3 pb-3 {% if not forloop.last %}border-bottom{% endif %}">
+                            <div class="rounded-circle bg-light p-2 d-flex align-items-center justify-content-center text-primary" style="width: 36px; height: 36px;">
+                                {% if log.action == 'collected' %}
+                                <i class="bi bi-check-circle-fill text-success"></i>
+                                {% elif log.action == 'bounced' %}
+                                <i class="bi bi-x-circle-fill text-danger"></i>
+                                {% elif log.action == 'added_to_portfolio' %}
+                                <i class="bi bi-folder-plus text-info"></i>
+                                {% elif log.action == 'replaced' %}
+                                <i class="bi bi-arrow-repeat text-warning"></i>
+                                {% else %}
+                                <i class="bi bi-clock text-muted"></i>
+                                {% endif %}
+                            </div>
+                            <div class="flex-grow-1">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <h6 class="mb-0 fw-bold text-dark">{{ log.get_action_display }}</h6>
+                                    <span class="text-muted small font-monospace">{{ log.timestamp|date:"Y-m-d H:i" }}</span>
+                                </div>
+                                <div class="text-muted small mt-1">
+                                    بواسطة: <strong>{{ log.performed_by.get_full_name|default:log.performed_by.username|default:"النظام" }}</strong>
+                                </div>
+                                {% if log.notes %}
+                                <p class="mb-0 small text-dark mt-1 bg-light p-2 rounded">{{ log.notes }}</p>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% empty %}
+                        <div class="text-muted text-center py-3">لا توجد حركات مسجلة حتى الآن</div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: Status Cards & Summary -->
+        <div class="col-12 col-lg-4">
+            <!-- Status Card -->
+            <div class="card border-0 shadow-sm rounded-3 mb-4 {% if cheque.status == 'collected' %}bg-success-subtle border border-success{% elif cheque.status == 'bounced' %}bg-danger-subtle border border-danger{% endif %}">
+                <div class="card-body p-4">
+                    <h6 class="fw-bold mb-2">الحالة الحالية:</h6>
+                    <h4 class="fw-bold mb-3">{{ cheque.get_status_display }}</h4>
+
+                    {% if cheque.status == 'collected' %}
+                    <div class="small text-success-emphasis">
+                        <i class="bi bi-calendar-check me-1"></i>
+                        تم التحصيل بتاريخ: <strong>{{ cheque.collection_date|date:"Y-m-d" }}</strong>
+                        <div class="mt-2">✅ تم سداد القسط المرتبط بالعقد وتحديث الرصيد المتبقي تلقائياً.</div>
+                    </div>
+                    {% elif cheque.status == 'bounced' %}
+                    <div class="small text-danger-emphasis">
+                        <i class="bi bi-exclamation-octagon me-1"></i>
+                        تاريخ الارتداد: <strong>{{ cheque.bounce_date|date:"Y-m-d" }}</strong>
+                        <div class="mt-1">سبب الارتداد: <strong>{{ cheque.bounce_reason }}</strong></div>
+                        <div class="mt-2">🚨 تم تحويل القسط بالعقد إلى متأخر وإشعار فريق التحصيل.</div>
+                    </div>
+                    {% elif cheque.status == 'replaced' %}
+                    <div class="small text-secondary">
+                        <i class="bi bi-arrow-repeat me-1"></i>
+                        تم استبدال هذا الشيك بالشيك رقم:
+                        {% if cheque.replacement_cheque %}
+                        <a href="{% url 'cheque_detail' cheque.replacement_cheque.pk %}" class="fw-bold text-primary font-monospace">
+                            #{{ cheque.replacement_cheque.cheque_number }}
+                        </a>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Quick Navigation -->
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-body p-3">
+                    <h6 class="fw-bold mb-3 text-dark">روابط سريعة</h6>
+                    <div class="d-grid gap-2">
+                        <a href="{% url 'invoice_detail' cheque.invoice.pk %}" class="btn btn-outline-secondary text-start d-flex justify-content-between align-items-center">
+                            <span><i class="bi bi-file-earmark-text me-2"></i>صفحة العقد ({{ cheque.invoice.invoice_number }})</span>
+                            <i class="bi bi-chevron-left"></i>
+                        </a>
+                        <a href="{% url 'lead_detail' cheque.lead.pk %}" class="btn btn-outline-secondary text-start d-flex justify-content-between align-items-center">
+                            <span><i class="bi bi-person me-2"></i>بروفايل العميل ({{ cheque.lead.full_name }})</span>
+                            <i class="bi bi-chevron-left"></i>
+                        </a>
+                        {% if cheque.portfolio %}
+                        <a href="{% url 'portfolio_detail' cheque.portfolio.pk %}" class="btn btn-outline-secondary text-start d-flex justify-content-between align-items-center">
+                            <span><i class="bi bi-folder-symlink me-2"></i>الحافظة البنكية</span>
+                            <i class="bi bi-chevron-left"></i>
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal 1: Collect Cheque -->
+<div class="modal fade" id="collectModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <form id="collectForm" method="post" action="{% url 'cheque_collect_ajax' cheque.pk %}">
+                {% csrf_token %}
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title fw-bold"><i class="bi bi-check2-circle me-2"></i>تحصيل وصرف الشيك</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="alert alert-success-subtle border-0 mb-3 small">
+                        سيؤدي تحصيل الشيك إلى تحويل القسط المرتبط بالعقد إلى <strong>مدفوع (Paid)</strong>، وتوليد إيصال دفع مالي رسمي، وتحديث رصيد العقد المتبقي آلياً.
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">تاريخ التحصيل والصرف الفعلي</label>
+                        {{ collect_form.collection_date }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">ملاحظات التحصيل (اختياري)</label>
+                        {{ collect_form.notes }}
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-success px-4" id="btn-submit-collect">تأكيد التحصيل والصرف</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal 2: Bounce Cheque -->
+<div class="modal fade" id="bounceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <form id="bounceForm" method="post" action="{% url 'cheque_bounce_ajax' cheque.pk %}">
+                {% csrf_token %}
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title fw-bold"><i class="bi bi-exclamation-triangle me-2"></i>تسجيل ارتداد / رفض الشيك</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="alert alert-danger-subtle border-0 mb-3 small">
+                        سيتم تحويل القسط المرتبط إلى <strong>متأخر (Overdue)</strong> وإنشاء نشاط تحصيل عاجل وإشعار مسؤول المبيعات والتحصيل فوراً.
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">سبب الارتداد / الرفض</label>
+                        {{ bounce_form.bounce_reason }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">تاريخ الارتداد</label>
+                        {{ bounce_form.bounce_date }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">تفاصيل وملاحظات إضافية</label>
+                        {{ bounce_form.notes }}
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-danger px-4" id="btn-submit-bounce">تأكيد تسجيل الارتداد</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal 3: Replace Cheque -->
+<div class="modal fade" id="replaceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <form id="replaceForm" method="post" action="{% url 'cheque_replace_ajax' cheque.pk %}">
+                {% csrf_token %}
+                <div class="modal-header bg-warning text-dark">
+                    <h5 class="modal-title fw-bold"><i class="bi bi-arrow-repeat me-2"></i>استبدال الشيك بشيك جديد</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="alert alert-warning-subtle border-0 mb-3 small text-dark">
+                        سيتم إنشاء شيك جديد بالخزينة وربطه بنفس القسط، وتحويل هذا الشيك إلى <strong>مستبدل</strong> مع توثيق الرابط بين الشيكين.
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">رقم الشيك الجديد البديل</label>
+                        {{ replace_form.new_cheque_number }}
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label fw-semibold">البنك المسحوب عليه</label>
+                            {{ replace_form.new_bank_name }}
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold">الفرع</label>
+                            {{ replace_form.new_branch }}
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">اسم الساحب</label>
+                        {{ replace_form.new_drawer_name }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">تاريخ الاستحقاق الجديد</label>
+                        {{ replace_form.new_due_date }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">سبب الاستبدال</label>
+                        {{ replace_form.notes }}
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-warning px-4" id="btn-submit-replace">تأكيد الاستبدال</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    function handleAjaxForm(formId, submitBtnId) {
+        const form = document.getElementById(formId);
+        const btn = document.getElementById(submitBtnId);
+        if (!form) return;
+
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> جاري الحفظ...';
+
+            const formData = new FormData(form);
+            fetch(form.action, {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert('خطأ: ' + (data.error || data.message));
+                    btn.disabled = false;
+                    btn.textContent = 'إعادة المحاولة';
+                }
+            })
+            .catch(err => {
+                alert('حدث خطأ في الاتصال بالسيرفر.');
+                btn.disabled = false;
+            });
+        });
+    }
+
+    handleAjaxForm('collectForm', 'btn-submit-collect');
+    handleAjaxForm('bounceForm', 'btn-submit-bounce');
+    handleAjaxForm('replaceForm', 'btn-submit-replace');
+});
+</script>
+{% endblock %}

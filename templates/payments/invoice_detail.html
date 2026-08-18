@@ -192,6 +192,13 @@
                     <i class="bi bi-cash-stack me-1 text-success"></i> سجل المدفوعات
                     <span class="badge bg-light text-dark ms-1">{{ payments.count }}</span>
                 </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link border-0 bg-transparent fw-bold pb-3 px-2 fs-6 position-relative" id="cheques-tab" data-bs-toggle="tab" data-bs-target="#cheques-pane" type="button" role="tab">
+                    <i class="bi bi-wallet2 me-1 text-primary"></i> شيكات العقد
+                    <span class="badge bg-light text-dark ms-1">{{ invoice.cheques.count }}</span>
+                </button>
+            </li>
             <li class="nav-item" role="presentation">
                 <button class="nav-link border-0 bg-transparent fw-bold pb-3 px-2 fs-6 position-relative" id="attachments-tab" data-bs-toggle="tab" data-bs-target="#attachments-pane" type="button" role="tab">
                     <i class="bi bi-paperclip me-1 text-info"></i> المرفقات
@@ -205,11 +212,16 @@
                 </button>
             </li>
         </ul>
-        {% if request.user.profile.is_admin or request.user.profile.is_manager %}
-        <a href="{% url 'invoice_edit_installments' invoice.pk %}" class="btn btn-sm btn-outline-primary rounded-pill mb-2">
-            <i class="bi bi-pencil-square"></i> تعديل جدول الأقساط
-        </a>
-        {% endif %}
+        <div class="d-flex flex-wrap gap-2 mb-2">
+            <a href="{% url 'cheque_batch_generate' invoice.pk %}" class="btn btn-sm btn-outline-primary rounded-pill">
+                <i class="bi bi-wallet2 me-1"></i> توليد شيكات الأقساط
+            </a>
+            {% if request.user.profile.is_admin or request.user.profile.is_manager %}
+            <a href="{% url 'invoice_edit_installments' invoice.pk %}" class="btn btn-sm btn-outline-secondary rounded-pill">
+                <i class="bi bi-pencil-square me-1"></i> تعديل جدول الأقساط
+            </a>
+            {% endif %}
+        </div>
     </div>
     <div class="card-body p-0">
         <div class="tab-content" id="contractTabsContent">
@@ -348,11 +360,102 @@
                         </tbody>
                     </table>
                 </div>
+            <!-- Cheques Tab -->
+            <div class="tab-pane fade" id="cheques-pane" role="tabpanel" tabindex="0">
+                <div class="p-3 bg-light border-bottom d-flex justify-content-between align-items-center">
+                    <span class="text-muted small fw-semibold">شيكات هذا العقد المسجلة بالخزينة والحوافظ البنكية:</span>
+                    <a href="{% url 'cheque_batch_generate' invoice.pk %}" class="btn btn-sm btn-primary rounded-pill px-3">
+                        <i class="bi bi-plus-circle me-1"></i> توليد شيكات الأقساط المتبقية
+                    </a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="px-4 py-3">رقم الشيك</th>
+                                <th class="py-3">القسط المرتبط</th>
+                                <th class="py-3">البنك والفرع</th>
+                                <th class="py-3">اسم الساحب</th>
+                                <th class="py-3">تاريخ الاستحقاق</th>
+                                <th class="py-3">مبلغ الشيك (ج.م)</th>
+                                <th class="py-3">الحافظة البنكية</th>
+                                <th class="py-3">الحالة</th>
+                                <th class="py-3 text-center">إجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for chq in invoice.cheques.all %}
+                            <tr class="{% if chq.status == 'bounced' %}table-danger{% elif chq.status == 'collected' %}table-success{% endif %}">
+                                <td class="px-4 font-monospace fw-bold">
+                                    <a href="{% url 'cheque_detail' chq.pk %}" class="text-decoration-none text-primary">
+                                        #{{ chq.cheque_number }}
+                                    </a>
+                                </td>
+                                <td>
+                                    {% if chq.installment %}
+                                    <span class="fw-semibold">{{ chq.installment.label }} (قسط #{{ chq.installment.installment_number }})</span>
+                                    {% else %}
+                                    <span class="text-muted">—</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="small fw-semibold">{{ chq.bank_name }}</div>
+                                    <div class="text-muted small">{{ chq.branch|default:"-" }}</div>
+                                </td>
+                                <td class="small">{{ chq.drawer_name }}</td>
+                                <td class="font-monospace small">
+                                    <span class="{% if chq.is_overdue_uncollected %}text-danger fw-bold{% endif %}">
+                                        {{ chq.due_date|date:"Y/m/d" }}
+                                    </span>
+                                </td>
+                                <td class="font-monospace fw-bold" dir="ltr">{{ chq.amount|floatformat:0 }}</td>
+                                <td>
+                                    {% if chq.portfolio %}
+                                    <a href="{% url 'portfolio_detail' chq.portfolio.pk %}" class="badge bg-info-subtle text-info text-decoration-none font-monospace">
+                                        {{ chq.portfolio.portfolio_number }}
+                                    </a>
+                                    {% else %}
+                                    <span class="text-muted small">بالخزينة</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if chq.status == 'collected' %}
+                                    <span class="badge bg-success rounded-pill"><i class="bi bi-check-lg me-1"></i>تم الصرف</span>
+                                    {% elif chq.status == 'in_portfolio' %}
+                                    <span class="badge bg-info text-dark rounded-pill"><i class="bi bi-bank me-1"></i>بالبنك</span>
+                                    {% elif chq.status == 'bounced' %}
+                                    <span class="badge bg-danger rounded-pill"><i class="bi bi-x-circle me-1"></i>مرتد</span>
+                                    {% elif chq.status == 'in_safe' %}
+                                    <span class="badge bg-primary-subtle text-primary rounded-pill">بالخزينة</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary rounded-pill">{{ chq.get_status_display }}</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">
+                                    <a href="{% url 'cheque_detail' chq.pk %}" class="btn btn-sm btn-light p-1 px-2" title="تفاصيل الشيك">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="9" class="text-center py-5 text-muted">
+                                    <i class="bi bi-wallet2 fs-2 d-block mb-2 text-neutral-300"></i>
+                                    لم يتم تسجيل أو توليد أي شيكات لهذا العقد بعد.
+                                    <div class="mt-2">
+                                        <a href="{% url 'cheque_batch_generate' invoice.pk %}" class="btn btn-sm btn-primary">
+                                            <i class="bi bi-plus-lg me-1"></i> توليد شيكات الأقساط الآن
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
             </div>
-            
-        </div>
-        
-        <!-- Logs Tab -->
+
+            <!-- Logs Tab -->
         <div class="tab-pane fade" id="logs-pane" role="tabpanel" tabindex="0">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">

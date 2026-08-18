@@ -30,6 +30,7 @@ urlpatterns = [
     path('notifications/', include('apps.notifications.urls')),
     path('whatsapp/', include('apps.whatsapp.urls')),
     path('meta-leads/', include('apps.meta_leads.urls')),
+    path('cheques/', include('apps.cheques.urls')),
 
     # API URLs
     path('api/v1/auth/', include('apps.accounts.api_urls')),

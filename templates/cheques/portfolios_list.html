@@ -1,0 +1,159 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}حوافظ إيداع الشيكات البنكية | AQAR CRM{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4 px-lg-4">
+    <!-- Header -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1">
+                    <li class="breadcrumb-item"><a href="{% url 'dashboard' %}" class="text-decoration-none text-muted">الرئيسية</a></li>
+                    <li class="breadcrumb-item"><a href="{% url 'cheques_dashboard' %}" class="text-decoration-none text-muted">إدارة الشيكات</a></li>
+                    <li class="breadcrumb-item active text-primary" aria-current="page">حوافظ الإيداع البنكية</li>
+                </ol>
+            </nav>
+            <h1 class="h3 mb-0 fw-bold text-dark d-flex align-items-center gap-2">
+                <i class="bi bi-folder-symlink text-primary"></i>
+                حوافظ إيداع الشيكات بالبنوك
+            </h1>
+            <p class="text-muted small mb-0 mt-1">متابعة الحوافظ المسلمة للبنوك ونسب التحصيل والصرف لكل حافظة</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'portfolio_create' %}" class="btn btn-primary d-flex align-items-center gap-2 shadow-sm">
+                <i class="bi bi-plus-circle"></i>
+                <span>إنشاء حافظة إيداع جديدة</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Metrics -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 p-3">
+                <span class="text-muted small fw-semibold">إجمالي الحوافظ المسجلة</span>
+                <h3 class="fw-bold mb-0 text-dark">{{ total_portfolios }}</h3>
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 p-3">
+                <span class="text-muted small fw-semibold">حوافظ جارية برسم التحصيل</span>
+                <h3 class="fw-bold mb-0 text-info">{{ active_count }}</h3>
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 p-3">
+                <span class="text-muted small fw-semibold">حوافظ محصلة بالكامل</span>
+                <h3 class="fw-bold mb-0 text-success">{{ fully_collected_count }}</h3>
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 p-3">
+                <span class="text-muted small fw-semibold">إجمالي مبالغ الحوافظ</span>
+                <h3 class="fw-bold mb-0 text-primary">{{ total_portfolios_amount|floatformat:0 }} <small class="fs-6 fw-normal text-muted">ج.م</small></h3>
+            </div>
+        </div>
+    </div>
+
+    <!-- Table -->
+    <div class="card border-0 shadow-sm rounded-3">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr class="text-muted small">
+                            <th>رقم الحافظة</th>
+                            <th>بنك الإيداع</th>
+                            <th>تاريخ التسليم</th>
+                            <th>عدد الشيكات</th>
+                            <th>إجمالي المبلغ</th>
+                            <th>نسبة التحصيل</th>
+                            <th>المندوب المسلّم</th>
+                            <th>الحالة</th>
+                            <th class="text-center">الإجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for port in portfolios %}
+                        <tr>
+                            <td>
+                                <a href="{% url 'portfolio_detail' port.pk %}" class="fw-bold font-monospace text-decoration-none text-primary fs-6">
+                                    {{ port.portfolio_number }}
+                                </a>
+                            </td>
+                            <td>
+                                <div class="fw-semibold text-dark">{{ port.depositing_bank }}</div>
+                                {% if port.bank_account_number %}
+                                <div class="text-muted small font-monospace">حساب: {{ port.bank_account_number }}</div>
+                                {% endif %}
+                            </td>
+                            <td class="font-monospace text-dark">{{ port.submission_date|date:"Y-m-d" }}</td>
+                            <td class="fw-semibold">{{ port.cheques_count }} شيك</td>
+                            <td class="fw-bold text-dark font-monospace">{{ port.total_amount|floatformat:0 }} ج.م</td>
+                            <td style="min-width: 180px;">
+                                <div class="d-flex justify-content-between small mb-1">
+                                    <span class="text-success fw-semibold">{{ port.collected_amount|floatformat:0 }} ج.م</span>
+                                    <span class="text-muted font-monospace">{{ port.progress_percentage }}%</span>
+                                </div>
+                                <div class="progress" style="height: 6px;">
+                                    <div class="progress-bar bg-success" role="progressbar" style="width: {{ port.progress_percentage }}%;"></div>
+                                </div>
+                            </td>
+                            <td class="small">{{ port.delivered_by.get_full_name|default:port.delivered_by.username|default:"-" }}</td>
+                            <td>
+                                {% if port.status == 'fully_collected' %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle">محصلة بالكامل</span>
+                                {% elif port.status == 'partially_collected' %}
+                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">تحصيل جزئي</span>
+                                {% elif port.status == 'sent_to_bank' %}
+                                    <span class="badge bg-info-subtle text-info border border-info-subtle">برسم التحصيل</span>
+                                {% else %}
+                                    <span class="badge bg-light text-muted border">{{ port.get_status_display }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-center">
+                                <div class="d-flex justify-content-center gap-1">
+                                    <a href="{% url 'portfolio_detail' port.pk %}" class="btn btn-sm btn-light p-1 px-2" title="تفاصيل">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                    <a href="{% url 'portfolio_print' port.pk %}" target="_blank" class="btn btn-sm btn-outline-secondary p-1 px-2" title="طباعة حافظة البنك">
+                                        <i class="bi bi-printer"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="9" class="text-center py-5 text-muted">
+                                <i class="bi bi-folder2-open fs-2 d-block mb-2"></i>
+                                لا توجد حوافظ شيكات مسجلة بعد
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination -->
+            {% if portfolios.has_other_pages %}
+            <div class="card-footer bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+                <span class="text-muted small">عرض الحوافظ</span>
+                <nav aria-label="Page navigation">
+                    <ul class="pagination pagination-sm mb-0">
+                        {% if portfolios.has_previous %}
+                        <li class="page-item"><a class="page-link" href="?page={{ portfolios.previous_page_number }}">السابق</a></li>
+                        {% endif %}
+                        <li class="page-item active"><span class="page-link">{{ portfolios.number }}</span></li>
+                        {% if portfolios.has_next %}
+                        <li class="page-item"><a class="page-link" href="?page={{ portfolios.next_page_number }}">التالي</a></li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

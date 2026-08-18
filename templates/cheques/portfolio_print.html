@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>حافظة شيكات برسم التحصيل - {{ portfolio.portfolio_number }}</title>
+    <!-- Bootstrap 5 RTL -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css">
+    <!-- Google Cairo Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #f8f9fa;
+            color: #212529;
+            font-size: 13px;
+        }
+        .print-container {
+            max-width: 900px;
+            margin: 20px auto;
+            background: #fff;
+            padding: 30px;
+            box-shadow: 0 0 15px rgba(0,0,0,0.05);
+            border-radius: 8px;
+        }
+        .table-cheques th {
+            background-color: #f1f5f9 !important;
+            font-weight: 700;
+            border: 1px solid #cbd5e1;
+            padding: 8px 10px;
+            font-size: 12px;
+        }
+        .table-cheques td {
+            border: 1px solid #e2e8f0;
+            padding: 7px 10px;
+            font-size: 12px;
+        }
+        .signature-box {
+            border: 1px dashed #cbd5e1;
+            border-radius: 6px;
+            padding: 15px;
+            min-height: 110px;
+        }
+        @media print {
+            body {
+                background: #fff;
+                padding: 0;
+            }
+            .print-container {
+                box-shadow: none;
+                margin: 0;
+                padding: 0;
+                max-width: 100%;
+            }
+            .no-print {
+                display: none !important;
+            }
+            @page {
+                size: A4 portrait;
+                margin: 15mm;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container no-print py-3 text-center">
+    <div class="d-inline-flex gap-2">
+        <button onclick="window.print()" class="btn btn-primary px-4 fw-bold shadow-sm">
+            <i class="bi bi-printer me-2"></i>طباعة الحافظة الآن
+        </button>
+        <button onclick="window.close()" class="btn btn-outline-secondary px-3">إغلاق</button>
+    </div>
+</div>
+
+<div class="print-container">
+    <!-- Header -->
+    <div class="row align-items-center mb-4 pb-3 border-bottom border-2 border-dark">
+        <div class="col-6">
+            <h3 class="fw-bold mb-1 text-primary">AQAR CRM</h3>
+            <p class="text-muted mb-0 small">شركة التطوير والاستثمار العقاري</p>
+            <p class="text-muted mb-0 small">الإدارة المالية - قسم المقبوضات والشيكات</p>
+        </div>
+        <div class="col-6 text-start">
+            <h4 class="fw-bold mb-1 text-dark">حافظة إيداع شيكات برسم التحصيل</h4>
+            <div class="font-monospace fw-bold fs-6 text-primary">{{ portfolio.portfolio_number }}</div>
+            <div class="text-muted small">تاريخ التسليم: <strong>{{ portfolio.submission_date|date:"Y-m-d" }}</strong></div>
+        </div>
+    </div>
+
+    <!-- Bank Details Box -->
+    <div class="card bg-light border-0 mb-4 rounded-3 p-3">
+        <div class="row g-2">
+            <div class="col-4">
+                <span class="text-muted small d-block">السادة بنك /</span>
+                <strong class="fs-6 text-dark">{{ portfolio.depositing_bank }}</strong>
+            </div>
+            <div class="col-4">
+                <span class="text-muted small d-block">رقم حساب الشركة المودع به /</span>
+                <strong class="font-monospace fs-6 text-dark">{{ portfolio.bank_account_number|default:"حساب الشركة الرئيسي" }}</strong>
+            </div>
+            <div class="col-4 text-start">
+                <span class="text-muted small d-block">عدد الشيكات المرفقة /</span>
+                <strong class="fs-6 text-primary">{{ portfolio.cheques_count }} شيك</strong>
+            </div>
+        </div>
+        <p class="mb-0 mt-2 small text-muted">
+            تحية طيبة وبعد،،، نرجو التكرم بقبول الشيكات الآتية وإضافتها برسم التحصيل إلى حسابنا طرفكم:
+        </p>
+    </div>
+
+    <!-- Cheques Table -->
+    <div class="table-responsive mb-4">
+        <table class="table table-cheques w-100 align-middle">
+            <thead>
+                <tr class="text-center">
+                    <th style="width: 35px;">#</th>
+                    <th style="width: 120px;">رقم الشيك</th>
+                    <th>اسم الساحب (صاحب الحساب)</th>
+                    <th>العميل / العقد</th>
+                    <th>البنك المسحوب عليه</th>
+                    <th>الفرع</th>
+                    <th style="width: 100px;">تاريخ الاستحقاق</th>
+                    <th style="width: 120px;" class="text-end">المبلغ (ج.م)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for chq in cheques %}
+                <tr>
+                    <td class="text-center font-monospace">{{ forloop.counter }}</td>
+                    <td class="text-center font-monospace fw-bold">{{ chq.cheque_number }}</td>
+                    <td>{{ chq.drawer_name }}</td>
+                    <td class="small">{{ chq.lead.full_name }} <span class="text-muted">({{ chq.invoice.invoice_number }})</span></td>
+                    <td>{{ chq.bank_name }}</td>
+                    <td class="text-center">{{ chq.branch|default:"-" }}</td>
+                    <td class="text-center font-monospace">{{ chq.due_date|date:"Y-m-d" }}</td>
+                    <td class="text-end font-monospace fw-bold">{{ chq.amount|floatformat:0 }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr class="fw-bold table-light">
+                    <td colspan="3" class="text-center fs-6">إجمالي عدد ومبالغ الشيكات بالحافظة:</td>
+                    <td colspan="4" class="text-center">{{ portfolio.cheques_count }} شيك</td>
+                    <td class="text-end font-monospace fs-6 text-primary">{{ portfolio.total_amount|floatformat:0 }} ج.م</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+    {% if portfolio.notes %}
+    <div class="mb-4 small text-muted">
+        <strong>ملاحظات إضافية:</strong> {{ portfolio.notes }}
+    </div>
+    {% endif %}
+
+    <!-- Signatures Area -->
+    <div class="row g-4 mt-2 pt-2 border-top">
+        <div class="col-6">
+            <div class="signature-box">
+                <div class="fw-bold mb-2 text-dark">مندوب الشركة المسلّم:</div>
+                <div class="small text-muted mb-1">الاسم: <strong>{{ portfolio.delivered_by.get_full_name|default:portfolio.delivered_by.username|default:"..........................." }}</strong></div>
+                <div class="small text-muted mb-3">الرقم القومي: .......................................</div>
+                <div class="small text-muted">التوقيع: .................................................</div>
+            </div>
+        </div>
+        <div class="col-6">
+            <div class="signature-box">
+                <div class="fw-bold mb-2 text-dark">إقرار واستلام البنك (المستلم):</div>
+                <div class="small text-muted mb-1">اسم الموظف المستلم: <strong>{{ portfolio.bank_receiver_name|default:"..........................." }}</strong></div>
+                <div class="small text-muted mb-3">خاتم الفرع / التاريخ: ....................................</div>
+                <div class="small text-muted">توقيع المستلم: ...........................................</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Print Footer -->
+    <div class="text-center text-muted small mt-4 pt-3 border-top">
+        تمت طباعة هذه الحافظة آلياً من نظام AQAR CRM بتاريخ {{ today|date:"Y-m-d H:i" }}
+    </div>
+</div>
+
+</body>
+</html>
