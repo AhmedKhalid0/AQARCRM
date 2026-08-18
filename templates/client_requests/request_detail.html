@@ -522,7 +522,7 @@
                                     <div class="text-muted small">
                                         <i class="bi bi-clock me-1"></i>{{ act.scheduled_at|date:"Y/m/d H:i"|default:"غير محدد" }}
                                         <span class="mx-2">•</span>
-                                        المسؤول: {{ act.assigned_to.get_full_name|default:act.assigned_to.username }}
+                                        المسؤول: {% if act.assigned_to %}{{ act.assigned_to.get_full_name|default:act.assigned_to.username }}{% else %}—{% endif %}
                                     </div>
                                     {% if act.description %}
                                     <div class="small text-secondary mt-1">{{ act.description }}</div>

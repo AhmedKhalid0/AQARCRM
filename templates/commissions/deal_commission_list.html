@@ -199,12 +199,15 @@
 
                             <!-- Manager Override -->
                             <td>
-                                {% if comm.manager_commission_amount > 0 %}
+                                {% if comm.manager_commission_amount > 0 and comm.manager %}
                                 <div class="fw-bold text-info" dir="ltr">{{ comm.manager_commission_amount|intcomma }} ج.م</div>
                                 <small class="text-muted">({{ comm.manager.get_full_name|default:comm.manager.username }})</small>
+                                {% elif comm.manager_commission_amount > 0 %}
+                                <div class="fw-bold text-info" dir="ltr">{{ comm.manager_commission_amount|intcomma }} ج.م</div>
                                 {% else %}
                                 <span class="text-muted small">—</span>
                                 {% endif %}
+
                             </td>
 
                             <!-- Total Commission -->

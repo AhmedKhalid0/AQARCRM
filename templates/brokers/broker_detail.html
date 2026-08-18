@@ -131,10 +131,7 @@
                                         <div class="fw-bold text-dark">{{ l.full_name }}</div>
                                     </td>
                                     <td><span dir="ltr" class="fw-semibold">{{ l.phone }}</span></td>
-                                    <td>
-                                        <span class="badge bg-light text-dark border px-3 py-1 rounded-pill">{{ l.current_stage.name_ar }}</span>
-                                    </td>
-                                    <td>{{ l.assigned_to.get_full_name|default:l.assigned_to.username|default:"غير معين" }}</td>
+                                    <td>{% if l.assigned_to %}{{ l.assigned_to.get_full_name|default:l.assigned_to.username }}{% else %}غير معين{% endif %}</td>
                                     <td>{{ l.created_at|date:"Y/m/d H:i" }}</td>
                                     <td class="text-end pe-4">
                                         <a href="{% url 'lead_detail' l.pk %}" class="btn btn-sm btn-light border rounded-pill px-3">ملف العميل</a>

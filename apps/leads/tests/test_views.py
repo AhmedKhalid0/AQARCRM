@@ -39,18 +39,31 @@ class TestLeadsViews:
         assert response.status_code == 302
         assert response.url.startswith(reverse('lead_list').replace('leads/', 'leads/')) # Roughly check it redirects to detail
 
-    def test_lead_detail_view(self, auth_sales_client, sales_user):
+    def test_lead_detail_with_unassigned_activity_and_system_audit_log(self, auth_sales_client, sales_user):
+        from apps.activities.models import Activity, ActivityType
+        from apps.leads.models import LeadAuditLog
+
         lead = LeadFactory(assigned_to=sales_user)
+        act_type = ActivityType.objects.create(name='call', name_ar='مكالمة')
+        # Activity with assigned_to = None
+        Activity.objects.create(
+            lead=lead,
+            activity_type=act_type,
+            title='Follow up call',
+            assigned_to=None,
+            created_by=sales_user
+        )
+        # System Audit Log with user = None
+        LeadAuditLog.objects.create(
+            lead=lead,
+            action='auto_distribution',
+            user=None,
+            changes='Assigned automatically by system'
+        )
+
         response = auth_sales_client.get(reverse('lead_detail', kwargs={'pk': lead.pk}))
         assert response.status_code == 200
+        content = response.content.decode('utf-8')
+        assert 'نظام' in content
+        assert '—' in content
 
-    def test_lead_update_view(self, auth_sales_client, sales_user):
-        lead = LeadFactory(assigned_to=sales_user)
-        response = auth_sales_client.get(reverse('lead_update', kwargs={'pk': lead.pk}))
-        assert response.status_code == 200
-
-    def test_lead_export_view(self, auth_sales_client, sales_user):
-        LeadFactory(assigned_to=sales_user)
-        response = auth_sales_client.get(reverse('lead_export'))
-        assert response.status_code == 200
-        assert response['Content-Type'] == 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'

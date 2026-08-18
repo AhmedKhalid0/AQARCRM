@@ -773,7 +773,7 @@
                                     {% for log in audit_logs %}
                                     <tr>
                                         <td class="px-4 fw-bold text-dark">{{ log.action }}</td>
-                                        <td class="fw-bold text-muted">{{ log.user.get_full_name|default:log.user.username|default:"نظام" }}</td>
+                                        <td class="fw-bold text-muted">{% if log.user %}{{ log.user.get_full_name|default:log.user.username }}{% else %}نظام{% endif %}</td>
                                         <td dir="ltr" class="text-end fw-bold text-muted">{{ log.created_at|date:"Y/m/d H:i" }}</td>
                                         <td class="px-4" style="max-width: 300px;">
                                             <div class="small text-muted p-2 bg-light rounded" style="white-space: pre-wrap; font-family: monospace; max-height: 100px; overflow-y: auto;">{{ log.changes|default:"-" }}</div>

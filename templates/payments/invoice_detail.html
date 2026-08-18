@@ -12,7 +12,7 @@
     <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
             <h4 class="mb-1 fw-bold text-dark"><i class="bi bi-file-earmark-text me-2 text-accent"></i>تفاصيل العقد: {{ invoice.invoice_number }}</h4>
-            <div class="text-muted small">تاريخ التحرير: {{ invoice.created_at|date:"Y/m/d" }} | بواسطة: {{ invoice.created_by.get_full_name|default:invoice.created_by.username }}</div>
+            <div class="text-muted small">تاريخ التحرير: {{ invoice.created_at|date:"Y/m/d" }} | بواسطة: {% if invoice.created_by %}{{ invoice.created_by.get_full_name|default:invoice.created_by.username }}{% else %}نظام{% endif %}</div>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
             {% if invoice.status == 'active' %}
@@ -324,7 +324,7 @@
                                 <td dir="ltr" class="fw-bold text-success">+{{ payment.amount|floatformat:0 }}</td>
                                 <td class="text-muted small">
                                     <i class="bi bi-person-circle me-1"></i>
-                                    {{ payment.created_by.get_full_name|default:payment.created_by.username }}
+                                    {% if payment.created_by %}{{ payment.created_by.get_full_name|default:payment.created_by.username }}{% else %}نظام{% endif %}
                                 </td>
                                 <td>
                                     {% if payment.receipt_number %}
@@ -369,7 +369,7 @@
                             </td>
                             <td>
                                 <i class="bi bi-person-circle me-1 text-muted"></i>
-                                {{ log.created_by.get_full_name|default:log.created_by.username }}
+                                {% if log.created_by %}{{ log.created_by.get_full_name|default:log.created_by.username }}{% else %}نظام{% endif %}
                             </td>
                             <td>
                                 {% if log.action == 'creation' %}
@@ -421,7 +421,7 @@
                     </div>
                     <div class="flex-grow-1 overflow-hidden">
                         <h6 class="mb-1 fw-bold text-truncate">{{ att.title }}</h6>
-                        <div class="small text-muted mb-2">{{ att.uploaded_at|date:"Y/m/d H:i" }} | {{ att.uploaded_by.get_full_name|default:att.uploaded_by.username }}</div>
+                        <div class="small text-muted mb-2">{{ att.uploaded_at|date:"Y/m/d H:i" }} | {% if att.uploaded_by %}{{ att.uploaded_by.get_full_name|default:att.uploaded_by.username }}{% else %}نظام{% endif %}</div>
                         <a href="{{ att.file.url }}" target="_blank" class="btn btn-sm btn-primary px-3 rounded-pill w-100">
                             <i class="bi bi-eye me-1"></i> عرض
                         </a>
