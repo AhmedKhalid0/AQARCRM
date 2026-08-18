@@ -48,4 +48,10 @@ def has_role(user, *role_names):
         return False
     if user.profile.is_admin:
         return True
-    return user.profile.role.name in role_names
+    flat_roles = []
+    for r in role_names:
+        if isinstance(r, (list, tuple, set)):
+            flat_roles.extend(r)
+        else:
+            flat_roles.append(r)
+    return user.profile.role.name in flat_roles

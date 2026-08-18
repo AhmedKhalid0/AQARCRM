@@ -23,6 +23,19 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
+    if (sidebar) {
+        // Restore sidebar scroll position
+        const scrollPos = sessionStorage.getItem('sidebarScrollPos');
+        if (scrollPos) {
+            sidebar.scrollTop = parseInt(scrollPos, 10);
+        }
+
+        // Save sidebar scroll position before unload to handle navigation
+        window.addEventListener('beforeunload', () => {
+            sessionStorage.setItem('sidebarScrollPos', sidebar.scrollTop);
+        });
+    }
+
     // Auto-dismiss alerts after 5 seconds
     const alerts = document.querySelectorAll('.message-toast');
     alerts.forEach(alert => {

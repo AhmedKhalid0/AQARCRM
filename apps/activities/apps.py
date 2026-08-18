@@ -5,6 +5,7 @@ class ActivitiesConfig(AppConfig):
     verbose_name = 'الأنشطة'
     def ready(self):
         from auditlog.registry import auditlog
-        from .models import Activity, ActivityType
+        from .models import Activity, ActivityType, WhatsAppTemplate
         auditlog.register(Activity)
         auditlog.register(ActivityType)
+        auditlog.register(WhatsAppTemplate)

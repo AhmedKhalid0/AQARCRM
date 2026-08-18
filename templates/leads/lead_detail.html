@@ -1,29 +1,120 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/reports.css' %}">{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/reports.css' %}">
+<style>
+.modern-tabs {
+    border-bottom: 2px solid var(--neutral-200);
+    gap: 1.5rem;
+    padding-bottom: 0px;
+}
+.modern-tabs .nav-link {
+    border: none;
+    color: var(--neutral-500);
+    font-weight: 700;
+    padding: 0.75rem 0.5rem;
+    position: relative;
+    background: transparent;
+    transition: all 0.2s;
+    font-size: 1.05rem;
+}
+.modern-tabs .nav-link:hover {
+    color: var(--primary-600);
+}
+.modern-tabs .nav-link.active {
+    color: var(--primary-700);
+    background: transparent;
+}
+.modern-tabs .nav-link.active::after {
+    content: '';
+    position: absolute;
+    bottom: -2px;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: var(--primary-600);
+    border-radius: 3px 3px 0 0;
+}
+.info-card {
+    background: #fff;
+    border: 1px solid var(--neutral-200);
+    border-radius: 12px;
+    padding: 1.25rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    transition: all 0.2s ease;
+    height: 100%;
+}
+.info-card:hover {
+    border-color: var(--primary-300);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+}
+.info-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    background: var(--primary-50);
+    color: var(--primary-600);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.35rem;
+    flex-shrink: 0;
+}
+.pref-badge {
+    background: var(--neutral-50);
+    border: 1px solid var(--neutral-200);
+    padding: 0.75rem 1.25rem;
+    border-radius: 10px;
+    display: inline-flex;
+    flex-direction: column;
+    min-width: 140px;
+}
+.pref-label {
+    font-size: 0.8rem;
+    color: var(--neutral-500);
+    font-weight: 700;
+    margin-bottom: 4px;
+}
+.pref-value {
+    font-weight: 800;
+    color: var(--neutral-800);
+    font-size: 1.05rem;
+}
+</style>
+{% endblock %}
 {% block title %}{{ lead.full_name }}{% endblock %}
 {% block breadcrumb %}<a href="{% url 'lead_list' %}">العملاء</a> / {{ lead.full_name }}{% endblock %}
 
 {% block content %}
 <!-- Lead Header -->
-<div class="page-header mb-3">
+<div class="page-header mb-4 align-items-end flex-wrap gap-3">
     <div>
-        <h1 class="page-header__title d-flex align-items-center gap-3">
-            {{ lead.full_name }}
-            <!-- Inline Stage Dropdown -->
-            <select id="headerStageSelect" class="form-select form-select-sm"
-                    style="width:auto;min-width:140px;font-size:var(--fs-sm);border-color:{{ lead.current_stage.color }};color:{{ lead.current_stage.color }};font-weight:600;">
-                {% for s in stages %}
-                <option value="{{ s.id }}" data-color="{{ s.color }}" data-is-lost="{{ s.is_lost }}" {% if s == lead.current_stage %}selected{% endif %}>{{ s.name_ar }}</option>
-                {% endfor %}
-            </select>
-        </h1>
-        <p class="page-header__subtitle">
-            {% if lead.source %}{{ lead.source.name_ar }} • {% endif %}
-            <span style="font-size:var(--fs-xs);color:var(--neutral-500);">{{ lead.created_at|timesince }} مضت</span>
-        </p>
+        <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+            <span class="badge rounded-pill px-3 py-2" style="background:{{ lead.current_stage.color }}15;color:{{ lead.current_stage.color }};font-size:var(--fs-sm);font-weight:700;">
+                {{ lead.current_stage.name_ar }}
+            </span>
+            {% if lead.score_tier == 'ready' %}
+            <span class="badge rounded-pill px-3 py-2 text-white shadow-sm" id="headerScoreBadge" style="background:#10b981; font-weight:700;">
+                <i class="bi bi-bullseye me-1"></i>{{ lead.score }}/100 • عميل جاد
+            </span>
+            {% elif lead.score_tier == 'interested' %}
+            <span class="badge rounded-pill px-3 py-2 text-dark shadow-sm" id="headerScoreBadge" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; font-weight:700;">
+                <i class="bi bi-hourglass-split me-1"></i>{{ lead.score }}/100 • عميل مهتم
+            </span>
+            {% else %}
+            <span class="badge rounded-pill px-3 py-2 bg-light text-muted border shadow-sm" id="headerScoreBadge" style="font-weight:600;">
+                <i class="bi bi-chat-dots me-1"></i>{{ lead.score }}/100 • استفسار عام
+            </span>
+            {% endif %}
+            {% if lead.source %}<span class="badge rounded-pill px-3 py-2 bg-light text-muted border">{{ lead.source.name_ar }}</span>{% endif %}
+            <span class="text-muted small fw-bold"><i class="bi bi-clock me-1"></i>منذ {{ lead.created_at|timesince }}</span>
+        </div>
+        <h1 class="page-header__title mb-0 fw-bolder">{{ lead.full_name }}</h1>
+        
         {% if lead.loss_reason and lead.current_stage.is_lost %}
-        <div class="mt-2 px-3 py-2 rounded-3 d-inline-block" style="background:#fef2f2;border:1px solid #fecaca;">
+        <div class="mt-3 px-3 py-2 rounded-3 d-inline-block" style="background:#fef2f2;border:1px solid #fecaca;">
             <i class="bi bi-x-circle-fill text-danger me-1"></i>
             <span style="font-size:var(--fs-sm);color:var(--danger-600);font-weight:600;">سبب الخسارة:</span>
             <span style="font-size:var(--fs-sm);color:var(--danger-700);">{{ lead.loss_reason }}</span>
@@ -31,44 +122,35 @@
         {% endif %}
     </div>
     <div class="page-header__actions d-flex gap-2">
-        <a href="https://wa.me/{{ lead.phone|cut:'+' }}" target="_blank" class="btn" style="background:#25D366;color:#fff;" title="واتساب"><i class="bi bi-whatsapp me-1"></i>واتساب</a>
-        <a href="tel:{{ lead.phone }}" class="btn btn-outline-custom"><i class="bi bi-telephone me-1"></i>اتصال</a>
-        <a href="{% url 'lead_update' lead.pk %}" class="btn btn-outline-custom"><i class="bi bi-pencil me-1"></i>تعديل</a>
-    </div>
-</div>
-
-<!-- Loss Reason Modal (for header dropdown) -->
-<div class="modal fade" id="detailLossModal" tabindex="-1">
-    <div class="modal-dialog modal-sm">
-        <div class="modal-content">
-            <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title"><i class="bi bi-x-circle me-1"></i>سبب الخسارة</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <textarea id="detailLossText" class="form-control" rows="3" placeholder="سبب الخسارة..." required></textarea>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-custom" data-bs-dismiss="modal" id="detailLossCancel">إلغاء</button>
-                <button type="button" class="btn btn-danger" id="detailLossSubmit"><i class="bi bi-check-lg me-1"></i>تأكيد</button>
-            </div>
-        </div>
+        <button type="button" class="btn rounded-pill px-4 py-2 shadow-sm text-white fw-bold" style="background:#25D366;" data-bs-toggle="modal" data-bs-target="#whatsappSendModal" title="إرسال رسالة واتساب عبر القوالب الجاهزة">
+            <i class="bi bi-whatsapp me-2 fs-5 align-middle"></i>واتساب
+        </button>
+        <a href="tel:{{ lead.phone }}" class="btn btn-primary rounded-pill px-4 py-2 shadow-sm" style="font-weight:700;"><i class="bi bi-telephone me-2 fs-5 align-middle"></i>اتصال</a>
+        <a href="{% url 'lead_update' lead.pk %}" class="btn btn-light border rounded-pill px-4 py-2 shadow-sm" style="font-weight:700;"><i class="bi bi-pencil me-2 fs-5 align-middle"></i>تعديل</a>
     </div>
 </div>
 
 <div class="row g-4">
     <!-- Main Content (Tabbed) -->
-    <div class="col-lg-8">
+    <div class="col-12">
         <!-- Tabs Navigation -->
-        <ul class="nav nav-tabs detail-tabs mb-0" role="tablist">
+        <ul class="nav nav-tabs modern-tabs mb-4" role="tablist">
             <li class="nav-item" role="presentation">
                 <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-info" type="button" role="tab">
-                    <i class="bi bi-person me-1"></i>البيانات
+                    <i class="bi bi-person me-1"></i>البيانات الأساسية
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-requests" type="button" role="tab">
+                    <i class="bi bi-inbox me-1"></i>طلبات الوحدات
+                    {% if client_requests.count > 0 %}
+                    <span class="badge bg-primary rounded-pill ms-1">{{ client_requests.count }}</span>
+                    {% endif %}
                 </button>
             </li>
             <li class="nav-item" role="presentation">
                 <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-activities" type="button" role="tab">
-                    <i class="bi bi-list-check me-1"></i>الأنشطة
+                    <i class="bi bi-list-check me-1"></i>سجل الأنشطة
                     {% if lead.activities.count > 0 %}
                     <span class="badge bg-primary rounded-pill ms-1">{{ lead.activities.count }}</span>
                     {% endif %}
@@ -87,125 +169,407 @@
                     <i class="bi bi-wallet2 me-1"></i>المدفوعات
                 </button>
             </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-audit" type="button" role="tab">
+                    <i class="bi bi-clock-history me-1"></i>التغييرات
+                </button>
+            </li>
         </ul>
 
         <!-- Tab Content -->
         <div class="tab-content">
             <!-- Tab 1: Info -->
             <div class="tab-pane fade show active" id="tab-info" role="tabpanel">
-                <div class="card border-top-0 rounded-top-0">
-                    <div class="card-body">
-                        <h6 class="text-muted mb-3"><i class="bi bi-person me-1"></i>معلومات الاتصال</h6>
+                
+                <!-- Lead Quality & Scoring Card -->
+                <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white overflow-hidden">
+                    <div class="card-body p-4">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom">
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="rounded-circle p-3 d-flex align-items-center justify-content-center"
+                                     style="width:52px; height:52px; background:{{ lead.score_badge_color }}15; color:{{ lead.score_badge_color }};">
+                                    <i class="bi {{ lead.score_badge_icon }} fs-3"></i>
+                                </div>
+                                <div>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <h5 class="fw-bolder mb-0 text-dark">تصنيف الجدية وجودة العميل</h5>
+                                        <span class="badge rounded-pill px-3 py-1 text-white shadow-sm" style="background:{{ lead.score_badge_color }}; font-size:0.8rem; font-weight:700;">
+                                            {{ lead.score_tier_display_ar }}
+                                        </span>
+                                    </div>
+                                    <p class="text-muted small mb-0 mt-1">تقييم اهتمام العميل وجاهزيته للشراء بناءً على الأنشطة والميزانية وتطابق الوحدات</p>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="text-end">
+                                    <span class="fs-3 fw-bolder" style="color:{{ lead.score_badge_color }};">{{ lead.score }}</span>
+                                    <span class="text-muted small fw-bold">/100</span>
+                                </div>
+                                <form method="POST" action="{% url 'lead_recalculate_score' lead.pk %}" id="recalcScoreForm">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-light border rounded-pill px-3 fw-bold shadow-sm" title="إعادة احتساب التقييم">
+                                        <i class="bi bi-arrow-clockwise me-1"></i>إعادة التقييم
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <!-- 4 Score Pillars Grid -->
+                        <div class="row g-3">
+                            <div class="col-md-3 col-6">
+                                <div class="p-3 rounded-4 bg-light h-100 border">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <span class="text-muted small fw-bold"><i class="bi bi-activity text-primary me-1"></i>التفاعل والأنشطة</span>
+                                        <span class="fw-bold text-dark small">{{ lead.score_breakdown.engagement.score|default:0 }}/35</span>
+                                    </div>
+                                    <div class="progress rounded-pill mb-2" style="height:6px;">
+                                        <div class="progress-bar bg-primary" style="width:{% widthratio lead.score_breakdown.engagement.score|default:0 35 100 %}%;"></div>
+                                    </div>
+                                    <ul class="list-unstyled mb-0" style="font-size:0.75rem;">
+                                        {% for d in lead.score_breakdown.engagement.details %}
+                                        <li class="text-muted mb-1"><i class="bi bi-check2 text-success me-1"></i>{{ d }}</li>
+                                        {% empty %}
+                                        <li class="text-muted">لا يوجد تفاعل بعد</li>
+                                        {% endfor %}
+                                    </ul>
+                                </div>
+                            </div>
+
+                            <div class="col-md-3 col-6">
+                                <div class="p-3 rounded-4 bg-light h-100 border">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <span class="text-muted small fw-bold"><i class="bi bi-cash-coin text-success me-1"></i>الميزانية والوحدات</span>
+                                        <span class="fw-bold text-dark small">{{ lead.score_breakdown.budget_and_units.score|default:0 }}/30</span>
+                                    </div>
+                                    <div class="progress rounded-pill mb-2" style="height:6px;">
+                                        <div class="progress-bar bg-success" style="width:{% widthratio lead.score_breakdown.budget_and_units.score|default:0 30 100 %}%;"></div>
+                                    </div>
+                                    <ul class="list-unstyled mb-0" style="font-size:0.75rem;">
+                                        {% for d in lead.score_breakdown.budget_and_units.details %}
+                                        <li class="text-muted mb-1"><i class="bi bi-check2 text-success me-1"></i>{{ d }}</li>
+                                        {% empty %}
+                                        <li class="text-muted">الميزانية غير محددة</li>
+                                        {% endfor %}
+                                    </ul>
+                                </div>
+                            </div>
+
+                            <div class="col-md-3 col-6">
+                                <div class="p-3 rounded-4 bg-light h-100 border">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <span class="text-muted small fw-bold"><i class="bi bi-signpost-split text-info me-1"></i>مسار المبيعات</span>
+                                        <span class="fw-bold text-dark small">{{ lead.score_breakdown.pipeline_stage.score|default:0 }}/20</span>
+                                    </div>
+                                    <div class="progress rounded-pill mb-2" style="height:6px;">
+                                        <div class="progress-bar bg-info" style="width:{% widthratio lead.score_breakdown.pipeline_stage.score|default:0 20 100 %}%;"></div>
+                                    </div>
+                                    <ul class="list-unstyled mb-0" style="font-size:0.75rem;">
+                                        {% for d in lead.score_breakdown.pipeline_stage.details %}
+                                        <li class="text-muted mb-1"><i class="bi bi-check2 text-success me-1"></i>{{ d }}</li>
+                                        {% empty %}
+                                        <li class="text-muted">{{ lead.current_stage.name_ar }}</li>
+                                        {% endfor %}
+                                    </ul>
+                                </div>
+                            </div>
+
+                            <div class="col-md-3 col-6">
+                                <div class="p-3 rounded-4 bg-light h-100 border">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <span class="text-muted small fw-bold"><i class="bi bi-person-check text-warning me-1"></i>اكتمال البيانات</span>
+                                        <span class="fw-bold text-dark small">{{ lead.score_breakdown.profile_completeness.score|default:0 }}/15</span>
+                                    </div>
+                                    <div class="progress rounded-pill mb-2" style="height:6px;">
+                                        <div class="progress-bar bg-warning" style="width:{% widthratio lead.score_breakdown.profile_completeness.score|default:0 15 100 %}%;"></div>
+                                    </div>
+                                    <ul class="list-unstyled mb-0" style="font-size:0.75rem;">
+                                        {% for d in lead.score_breakdown.profile_completeness.details %}
+                                        <li class="text-muted mb-1"><i class="bi bi-check2 text-success me-1"></i>{{ d }}</li>
+                                        {% empty %}
+                                        <li class="text-muted">البيانات الأساسية فقط</li>
+                                        {% endfor %}
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card border-0 shadow-sm rounded-4 mb-4">
+                    <div class="card-body p-4">
+                        <h5 class="fw-bolder mb-4"><i class="bi bi-person-lines-fill me-2 text-primary"></i>معلومات الاتصال</h5>
                         <div class="row g-3 mb-4">
-                            <div class="col-sm-6">
-                                <label class="form-label text-muted">الهاتف</label>
-                                <div class="fw-semibold" dir="ltr"><a href="tel:{{ lead.phone }}"><i class="bi bi-telephone me-1"></i>{{ lead.phone }}</a></div>
+                            <div class="col-md-6">
+                                <div class="info-card">
+                                    <div class="info-icon"><i class="bi bi-telephone"></i></div>
+                                    <div>
+                                        <div class="text-muted small fw-bold mb-1">الهاتف الأساسي</div>
+                                        <div class="fw-bolder fs-5" dir="ltr"><a href="tel:{{ lead.phone }}" class="text-decoration-none text-dark">{{ lead.phone }}</a></div>
+                                    </div>
+                                </div>
                             </div>
                             {% if lead.phone_alt %}
-                            <div class="col-sm-6">
-                                <label class="form-label text-muted">هاتف بديل</label>
-                                <div dir="ltr"><i class="bi bi-telephone me-1"></i>{{ lead.phone_alt }}</div>
+                            <div class="col-md-6">
+                                <div class="info-card">
+                                    <div class="info-icon bg-light text-secondary"><i class="bi bi-telephone-plus"></i></div>
+                                    <div>
+                                        <div class="text-muted small fw-bold mb-1">هاتف بديل</div>
+                                        <div class="fw-bolder fs-5" dir="ltr">{{ lead.phone_alt }}</div>
+                                    </div>
+                                </div>
                             </div>
                             {% endif %}
                             {% if lead.email %}
-                            <div class="col-sm-6">
-                                <label class="form-label text-muted">البريد الإلكتروني</label>
-                                <div dir="ltr"><a href="mailto:{{ lead.email }}"><i class="bi bi-envelope me-1"></i>{{ lead.email }}</a></div>
+                            <div class="col-md-6">
+                                <div class="info-card">
+                                    <div class="info-icon" style="background:#e0e7ff;color:#4f46e5;"><i class="bi bi-envelope"></i></div>
+                                    <div>
+                                        <div class="text-muted small fw-bold mb-1">البريد الإلكتروني</div>
+                                        <div class="fw-bold" dir="ltr"><a href="mailto:{{ lead.email }}" class="text-decoration-none text-dark">{{ lead.email }}</a></div>
+                                    </div>
+                                </div>
                             </div>
                             {% endif %}
+                            <div class="col-md-6">
+                                <div class="info-card">
+                                    <div class="info-icon" style="background:#fce7f3;color:#db2777;"><i class="bi bi-person-badge"></i></div>
+                                    <div class="flex-grow-1">
+                                        <div class="text-muted small fw-bold mb-1">البائع المسؤول</div>
+                                        <div class="d-flex align-items-center justify-content-between">
+                                            <div class="fw-bold fs-5" id="assignedToName">{{ lead.assigned_to.get_full_name|default:"غير مُعيّن" }}</div>
+                                            {% if is_manager %}
+                                            <button class="btn btn-sm btn-light border rounded-pill px-3 shadow-sm fw-bold" style="font-size: var(--fs-xs);" data-bs-toggle="modal" data-bs-target="#assignModal">تغيير</button>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                             {% if lead.national_id %}
-                            <div class="col-sm-6">
-                                <label class="form-label text-muted">رقم الهوية</label>
-                                <div dir="ltr"><i class="bi bi-card-text me-1"></i>{{ lead.national_id }}</div>
+                            <div class="col-md-6">
+                                <div class="info-card">
+                                    <div class="info-icon" style="background:#fef3c7;color:#d97706;"><i class="bi bi-card-text"></i></div>
+                                    <div>
+                                        <div class="text-muted small fw-bold mb-1">رقم الهوية</div>
+                                        <div class="fw-bolder fs-5" dir="ltr">{{ lead.national_id }}</div>
+                                    </div>
+                                </div>
                             </div>
                             {% endif %}
-                            <div class="col-sm-6">
-                                <label class="form-label text-muted">البائع المسؤول</label>
-                                <div><i class="bi bi-person-badge me-1"></i>{{ lead.assigned_to.get_full_name|default:"غير مُعيّن" }}</div>
+                            {% if lead.social_media_url %}
+                            <div class="col-md-6">
+                                <div class="info-card">
+                                    <div class="info-icon" style="background:#e0f2fe;color:#0ea5e9;"><i class="bi bi-globe"></i></div>
+                                    <div class="text-truncate">
+                                        <div class="text-muted small fw-bold mb-1">رابط التواصل الاجتماعي</div>
+                                        <div class="fw-bolder fs-5 text-truncate" dir="ltr"><a href="{{ lead.social_media_url }}" target="_blank" rel="noopener noreferrer" class="text-decoration-none text-primary">{{ lead.social_media_url|truncatechars:40 }}</a></div>
+                                    </div>
+                                </div>
                             </div>
-                            <div class="col-sm-6">
-                                <label class="form-label text-muted">تاريخ الإضافة</label>
-                                <div><i class="bi bi-calendar me-1"></i>{{ lead.created_at|date:"Y/m/d H:i" }}</div>
-                            </div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Stage Change Section -->
+                        <hr class="my-4">
+                        <h5 class="fw-bolder mb-4"><i class="bi bi-diagram-3 me-2 text-info"></i>مسار المبيعات والمرحلة الحالية</h5>
+                        <div id="stageSection" class="mb-4">
+                            {% include 'leads/partials/_stage_timeline.html' %}
                         </div>
 
                         <!-- Preferences -->
                         {% if lead.budget_min or lead.preferred_project or lead.preferred_unit_type or lead.monthly_income %}
-                        <hr>
-                        <h6 class="text-muted mb-3"><i class="bi bi-heart me-1"></i>تفضيلات العميل</h6>
-                        <div class="row g-3 mb-4">
+                        <hr class="my-4">
+                        <h5 class="fw-bolder mb-4"><i class="bi bi-heart-fill me-2 text-danger"></i>تفضيلات الشراء</h5>
+                        <div class="d-flex flex-wrap gap-3 mb-4">
                             {% if lead.budget_min or lead.budget_max %}
-                            <div class="col-sm-6">
-                                <label class="form-label text-muted">الميزانية</label>
-                                <div class="fw-semibold">{{ lead.budget_min|floatformat:0|default:"?" }} - {{ lead.budget_max|floatformat:0|default:"?" }} {{ sys_currency_symbol }}</div>
+                            <div class="pref-badge">
+                                <span class="pref-label">الميزانية المقترحة</span>
+                                <span class="pref-value" dir="ltr">{{ lead.budget_min|floatformat:0|default:"?" }} - {{ lead.budget_max|floatformat:0|default:"?" }} ج.م</span>
                             </div>
                             {% endif %}
                             {% if lead.monthly_income %}
-                            <div class="col-sm-6">
-                                <label class="form-label text-muted">الدخل الشهري</label>
-                                <div class="fw-semibold" style="color:var(--primary-600);">
-                                    <i class="bi bi-cash me-1"></i>{{ lead.monthly_income|floatformat:0 }} {{ sys_currency_symbol }}
-                                </div>
+                            <div class="pref-badge">
+                                <span class="pref-label">الدخل الشهري</span>
+                                <span class="pref-value text-success" dir="ltr">{{ lead.monthly_income|floatformat:0 }} ج.م</span>
                             </div>
                             {% endif %}
                             {% if lead.preferred_project %}
-                            <div class="col-sm-6">
-                                <label class="form-label text-muted">المشروع المفضل</label>
-                                <div><a href="{% url 'project_detail' lead.preferred_project.pk %}">{{ lead.preferred_project.name }}</a></div>
+                            <div class="pref-badge">
+                                <span class="pref-label">المشروع المفضل</span>
+                                <span class="pref-value"><a href="{% url 'project_detail' lead.preferred_project.pk %}" class="text-decoration-none">{{ lead.preferred_project.name }}</a></span>
                             </div>
                             {% endif %}
                             {% if lead.preferred_unit_type %}
-                            <div class="col-sm-6">
-                                <label class="form-label text-muted">نوع الوحدة</label>
-                                <div>{{ lead.preferred_unit_type.name_ar }}</div>
+                            <div class="pref-badge">
+                                <span class="pref-label">نوع الوحدة</span>
+                                <span class="pref-value">{{ lead.preferred_unit_type.name_ar }}</span>
                             </div>
                             {% endif %}
                             {% if lead.preferred_bedrooms %}
-                            <div class="col-sm-6">
-                                <label class="form-label text-muted">غرف النوم</label>
-                                <div>{{ lead.preferred_bedrooms }}</div>
+                            <div class="pref-badge">
+                                <span class="pref-label">غرف النوم</span>
+                                <span class="pref-value">{{ lead.preferred_bedrooms }} غرف</span>
                             </div>
                             {% endif %}
                             {% if lead.preferred_location %}
-                            <div class="col-sm-6">
-                                <label class="form-label text-muted">الموقع المفضل</label>
-                                <div>{{ lead.preferred_location }}</div>
+                            <div class="pref-badge">
+                                <span class="pref-label">الموقع المفضل</span>
+                                <span class="pref-value">{{ lead.preferred_location }}</span>
                             </div>
                             {% endif %}
                         </div>
                         {% endif %}
 
-                        <!-- Unit Suggestions -->
+                        <!-- Unit Suggestions Table -->
                         {% if suggestions %}
-                        <hr>
-                        <h6 class="text-muted mb-3"><i class="bi bi-lightbulb me-1 text-warning"></i>وحدات مقترحة بناء على الميزانية والتفضيلات</h6>
-                        <div class="table-responsive">
-                            <table class="table table-sm table-hover mb-0">
-                                <thead><tr><th>المشروع</th><th>الوحدة</th><th>النوع</th><th>المساحة</th><th>السعر</th><th></th></tr></thead>
-                                <tbody>
-                                    {% for u in suggestions %}
-                                    <tr>
-                                        <td>{{ u.project.name }}</td>
-                                        <td class="fw-semibold">{{ u.unit_number }}</td>
-                                        <td>{{ u.unit_type.name_ar|default:"-" }}</td>
-                                        <td>{{ u.area|default:"-" }} م²</td>
-                                        <td class="fw-bold" style="color:var(--success-600);">{{ u.price|floatformat:0 }}</td>
-                                        <td>
-                                            <a href="{% url 'unit_detail' u.pk %}" class="btn btn-sm btn-outline-custom" title="عرض"><i class="bi bi-eye"></i></a>
-                                            <a href="{% url 'invoice_create' %}?unit={{ u.pk }}&lead={{ lead.pk }}&price={{ u.price }}" class="btn btn-sm btn-outline-success" title="فاتورة"><i class="bi bi-receipt"></i></a>
-                                        </td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
+                        <hr class="my-4">
+                        <h5 class="fw-bolder mb-4"><i class="bi bi-magic me-2 text-warning"></i>وحدات مقترحة تطابق التفضيلات</h5>
+                        <div class="card border border-light shadow-sm bg-light rounded-4 overflow-hidden mb-4">
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0 bg-white">
+                                    <thead class="bg-light text-muted small">
+                                        <tr>
+                                            <th class="py-3 px-4 border-bottom-0">المشروع</th>
+                                            <th class="py-3 border-bottom-0">الوحدة</th>
+                                            <th class="py-3 border-bottom-0">النوع</th>
+                                            <th class="py-3 border-bottom-0">المساحة</th>
+                                            <th class="py-3 border-bottom-0">السعر</th>
+                                            <th class="py-3 px-4 border-bottom-0 text-center">إجراء</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for u in suggestions %}
+                                        <tr>
+                                            <td class="px-4 fw-bold text-dark">{{ u.project.name }}</td>
+                                            <td class="fw-bold text-primary">{{ u.unit_number }}</td>
+                                            <td class="text-muted fw-bold">{{ u.unit_type.name_ar|default:"-" }}</td>
+                                            <td class="text-muted fw-bold" dir="ltr">{{ u.area|default:"-" }} m²</td>
+                                            <td class="fw-bolder text-success" dir="ltr">{{ u.price|floatformat:0 }}</td>
+                                            <td class="px-4 text-center">
+                                                <a href="{% url 'unit_detail' u.pk %}" class="btn btn-sm btn-light text-primary rounded-pill px-3 shadow-sm" title="التفاصيل"><i class="bi bi-eye"></i></a>
+                                                <a href="{% url 'invoice_create' %}?unit={{ u.pk }}&lead={{ lead.pk }}&price={{ u.price }}" class="btn btn-sm btn-success rounded-pill px-3 shadow-sm ms-1" title="إنشاء فاتورة"><i class="bi bi-receipt"></i></a>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                         {% endif %}
 
                         <!-- Notes -->
                         {% if lead.notes %}
-                        <hr>
-                        <h6 class="text-muted mb-3"><i class="bi bi-chat-text me-1"></i>ملاحظات</h6>
-                        <div class="p-3 rounded-3" style="background:var(--neutral-50);">{{ lead.notes|linebreaksbr }}</div>
+                        <hr class="my-4">
+                        <h5 class="fw-bolder mb-3"><i class="bi bi-chat-text me-2 text-info"></i>ملاحظات إضافية</h5>
+                        <div class="p-4 rounded-4" style="background:var(--neutral-50); font-size: 1.05rem; line-height: 1.6;">{{ lead.notes|linebreaksbr }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab: Requests -->
+            <div class="tab-pane fade" id="tab-requests" role="tabpanel">
+                <div class="card border-0 shadow-sm rounded-4">
+                    <div class="card-header bg-white border-bottom pt-4 pb-3 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                        <div>
+                            <h5 class="fw-bold mb-1"><i class="bi bi-inbox me-2 text-primary"></i>طلبات واحتياجات العميل للوحدات</h5>
+                            <div class="text-muted small">متابعة مسار الطلبات ومطابقتها مع مخزون الوحدات المتاحة</div>
+                        </div>
+                        <a href="{% url 'request_create' %}?lead={{ lead.pk }}" class="btn btn-sm btn-primary rounded-pill px-4 shadow-sm fw-bold">
+                            <i class="bi bi-plus-lg me-1"></i>إضافة طلب جديد للعميل
+                        </a>
+                    </div>
+                    <div class="card-body p-4">
+                        {% if client_requests %}
+                        <div class="d-flex flex-column gap-3">
+                            {% for req in client_requests %}
+                            <div class="p-4 rounded-4 bg-light border-0 transition-hover">
+                                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+                                    <div>
+                                        <div class="d-flex align-items-center gap-2 mb-1">
+                                            <h6 class="fw-bolder fs-5 mb-0">
+                                                <a href="{% url 'request_detail' req.pk %}" class="text-decoration-none text-dark">
+                                                    {{ req.preferred_unit_type.name_ar|default:"طلب وحدة عقارية" }}
+                                                    {% if req.preferred_project %} - {{ req.preferred_project.name }}{% endif %}
+                                                </a>
+                                            </h6>
+                                            <span class="badge rounded-pill px-3 py-1 fw-bold" style="background:{{ req.status.color }};color:#fff;">
+                                                {{ req.status.name_ar }}
+                                            </span>
+                                            {% if req.is_closed_won %}
+                                            <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2 py-1 small fw-bold">
+                                                <i class="bi bi-check-circle-fill me-1"></i>تم التعاقد
+                                            </span>
+                                            {% endif %}
+                                        </div>
+                                        <div class="text-muted small">
+                                            <i class="bi bi-calendar3 me-1"></i>تاريخ الطلب: {{ req.created_at|date:"Y/m/d H:i" }}
+                                            {% if req.created_by %} • بواسطة: {{ req.created_by.get_full_name|default:req.created_by.username }}{% endif %}
+                                        </div>
+                                    </div>
+                                    <div class="d-flex gap-2">
+                                        <a href="{% url 'request_detail' req.pk %}" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold">
+                                            <i class="bi bi-stars me-1"></i>تفاصيل ومطابقة الوحدات
+                                        </a>
+                                        <a href="{% url 'request_update' req.pk %}" class="btn btn-sm btn-light border rounded-circle shadow-sm" style="width:32px;height:32px;padding:0;line-height:32px;" title="تعديل">
+                                            <i class="bi bi-pencil text-muted"></i>
+                                        </a>
+                                    </div>
+                                </div>
+
+                                <div class="small text-secondary mb-3 bg-white p-3 rounded-3 border">
+                                    {{ req.description|linebreaksbr }}
+                                </div>
+
+                                <div class="row g-2 text-muted small bg-white p-3 rounded-3 border">
+                                    <div class="col-6 col-md-3">
+                                        <span class="d-block text-muted" style="font-size:0.75rem;">الميزانية:</span>
+                                        <strong class="text-success" dir="ltr">
+                                            {% if req.budget_min or req.budget_max %}
+                                            {{ req.budget_min|default:0|floatformat:0 }} - {{ req.budget_max|default:"∞"|floatformat:0 }} ج.م
+                                            {% else %}غير محددة{% endif %}
+                                        </strong>
+                                    </div>
+                                    <div class="col-6 col-md-3">
+                                        <span class="d-block text-muted" style="font-size:0.75rem;">المساحة المطلوبة:</span>
+                                        <strong class="text-dark" dir="ltr">
+                                            {% if req.preferred_area_min or req.preferred_area_max %}
+                                            {{ req.preferred_area_min|default:0|floatformat:0 }} - {{ req.preferred_area_max|default:"∞"|floatformat:0 }} م²
+                                            {% else %}غير محددة{% endif %}
+                                        </strong>
+                                    </div>
+                                    <div class="col-6 col-md-3">
+                                        <span class="d-block text-muted" style="font-size:0.75rem;">عدد الغرف:</span>
+                                        <strong class="text-dark">{{ req.preferred_bedrooms|default:"غير محدد" }}</strong>
+                                    </div>
+                                    <div class="col-6 col-md-3">
+                                        <span class="d-block text-muted" style="font-size:0.75rem;">المنطقة / الموقع:</span>
+                                        <strong class="text-dark">{{ req.preferred_location|default:"أي موقع" }}</strong>
+                                    </div>
+                                </div>
+
+                                {% if req.is_closed_won and req.selected_unit %}
+                                <div class="mt-3 p-2 bg-success bg-opacity-10 text-success rounded-3 small fw-bold d-flex align-items-center gap-2">
+                                    <i class="bi bi-trophy-fill"></i>
+                                    تم التعاقد على الوحدة {{ req.selected_unit.unit_number }} بمشروع {{ req.selected_unit.project.name }}
+                                </div>
+                                {% elif req.is_closed_lost and req.cancellation_reason %}
+                                <div class="mt-3 p-2 bg-secondary bg-opacity-10 text-secondary rounded-3 small fw-bold d-flex align-items-center gap-2">
+                                    <i class="bi bi-x-circle-fill"></i>
+                                    سبب الإغلاق: {{ req.cancellation_reason }}
+                                </div>
+                                {% endif %}
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <div class="p-5 text-center text-muted">
+                            <i class="bi bi-inbox d-block mb-3" style="font-size: 3.5rem; color: var(--neutral-300);"></i>
+                            <h5 class="fw-bold text-dark mb-2">لا توجد طلبات وحدات مسجلة لهذا العميل</h5>
+                            <p class="small text-muted mb-4">يمكنك تسجيل طلب بالمواصفات والميزانية المطلوبة وسيقوم النظام بمطابقتها تلقائياً مع الوحدات المتاحة.</p>
+                            <a href="{% url 'request_create' %}?lead={{ lead.pk }}" class="btn btn-primary rounded-pill px-4 fw-bold shadow-sm">
+                                <i class="bi bi-plus-lg me-1"></i>تسجيل طلب وحدة الآن
+                            </a>
+                        </div>
                         {% endif %}
                     </div>
                 </div>
@@ -213,36 +577,48 @@
 
             <!-- Tab 2: Activities -->
             <div class="tab-pane fade" id="tab-activities" role="tabpanel">
-                <div class="card border-top-0 rounded-top-0">
-                    <div class="card-header d-flex align-items-center justify-content-between">
-                        <span class="text-muted" style="font-size:var(--fs-sm);">{{ lead.activities.count }} نشاط</span>
-                        <button class="btn btn-sm btn-primary-custom" type="button" data-bs-toggle="collapse" data-bs-target="#quickActivityForm">
+                <div class="card border-0 shadow-sm rounded-4">
+                    <div class="card-header bg-white border-bottom pt-4 pb-3 px-4 d-flex align-items-center justify-content-between">
+                        <div>
+                            <h5 class="fw-bold mb-1">سجل الأنشطة والمتابعات</h5>
+                            <span class="text-muted small">سجل المكالمات، المعاينات، والمهام الخاصة بهذا العميل</span>
+                        </div>
+                        <button class="btn btn-sm btn-primary rounded-pill px-4 shadow-sm fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#quickActivityForm">
                             <i class="bi bi-plus-lg me-1"></i>إضافة نشاط سريع
                         </button>
                     </div>
                     <!-- Inline Quick Add -->
                     <div class="collapse" id="quickActivityForm">
-                        <div class="card-body border-bottom" style="background:var(--primary-50);">
-                            <form id="inlineActivityForm" class="row g-2 align-items-end">
+                        <div class="card-body border-bottom" style="background:#f8fafc;">
+                            <form id="inlineActivityForm" method="post" action="{% url 'activity_quick_add' lead.pk %}" class="row g-3 align-items-end">
                                 {% csrf_token %}
                                 <div class="col-md-3">
-                                    <label class="form-label" style="font-size:var(--fs-xs);">نوع النشاط</label>
-                                    <select name="activity_type" class="form-select form-select-sm" required>
+                                    <label class="form-label fw-bold text-muted small">نوع النشاط <span class="text-danger">*</span></label>
+                                    <select name="activity_type" class="form-select form-select-sm rounded-3" required>
                                         {% for at in activity_types %}
                                         <option value="{{ at.id }}">{{ at.name_ar }}</option>
                                         {% endfor %}
                                     </select>
                                 </div>
-                                <div class="col-md-3">
-                                    <label class="form-label" style="font-size:var(--fs-xs);">العنوان</label>
-                                    <input type="text" name="title" class="form-control form-control-sm" placeholder="مثال: متابعة هاتفية" required>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-bold text-muted small">عنوان النشاط <span class="text-danger">*</span></label>
+                                    <input type="text" name="title" class="form-control form-control-sm rounded-3" placeholder="مثال: متابعة هاتفية لعروض الوحدات" required>
                                 </div>
                                 <div class="col-md-3">
-                                    <label class="form-label" style="font-size:var(--fs-xs);">الموعد</label>
-                                    <input type="datetime-local" name="scheduled_at" class="form-control form-control-sm">
+                                    <label class="form-label fw-bold text-muted small">الموعد المحدد</label>
+                                    <input type="datetime-local" name="scheduled_at" class="form-control form-control-sm rounded-3" dir="ltr">
                                 </div>
-                                <div class="col-md-3">
-                                    <button type="submit" class="btn btn-primary-custom btn-sm w-100"><i class="bi bi-check-lg me-1"></i>إضافة</button>
+                                <div class="col-md-2">
+                                    <label class="form-label fw-bold text-muted small">الأولوية</label>
+                                    <select name="priority" class="form-select form-select-sm rounded-3">
+                                        <option value="normal" selected>عادي</option>
+                                        <option value="urgent">عاجل</option>
+                                        <option value="low">منخفض</option>
+                                    </select>
+                                </div>
+                                <div class="col-12 d-flex justify-content-end gap-2 mt-2">
+                                    <button type="button" class="btn btn-sm btn-light border rounded-pill px-3" data-bs-toggle="collapse" data-bs-target="#quickActivityForm">إلغاء</button>
+                                    <button type="submit" class="btn btn-sm btn-primary rounded-pill shadow-sm px-4 fw-bold"><i class="bi bi-check-lg me-1"></i>حفظ النشاط</button>
                                 </div>
                             </form>
                         </div>
@@ -255,35 +631,36 @@
 
             <!-- Tab 3: Documents -->
             <div class="tab-pane fade" id="tab-documents" role="tabpanel">
-                <div class="card border-top-0 rounded-top-0">
-                    <div class="card-header d-flex align-items-center justify-content-between">
-                        <span class="text-muted" style="font-size:var(--fs-sm);">{{ lead.documents.count }} مستند</span>
-                        <button type="button" class="btn btn-sm btn-primary-custom" data-bs-toggle="modal" data-bs-target="#uploadDocModal">
+                <div class="card border-0 shadow-sm rounded-4">
+                    <div class="card-header bg-white border-bottom pt-4 pb-3 px-4 d-flex align-items-center justify-content-between">
+                        <h5 class="fw-bold mb-0">المستندات المرفقة</h5>
+                        <button type="button" class="btn btn-sm btn-primary rounded-pill px-4 shadow-sm fw-bold" data-bs-toggle="modal" data-bs-target="#uploadDocModal">
                             <i class="bi bi-upload me-1"></i>رفع مستند
                         </button>
                     </div>
                     <div class="card-body p-0">
                         {% if lead.documents.all %}
-                        <ul class="list-group list-group-flush">
+                        <ul class="list-group list-group-flush rounded-bottom-4">
                             {% for doc in lead.documents.all %}
-                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <li class="list-group-item p-4 d-flex justify-content-between align-items-center">
                                 <div class="d-flex align-items-center gap-3">
-                                    <div style="width:40px;height:40px;background:var(--primary-50);color:var(--primary-500);border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;">
+                                    <div style="width:48px;height:48px;background:var(--primary-50);color:var(--primary-500);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.5rem;">
                                         <i class="bi bi-file-earmark-text"></i>
                                     </div>
                                     <div>
-                                        <a href="{{ doc.file.url }}" target="_blank" class="text-decoration-none fw-semibold">{{ doc.title }}</a>
-                                        <div class="text-muted" style="font-size:var(--fs-xs);">بواسطة {{ doc.uploaded_by.get_full_name }} في {{ doc.uploaded_at|date:"Y/m/d" }}</div>
+                                        <a href="{{ doc.file.url }}" target="_blank" class="text-decoration-none fw-bolder text-dark fs-6">{{ doc.title }}</a>
+                                        <div class="text-muted fw-bold mt-1" style="font-size:var(--fs-xs);">بواسطة {{ doc.uploaded_by.get_full_name }} في {{ doc.uploaded_at|date:"Y/m/d" }}</div>
                                     </div>
                                 </div>
-                                <a href="{{ doc.file.url }}" target="_blank" class="btn btn-sm btn-outline-custom"><i class="bi bi-download"></i></a>
+                                <a href="{{ doc.file.url }}" target="_blank" class="btn btn-light text-primary border rounded-pill px-4 shadow-sm fw-bold"><i class="bi bi-download me-2"></i>تحميل</a>
                             </li>
                             {% endfor %}
                         </ul>
                         {% else %}
-                        <div class="p-4 text-center text-muted">
-                            <i class="bi bi-folder2-open fs-2 d-block mb-2"></i>
-                            لا توجد مستندات مرفقة
+                        <div class="p-5 text-center text-muted">
+                            <i class="bi bi-folder2-open d-block mb-3" style="font-size: 3rem; color: var(--neutral-300);"></i>
+                            <h6 class="fw-bold text-dark">لا توجد مستندات مرفقة</h6>
+                            <p class="small">قم برفع هوية العميل أو أي مستندات أخرى</p>
                         </div>
                         {% endif %}
                     </div>
@@ -292,14 +669,14 @@
 
             <!-- Tab 4: Payments -->
             <div class="tab-pane fade" id="tab-payments" role="tabpanel">
-                <div class="card border-top-0 rounded-top-0">
-                    <div class="card-header d-flex align-items-center justify-content-between">
-                        <span class="text-muted" style="font-size:var(--fs-sm);">{{ invoices.count }} فاتورة{% if lead.payments.count %} + {{ lead.payments.count }} دفعة{% endif %}</span>
+                <div class="card border-0 shadow-sm rounded-4">
+                    <div class="card-header bg-white border-bottom pt-4 pb-3 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                        <h5 class="fw-bold mb-0">العقود والمدفوعات</h5>
                         <div class="d-flex gap-2">
-                            <a href="{% url 'invoice_create' %}?lead={{ lead.pk }}" class="btn btn-sm btn-accent">
-                                <i class="bi bi-receipt me-1"></i>إنشاء فاتورة
+                            <a href="{% url 'invoice_create' %}?lead={{ lead.pk }}" class="btn btn-sm btn-success rounded-pill px-4 shadow-sm fw-bold">
+                                <i class="bi bi-file-earmark-text me-1"></i>إنشاء عقد
                             </a>
-                            <a href="{% url 'request_create' %}?lead={{ lead.pk }}" class="btn btn-sm btn-outline-custom">
+                            <a href="{% url 'request_create' %}?lead={{ lead.pk }}" class="btn btn-sm btn-outline-primary rounded-pill px-4 fw-bold">
                                 <i class="bi bi-clipboard-plus me-1"></i>إنشاء طلب
                             </a>
                         </div>
@@ -307,27 +684,27 @@
                     <div class="card-body p-0">
                         {% if invoices %}
                         <!-- New Invoice System -->
-                        <div class="list-group list-group-flush">
+                        <div class="list-group list-group-flush rounded-bottom-4">
                             {% for inv in invoices %}
-                            <a href="{% url 'invoice_detail' inv.pk %}" class="list-group-item list-group-item-action">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
+                            <a href="{% url 'invoice_detail' inv.pk %}" class="list-group-item list-group-item-action p-4">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
                                     <div>
-                                        <span class="fw-bold">{{ inv.invoice_number }}</span>
-                                        <span class="text-muted mx-1">•</span>
-                                        <span style="font-size:var(--fs-xs);">{{ inv.unit.project.name }} — {{ inv.unit.unit_number }}</span>
+                                        <span class="fw-bolder fs-5">{{ inv.invoice_number }}</span>
+                                        <span class="text-muted mx-2 fw-bold">—</span>
+                                        <span class="fw-bold text-primary">{{ inv.unit.project.name }} / {{ inv.unit.unit_number }}</span>
                                     </div>
-                                    <span class="badge {% if inv.status == 'active' %}bg-success{% elif inv.status == 'completed' %}bg-primary{% elif inv.status == 'cancelled' %}bg-danger{% else %}bg-secondary{% endif %}">
-                                        {% if inv.status == 'active' %}نشطة{% elif inv.status == 'completed' %}مكتملة{% elif inv.status == 'cancelled' %}ملغاة{% else %}{{ inv.status }}{% endif %}
+                                    <span class="badge rounded-pill px-3 py-2 {% if inv.status == 'active' %}bg-success{% elif inv.status == 'completed' %}bg-primary{% elif inv.status == 'cancelled' %}bg-danger{% else %}bg-secondary{% endif %}">
+                                        {% if inv.status == 'active' %}جارية{% elif inv.status == 'completed' %}مدفوعة{% elif inv.status == 'cancelled' %}ملغاة{% else %}{{ inv.status }}{% endif %}
                                     </span>
                                 </div>
-                                <div class="d-flex justify-content-between align-items-center" style="font-size:var(--fs-xs);">
-                                    <span>الإجمالي: <strong dir="ltr">{{ inv.total_amount|floatformat:0 }}</strong> ج.م</span>
+                                <div class="d-flex justify-content-between align-items-center fw-bold text-muted">
+                                    <span>الإجمالي: <strong dir="ltr" class="text-dark fs-6">{{ inv.total_amount|floatformat:0 }}</strong> ج.م</span>
                                     <span class="text-success">محصّل: {{ inv.paid_amount|floatformat:0 }} ج.م</span>
                                 </div>
                                 {% if inv.total_amount > 0 %}
-                                <div class="progress mt-1" style="height:4px;">
+                                <div class="progress mt-2 rounded-pill" style="height:6px;">
                                     {% widthratio inv.paid_amount inv.total_amount 100 as pct %}
-                                    <div class="progress-bar bg-success" style="width:{{ pct }}%"></div>
+                                    <div class="progress-bar bg-success rounded-pill" style="width:{{ pct }}%"></div>
                                 </div>
                                 {% endif %}
                             </a>
@@ -337,32 +714,34 @@
 
                         {% if lead.payments.all %}
                         <!-- Legacy Payments -->
-                        <table class="data-table">
-                            <thead><tr><th>الدفعة</th><th>المبلغ</th><th>النوع</th><th>الاستحقاق</th><th>الحالة</th></tr></thead>
-                            <tbody>
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light"><tr><th class="py-3 px-4">الدفعة</th><th class="py-3">المبلغ</th><th class="py-3">النوع</th><th class="py-3">الاستحقاق</th><th class="py-3">الحالة</th></tr></thead>
+                                <tbody>
                                 {% for p in lead.payments.all %}
                                 <tr>
-                                    <td class="fw-semibold">{{ p.title }}</td>
-                                    <td dir="ltr" class="fw-bold">{{ p.amount|floatformat:0 }}</td>
-                                    <td style="font-size:var(--fs-xs);">{{ p.payment_type.name_ar|default:"—" }}</td>
-                                    <td style="font-size:var(--fs-xs);">{{ p.due_date|date:"Y/m/d"|default:"—" }}</td>
+                                    <td class="fw-semibold px-4">{{ p.title }}</td>
+                                    <td dir="ltr" class="fw-bold text-success">{{ p.amount|floatformat:0 }}</td>
+                                    <td class="fw-bold text-muted">{{ p.payment_type.name_ar|default:"—" }}</td>
+                                    <td class="fw-bold text-muted">{{ p.due_date|date:"Y/m/d"|default:"—" }}</td>
                                     <td>
                                         {% if p.status %}
-                                        <span class="status-badge" style="background:{{ p.status.color }}15;color:{{ p.status.color }};">{{ p.status.name_ar }}</span>
+                                        <span class="badge rounded-pill" style="background:{{ p.status.color }}15;color:{{ p.status.color }};">{{ p.status.name_ar }}</span>
                                         {% endif %}
                                     </td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
                         </table>
+                        </div>
                         {% endif %}
 
                         {% if not invoices and not lead.payments.all %}
-                        <div class="p-4 text-center text-muted">
-                            <i class="bi bi-wallet2 fs-2 d-block mb-2"></i>
-                            لا توجد فواتير أو مدفوعات مسجلة
-                            <div class="mt-2">
-                                <a href="{% url 'invoice_create' %}?lead={{ lead.pk }}" class="btn btn-sm btn-accent">
+                        <div class="p-5 text-center text-muted">
+                            <i class="bi bi-wallet2 d-block mb-3" style="font-size: 3rem; color: var(--neutral-300);"></i>
+                            <h6 class="fw-bold text-dark">لا توجد فواتير أو مدفوعات مسجلة</h6>
+                            <div class="mt-3">
+                                <a href="{% url 'invoice_create' %}?lead={{ lead.pk }}" class="btn btn-success rounded-pill px-4 shadow-sm fw-bold">
                                     <i class="bi bi-receipt me-1"></i>إنشاء أول فاتورة
                                 </a>
                             </div>
@@ -371,40 +750,47 @@
                     </div>
                 </div>
             </div>
-        </div>
-    </div>
 
-    <!-- Sidebar -->
-    <div class="col-lg-4">
-        <!-- Stage Change -->
-        <div class="card mb-4" id="stageSection">
-            {% include 'leads/partials/_stage_timeline.html' %}
-        </div>
-
-        <!-- Unit Suggestions -->
-        <div class="card mb-4">
-            <div class="card-header">
-                <h5 class="card-header__title"><i class="bi bi-magic me-2"></i>الوحدات المقترحة</h5>
-            </div>
-            <div class="card-body p-0">
-                {% if suggestions %}
-                <div class="list-group list-group-flush">
-                    {% for unit in suggestions %}
-                    <a href="{% url 'project_detail' unit.project.pk %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
-                        <div>
-                            <div class="fw-bold">{{ unit.project.name }}</div>
-                            <small class="text-muted">وحدة {{ unit.unit_number }} ({{ unit.unit_type.name_ar }})</small>
+            <!-- Tab 5: Audit Log -->
+            <div class="tab-pane fade" id="tab-audit" role="tabpanel">
+                <div class="card border-0 shadow-sm rounded-4">
+                    <div class="card-header bg-white border-bottom pt-4 pb-3 px-4">
+                        <h5 class="fw-bold mb-0">سجل عمليات التحديث</h5>
+                    </div>
+                    <div class="card-body p-0">
+                        {% if audit_logs %}
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th class="py-3 px-4">الإجراء</th>
+                                        <th class="py-3">بواسطة</th>
+                                        <th class="py-3">تاريخ التغيير</th>
+                                        <th class="py-3 px-4">التفاصيل</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for log in audit_logs %}
+                                    <tr>
+                                        <td class="px-4 fw-bold text-dark">{{ log.action }}</td>
+                                        <td class="fw-bold text-muted">{{ log.user.get_full_name|default:log.user.username|default:"نظام" }}</td>
+                                        <td dir="ltr" class="text-end fw-bold text-muted">{{ log.created_at|date:"Y/m/d H:i" }}</td>
+                                        <td class="px-4" style="max-width: 300px;">
+                                            <div class="small text-muted p-2 bg-light rounded" style="white-space: pre-wrap; font-family: monospace; max-height: 100px; overflow-y: auto;">{{ log.changes|default:"-" }}</div>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
                         </div>
-                        <span class="badge bg-primary rounded-pill">{{ unit.price|floatformat:0 }} {{ sys_currency_symbol }}</span>
-                    </a>
-                    {% endfor %}
+                        {% else %}
+                        <div class="p-5 text-center text-muted">
+                            <i class="bi bi-shield-check d-block mb-3" style="font-size: 3rem; color: var(--neutral-300);"></i>
+                            <h6 class="fw-bold text-dark">لا توجد تغييرات مسجلة حتى الآن</h6>
+                        </div>
+                        {% endif %}
+                    </div>
                 </div>
-                {% else %}
-                <div class="p-4 text-center text-muted">
-                    <i class="bi bi-inbox fs-3 d-block mb-2 text-neutral-300"></i>
-                    <small>لا توجد وحدات مطابقة لميزانية وتفضيلات العميل حالياً</small>
-                </div>
-                {% endif %}
             </div>
         </div>
     </div>
@@ -412,32 +798,97 @@
 
 <!-- Upload Document Modal -->
 <div class="modal fade" id="uploadDocModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">رفع مستند جديد</h5>
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header border-bottom px-4 pt-4 pb-3">
+                <h5 class="modal-title fw-bold">رفع مستند جديد</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <form action="{% url 'lead_document_upload' lead.pk %}" method="post" enctype="multipart/form-data">
                 {% csrf_token %}
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label class="form-label">عنوان المستند</label>
-                        <input type="text" name="title" class="form-control" required>
+                <div class="modal-body p-4">
+                    <div class="mb-4">
+                        <label class="form-label fw-bold text-muted small">عنوان المستند</label>
+                        <input type="text" name="title" class="form-control rounded-3" placeholder="مثال: صورة الهوية" required>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">الملف</label>
-                        <input type="file" name="file" class="form-control" required>
+                        <label class="form-label fw-bold text-muted small">الملف</label>
+                        <input type="file" name="file" class="form-control rounded-3" required>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-custom" data-bs-dismiss="modal">إلغاء</button>
-                    <button type="submit" class="btn btn-primary-custom">رفع المستند</button>
+                <div class="modal-footer px-4 py-3 bg-light border-top-0 rounded-bottom-4">
+                    <button type="button" class="btn btn-light border rounded-pill px-4 fw-bold shadow-sm" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 shadow-sm fw-bold">رفع المستند</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
+
+<!-- Loss Reason Modal -->
+<div class="modal fade" id="leadLossReasonModal" tabindex="-1" aria-labelledby="leadLossReasonModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-4">
+            <form method="post" action="{% url 'lead_change_stage' lead.pk %}"
+                  hx-post="{% url 'lead_change_stage' lead.pk %}"
+                  hx-target="#stageSection"
+                  hx-swap="innerHTML"
+                  id="leadLossForm">
+                {% csrf_token %}
+                <input type="hidden" name="stage_id" id="modalLossStageId" value="">
+                <div class="modal-header border-0 pb-0 px-4 pt-4">
+                    <h5 class="modal-title fw-bolder text-danger" id="leadLossReasonModalLabel">
+                        <i class="bi bi-x-octagon-fill me-2"></i>نقل العميل لمرحلة خاسرة
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <p class="text-muted small mb-3">يرجى كتابة سبب خسارة العميل لتوثيقه في السجل والتقارير التحليلية:</p>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small">سبب الخسارة <span class="text-danger">*</span></label>
+                        <textarea name="loss_reason" class="form-control rounded-3" rows="3" placeholder="مثال: اشترى من مشروع آخر، الميزانية غير مناسبة، تراجع عن الشراء..." required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer px-4 py-3 bg-light border-top-0 rounded-bottom-4">
+                    <button type="button" class="btn btn-light border rounded-pill px-4 shadow-sm fw-bold" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-danger rounded-pill px-4 shadow-sm fw-bold" onclick="bootstrap.Modal.getInstance(document.getElementById('leadLossReasonModal'))?.hide();">
+                        تأكيد نقل المرحلة
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% if is_manager %}
+<!-- Assign Salesman Modal -->
+<div class="modal fade" id="assignModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header border-bottom px-4 pt-4 pb-3">
+                <h5 class="modal-title fw-bold">تعيين بائع</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="assignForm">
+                {% csrf_token %}
+                <div class="modal-body p-4">
+                    <label class="form-label fw-bold text-muted small">اختر البائع</label>
+                    <select name="agent_id" class="form-select rounded-3">
+                        <option value="">-- إزالة التعيين --</option>
+                        {% for agent in agents %}
+                        <option value="{{ agent.id }}" {% if lead.assigned_to.id == agent.id %}selected{% endif %}>{{ agent.get_full_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="modal-footer px-4 py-3 bg-light border-top-0 rounded-bottom-4">
+                    <button type="button" class="btn btn-light border rounded-pill px-4 shadow-sm fw-bold" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 shadow-sm fw-bold">حفظ</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block extra_js %}
@@ -445,54 +896,6 @@
 document.addEventListener('DOMContentLoaded', function() {
     const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '{{ csrf_token }}';
     const leadId = {{ lead.pk }};
-
-    // ===== HEADER STAGE DROPDOWN =====
-    const headerSelect = document.getElementById('headerStageSelect');
-    const lossModal = new bootstrap.Modal(document.getElementById('detailLossModal'));
-    let headerOriginalIdx = headerSelect.selectedIndex;
-
-    headerSelect.addEventListener('change', function() {
-        const opt = this.options[this.selectedIndex];
-        const isLost = opt.dataset.isLost === 'True';
-
-        if (isLost) {
-            document.getElementById('detailLossText').value = '';
-            lossModal.show();
-            return;
-        }
-
-        submitHeaderStage(this.value, '');
-    });
-
-    document.getElementById('detailLossSubmit').addEventListener('click', function() {
-        const reason = document.getElementById('detailLossText').value.trim();
-        if (!reason) { document.getElementById('detailLossText').classList.add('is-invalid'); return; }
-        submitHeaderStage(headerSelect.value, reason);
-        lossModal.hide();
-    });
-
-    document.getElementById('detailLossModal').addEventListener('hidden.bs.modal', function() {
-        if (!headerSelect.dataset.submitted) {
-            headerSelect.selectedIndex = headerOriginalIdx;
-        }
-        delete headerSelect.dataset.submitted;
-    });
-
-    function submitHeaderStage(stageId, lossReason) {
-        fetch(`/leads/${leadId}/inline-stage/`, {
-            method: 'POST',
-            headers: { 'X-CSRFToken': csrfToken, 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({ stage_id: stageId, loss_reason: lossReason }),
-        }).then(r => r.json()).then(data => {
-            if (data.ok) {
-                headerSelect.style.borderColor = data.stage_color;
-                headerSelect.style.color = data.stage_color;
-                headerSelect.dataset.submitted = 'true';
-                headerOriginalIdx = headerSelect.selectedIndex;
-                if (data.is_lost) window.location.reload();
-            }
-        });
-    }
 
     // ===== INLINE ACTIVITY QUICK ADD =====
     const actForm = document.getElementById('inlineActivityForm');
@@ -502,15 +905,66 @@ document.addEventListener('DOMContentLoaded', function() {
             const formData = new FormData(this);
             fetch(`/activities/quick-add/${leadId}/`, {
                 method: 'POST',
-                headers: { 'X-CSRFToken': csrfToken },
+                headers: { 
+                    'X-CSRFToken': csrfToken,
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
                 body: formData,
             }).then(r => r.text()).then(html => {
                 document.getElementById('activitiesList').innerHTML = html;
                 actForm.reset();
                 bootstrap.Collapse.getInstance(document.getElementById('quickActivityForm'))?.hide();
+                if (typeof initLeadActivityEvents === 'function') {
+                    initLeadActivityEvents();
+                }
+            }).catch(err => {
+                console.error(err);
+                alert('حدث خطأ أثناء حفظ النشاط.');
             });
+        });
+    }
+    // ===== ASSIGN SALESMAN AJAX =====
+    const assignForm = document.getElementById('assignForm');
+    if (assignForm) {
+        assignForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const formData = new FormData(this);
+            fetch(`/leads/${leadId}/assign/`, {
+                method: 'POST',
+                headers: { 
+                    'X-CSRFToken': csrfToken,
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: formData,
+            }).then(r => r.json()).then(data => {
+                if (data.status === 'ok') {
+                    document.getElementById('assignedToName').textContent = data.agent_name || 'غير مُعيّن';
+                    bootstrap.Modal.getInstance(document.getElementById('assignModal'))?.hide();
+                } else if (data.error) {
+                    alert(data.error);
+                }
+            }).catch(err => {
+                alert('حدث خطأ أثناء تعيين البائع.');
+            });
+        });
+    }
+
+    // ===== LOSS REASON MODAL =====
+    const lossModal = document.getElementById('leadLossReasonModal');
+    if (lossModal) {
+        lossModal.addEventListener('show.bs.modal', function(event) {
+            const button = event.relatedTarget;
+            if (button && button.dataset.stageId) {
+                const stageId = button.dataset.stageId;
+                const stageInput = document.getElementById('modalLossStageId');
+                if (stageInput) {
+                    stageInput.value = stageId;
+                }
+            }
         });
     }
 });
 </script>
+
+{% include 'activities/partials/_whatsapp_send_modal.html' %}
 {% endblock %}

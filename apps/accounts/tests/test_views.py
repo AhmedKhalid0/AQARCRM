@@ -69,3 +69,12 @@ class TestAccountsViews:
         response = auth_sales_client.get(reverse('user_update', kwargs={'pk': sales_user.profile.pk}))
         assert response.status_code == 302
         assert response.url == reverse('dashboard')
+
+    def test_dashboard_period_filters(self, auth_client):
+        for period in ['today', 'week', 'month', 'year', 'all']:
+            response = auth_client.get(f"{reverse('dashboard')}?period={period}")
+            assert response.status_code == 200
+            assert 'sales_volume' in response.context
+            assert 'collection_rate' in response.context
+            assert 'active_requests' in response.context
+            assert 'stage_data' in response.context

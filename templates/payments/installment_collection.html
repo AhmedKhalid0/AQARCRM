@@ -1,174 +1,524 @@
 {% extends "base.html" %}
-{% block title %}تحصيل الأقساط | AQAR CRM{% endblock %}
+{% load static humanize %}
+
+{% block title %}تحصيل الأقساط والمستحقات | AQAR CRM{% endblock %}
 
 {% block breadcrumb %}
-<span class="text-accent">تحصيل الأقساط</span>
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'invoice_list' %}" class="text-decoration-none">العقود والفواتير</a></li>
+        <li class="breadcrumb-item active" aria-current="page">تحصيل الأقساط</li>
+    </ol>
+</nav>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .kpi-card-modern {
+        background: #ffffff;
+        border-radius: 16px;
+        padding: 20px;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        position: relative;
+        overflow: hidden;
+    }
+    .kpi-card-modern:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(0,0,0,0.06);
+        border-color: #cbd5e1;
+    }
+    .kpi-icon-box {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.35rem;
+    }
+    .kpi-title {
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: #64748b;
+        margin-bottom: 4px;
+    }
+    .kpi-amount {
+        font-size: 1.45rem;
+        font-weight: 800;
+        color: #0f172a;
+        margin-bottom: 0;
+        line-height: 1.2;
+    }
+    
+    /* Quick Filter Pills */
+    .filter-pill {
+        border-radius: 50px;
+        padding: 0.35rem 0.95rem;
+        font-size: 0.82rem;
+        font-weight: 700;
+        text-decoration: none;
+        transition: all 0.15s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        color: #475569;
+    }
+    .filter-pill:hover {
+        background: #f1f5f9;
+        color: #0f172a;
+        border-color: #cbd5e1;
+    }
+    .filter-pill.active {
+        background: #2563eb;
+        color: #ffffff;
+        border-color: #2563eb;
+        box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+    }
+    
+    /* Table Styling */
+    .collection-table th {
+        background: #f8fafc;
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: #475569;
+        padding: 12px 16px;
+        border-bottom: 2px solid #e2e8f0;
+    }
+    .collection-table td {
+        padding: 14px 16px;
+        vertical-align: middle;
+        border-bottom: 1px solid #f1f5f9;
+    }
+    .collection-table tr:hover td {
+        background-color: #f8fafc;
+    }
+    .whatsapp-badge {
+        font-size: 0.65rem;
+        padding: 0.2rem 0.45rem;
+    }
+</style>
 {% endblock %}
 
 {% block content %}
-<!-- Tabs -->
-<div class="card mb-4">
-    <div class="card-body p-2">
-        <ul class="nav nav-pills">
-            <li class="nav-item">
-                <a class="nav-link {% if tab == 'overdue' %}active{% endif %}" href="?tab=overdue">
-                    <i class="bi bi-exclamation-triangle me-1"></i> متأخرة
-                    {% if overdue_count %}<span class="badge bg-danger ms-1">{{ overdue_count }}</span>{% endif %}
-                </a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link {% if tab == 'today' %}active{% endif %}" href="?tab=today">
-                    <i class="bi bi-calendar-check me-1"></i> اليوم
-                    {% if today_count %}<span class="badge bg-primary ms-1">{{ today_count }}</span>{% endif %}
-                </a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link {% if tab == 'week' %}active{% endif %}" href="?tab=week">
-                    <i class="bi bi-calendar-week me-1"></i> هذا الأسبوع
-                    {% if week_count %}<span class="badge bg-warning ms-1">{{ week_count }}</span>{% endif %}
-                </a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link {% if tab == 'upcoming' %}active{% endif %}" href="?tab=upcoming">
-                    <i class="bi bi-calendar-event me-1"></i> القادمة
-                </a>
-            </li>
-        </ul>
-    </div>
-</div>
-
-<!-- Installments Table -->
-<div class="card">
-    <div class="table-responsive">
-        <table class="table table-hover mb-0">
-            <thead>
-                <tr>
-                    <th>الفاتورة</th>
-                    <th>العميل</th>
-                    <th>المشروع / الوحدة</th>
-                    <th>القسط</th>
-                    <th>المبلغ</th>
-                    <th>الغرامات</th>
-                    <th>المدفوع</th>
-                    <th>المتبقي</th>
-                    <th>تاريخ الاستحقاق</th>
-                    <th>الحالة</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for inst in installments %}
-                <tr class="{% if inst.is_overdue %}table-danger{% endif %}">
-                    <td>
-                        <a href="{% url 'invoice_detail' pk=inst.invoice.pk %}" class="text-accent">
-                            {{ inst.invoice.invoice_number }}
-                        </a>
-                    </td>
-                    <td>
-                        {{ inst.invoice.lead.full_name }}
-                        {% include "partials/_contact_buttons.html" with phone=inst.invoice.lead.phone %}
-                    </td>
-                    <td>{{ inst.invoice.unit.project.name }} — {{ inst.invoice.unit.unit_number }}</td>
-                    <td>{{ inst.label }}</td>
-                    <td dir="ltr" class="text-end">{{ inst.amount|floatformat:0 }}</td>
-                    <td dir="ltr" class="text-end">
-                        {% if inst.penalty_amount %}
-                        <span class="text-danger fw-semibold">{{ inst.penalty_amount|floatformat:0 }}</span>
-                        {% else %}
-                        <span class="text-neutral-300">—</span>
-                        {% endif %}
-                    </td>
-                    <td dir="ltr" class="text-end text-success">{{ inst.paid_amount|floatformat:0 }}</td>
-                    <td dir="ltr" class="text-end text-danger fw-bold">{{ inst.total_remaining|floatformat:0 }}</td>
-                    <td>{{ inst.due_date|date:"Y/m/d" }}</td>
-                    <td>
-                        {% if inst.status == 'paid' %}
-                        <span class="badge bg-success">مدفوع</span>
-                        {% elif inst.status == 'partial' %}
-                        <span class="badge bg-warning">جزئي</span>
-                        {% elif inst.is_overdue %}
-                        <span class="badge bg-danger">متأخر</span>
-                        {% else %}
-                        <span class="badge bg-secondary">قيد الانتظار</span>
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if inst.status != 'paid' %}
-                        <button class="btn btn-sm btn-accent"
-                                onclick="openPayModal({{ inst.pk }}, '{{ inst.label }}', {{ inst.remaining }})">
-                            <i class="bi bi-cash-coin"></i> دفع
-                        </button>
-                        {% endif %}
-                    </td>
-                </tr>
-                {% empty %}
-                <tr>
-                    <td colspan="10" class="text-center text-neutral-400 py-5">
-                        <i class="bi bi-check-circle fs-1 d-block mb-2 text-success"></i>
-                        لا توجد أقساط في هذه الفئة.
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-
-    {% if page_obj.has_other_pages %}
-    <div class="card-footer d-flex justify-content-center">
-        <nav>
-            <ul class="pagination pagination-sm mb-0">
-                {% if page_obj.has_previous %}
-                <li class="page-item"><a class="page-link" href="?tab={{ tab }}&page={{ page_obj.previous_page_number }}">«</a></li>
-                {% endif %}
-                {% for num in page_obj.paginator.page_range %}
-                <li class="page-item {% if page_obj.number == num %}active{% endif %}">
-                    <a class="page-link" href="?tab={{ tab }}&page={{ num }}">{{ num }}</a>
-                </li>
-                {% endfor %}
-                {% if page_obj.has_next %}
-                <li class="page-item"><a class="page-link" href="?tab={{ tab }}&page={{ page_obj.next_page_number }}">»</a></li>
-                {% endif %}
-            </ul>
-        </nav>
-    </div>
-    {% endif %}
-</div>
-
-<!-- Payment Modal -->
-<div class="modal fade" id="payModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title"><i class="bi bi-cash-coin me-2"></i>تسجيل دفعة</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+<div class="container-fluid px-0 py-2">
+    <!-- Header -->
+    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+        <div class="d-flex align-items-center gap-3">
+            <span class="p-2 rounded-3 bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center shadow-sm" style="width:48px;height:48px;">
+                <i class="bi bi-cash-stack fs-3"></i>
+            </span>
+            <div>
+                <h1 class="h3 fw-bold mb-1 text-dark">تحصيل الأقساط والمستحقات</h1>
+                <p class="text-muted small mb-0">متابعة استحقاقات العقود، تحصيل الأقساط، وإرسال تذكيرات الواتساب الذكية للعملاء</p>
             </div>
-            <form id="payForm" method="POST" action="">
-                {% csrf_token %}
-                <div class="modal-body">
-                    <p class="text-neutral-400" id="payModalLabel"></p>
-                    {% for field in pay_form %}
-                    <div class="mb-3">
-                        <label class="form-label">{{ field.label }}</label>
-                        {{ field }}
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'invoice_list' %}" class="btn btn-outline-secondary rounded-pill px-4 py-2 fw-semibold shadow-sm d-inline-flex align-items-center gap-2">
+                <i class="bi bi-file-earmark-text"></i>
+                <span>قائمة العقود</span>
+            </a>
+            <a href="{% url 'invoice_create' %}" class="btn btn-primary rounded-pill px-4 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-2">
+                <i class="bi bi-plus-circle-fill"></i>
+                <span>+ إنشاء عقد جديد</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- KPIs Section -->
+    <div class="row g-3 mb-4">
+        <!-- KPI 1: Total Expected -->
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card-modern">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <div class="kpi-title">إجمالي المستحق (المفلتر)</div>
+                        <div class="kpi-amount" dir="ltr">{{ total_expected|intcomma }} <span class="fs-7 text-muted fw-normal">ج.م</span></div>
                     </div>
-                    {% endfor %}
+                    <div class="kpi-icon-box bg-primary-subtle text-primary">
+                        <i class="bi bi-wallet2"></i>
+                    </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-custom" data-bs-dismiss="modal">إلغاء</button>
-                    <button type="submit" class="btn btn-accent">تأكيد الدفع</button>
+            </div>
+        </div>
+
+        <!-- KPI 2: Overdue -->
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card-modern" style="border-right: 4px solid #ef4444;">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <div class="kpi-title text-danger">إجمالي المتأخرات</div>
+                        <div class="kpi-amount text-danger" dir="ltr">{{ overdue_amount|intcomma }} <span class="fs-7 text-danger fw-normal">ج.م</span></div>
+                    </div>
+                    <div class="kpi-icon-box bg-danger-subtle text-danger">
+                        <i class="bi bi-exclamation-octagon-fill"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- KPI 3: Due Today -->
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card-modern" style="border-right: 4px solid #f59e0b;">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <div class="kpi-title text-warning">مستحقات اليوم</div>
+                        <div class="kpi-amount text-warning" dir="ltr">{{ due_today_amount|intcomma }} <span class="fs-7 text-warning fw-normal">ج.م</span></div>
+                    </div>
+                    <div class="kpi-icon-box bg-warning-subtle text-warning">
+                        <i class="bi bi-calendar-event-fill"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- KPI 4: Due This Week -->
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card-modern" style="border-right: 4px solid #3b82f6;">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <div class="kpi-title text-primary">مستحقات خلال أسبوع</div>
+                        <div class="kpi-amount text-primary" dir="ltr">{{ due_week_amount|intcomma }} <span class="fs-7 text-primary fw-normal">ج.م</span></div>
+                    </div>
+                    <div class="kpi-icon-box bg-info-subtle text-info">
+                        <i class="bi bi-calendar-week-fill"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Status Filter Pills & Search Bar -->
+    <div class="card border-0 rounded-4 shadow-sm mb-4">
+        <div class="card-body p-3">
+            <form method="get" id="filterForm">
+                <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 flex-wrap">
+                    
+                    <!-- Search Input -->
+                    <div class="input-group rounded-pill border bg-light" style="max-width: 380px;">
+                        <span class="input-group-text bg-transparent border-0 text-muted ps-3">
+                            <i class="bi bi-search"></i>
+                        </span>
+                        {{ filter.form.search }}
+                        {% if request.GET.search %}
+                        <a href="{% url 'installment_collection' %}" class="btn btn-sm btn-link text-muted pe-3 text-decoration-none">
+                            <i class="bi bi-x-circle-fill"></i>
+                        </a>
+                        {% endif %}
+                    </div>
+
+                    <!-- Action Controls -->
+                    <div class="d-flex align-items-center gap-2 flex-wrap ms-md-auto">
+                        <button class="btn btn-outline-secondary rounded-pill px-3 py-2 fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#advancedFilters" aria-expanded="false" aria-controls="advancedFilters">
+                            <i class="bi bi-sliders me-1"></i> فلاتر متقدمة
+                        </button>
+                        <button type="submit" class="btn btn-primary rounded-pill px-4 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-1">
+                            <i class="bi bi-funnel-fill"></i>
+                            <span>تطبيق</span>
+                        </button>
+                        <a href="{% url 'installment_collection' %}" class="btn btn-light border rounded-pill px-3 py-2 text-secondary" title="إعادة ضبط الفلاتر">
+                            <i class="bi bi-arrow-clockwise"></i>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Advanced Filters (Collapsible) -->
+                <div class="collapse mt-3 pt-3 border-top" id="advancedFilters">
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold text-secondary mb-1">المشروع</label>
+                            {{ filter.form.project }}
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold text-secondary mb-1">حالة القسط</label>
+                            {{ filter.form.status }}
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold text-secondary mb-1">تاريخ الاستحقاق (من)</label>
+                            {{ filter.form.date_from }}
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold text-secondary mb-1">تاريخ الاستحقاق (إلى)</label>
+                            {{ filter.form.date_to }}
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Table Section -->
+    <div class="card border-0 rounded-4 shadow-sm overflow-hidden mb-4">
+        <div class="table-responsive">
+            <table class="table collection-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="text-secondary fw-bold">العقد / المشروع</th>
+                        <th class="text-secondary fw-bold">العميل</th>
+                        <th class="text-secondary fw-bold text-center">القسط</th>
+                        <th class="text-secondary fw-bold">تاريخ الاستحقاق</th>
+                        <th class="text-secondary fw-bold text-end">مبلغ القسط</th>
+                        <th class="text-secondary fw-bold text-end">المتبقي للسداد</th>
+                        <th class="text-secondary fw-bold text-center">الحالة</th>
+                        <th class="text-end fw-bold">الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for inst in installments %}
+                    <tr>
+                        <!-- Contract & Project -->
+                        <td>
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="p-2 rounded-3 bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center" style="width:38px;height:38px;">
+                                    <i class="bi bi-file-earmark-text-fill fs-5"></i>
+                                </div>
+                                <div>
+                                    <a href="{% url 'invoice_detail' pk=inst.invoice.pk %}" class="text-decoration-none fw-bold text-dark d-block">
+                                        {{ inst.invoice.invoice_number }}
+                                    </a>
+                                    <small class="text-muted">{{ inst.invoice.unit.project.name }} — {{ inst.invoice.unit.unit_number }}</small>
+                                </div>
+                            </div>
+                        </td>
+
+                        <!-- Client -->
+                        <td>
+                            <div class="fw-bold text-dark mb-1">{{ inst.invoice.lead.full_name }}</div>
+                            <div class="d-flex align-items-center gap-1">
+                                <a href="https://wa.me/{{ inst.invoice.lead.phone|cut:'+' }}" target="_blank" class="btn btn-sm py-0 px-2" style="background:#25D366;color:#fff;border-radius:6px;font-size:0.75rem;" title="واتساب">
+                                    <i class="bi bi-whatsapp"></i>
+                                </a>
+                                <a href="tel:{{ inst.invoice.lead.phone }}" class="btn btn-sm btn-light border py-0 px-2 text-primary" style="border-radius:6px;font-size:0.75rem;" title="اتصال">
+                                    <i class="bi bi-telephone"></i>
+                                </a>
+                                <span class="text-muted small" dir="ltr">{{ inst.invoice.lead.phone }}</span>
+                            </div>
+                        </td>
+
+                        <!-- Installment Label -->
+                        <td class="text-center">
+                            <span class="badge bg-light text-dark border px-3 py-1 fw-bold rounded-pill">{{ inst.label }}</span>
+                        </td>
+
+                        <!-- Due Date -->
+                        <td>
+                            <div class="fw-bold text-dark">{{ inst.due_date|date:"Y/m/d" }}</div>
+                            {% if inst.is_overdue and inst.status != 'paid' %}
+                                <span class="badge bg-danger-subtle text-danger fw-semibold px-2 py-1 rounded-pill mt-1" style="font-size:0.75rem;">
+                                    <i class="bi bi-exclamation-triangle-fill me-1"></i>متأخر
+                                </span>
+                            {% endif %}
+                        </td>
+
+                        <!-- Amount -->
+                        <td class="text-end" dir="ltr">
+                            <div class="fw-bold text-dark">{{ inst.amount|intcomma }}</div>
+                            {% if inst.penalty_amount > 0 %}
+                                <div class="small text-danger fw-semibold">+{{ inst.penalty_amount|intcomma }} غرامة</div>
+                            {% endif %}
+                        </td>
+
+                        <!-- Remaining -->
+                        <td class="text-end" dir="ltr">
+                            <span class="fw-bolder fs-6 {% if inst.total_remaining > 0 %}text-danger{% else %}text-success{% endif %}">
+                                {{ inst.total_remaining|intcomma }}
+                            </span>
+                        </td>
+
+                        <!-- Status Badge -->
+                        <td class="text-center">
+                            {% if inst.status == 'paid' %}
+                            <span class="badge bg-success-subtle text-success px-3 py-2 rounded-pill fw-bold">
+                                <i class="bi bi-check-circle-fill me-1"></i>مدفوع
+                            </span>
+                            {% elif inst.status == 'partial' %}
+                            <span class="badge bg-warning-subtle text-warning px-3 py-2 rounded-pill fw-bold">
+                                <i class="bi bi-pie-chart-fill me-1"></i>جزئي
+                            </span>
+                            {% elif inst.is_overdue %}
+                            <span class="badge bg-danger-subtle text-danger px-3 py-2 rounded-pill fw-bold">
+                                <i class="bi bi-clock-history me-1"></i>متأخر
+                            </span>
+                            {% else %}
+                            <span class="badge bg-secondary-subtle text-secondary px-3 py-2 rounded-pill fw-bold">
+                                <i class="bi bi-hourglass-split me-1"></i>قيد الانتظار
+                            </span>
+                            {% endif %}
+                        </td>
+
+                        <!-- Actions -->
+                        <td class="text-end">
+                            <div class="d-flex gap-2 justify-content-end align-items-center">
+                                {% if inst.status != 'paid' %}
+                                <!-- WhatsApp Reminder Button with Counter -->
+                                <div class="position-relative">
+                                    <a href="{{ inst.get_whatsapp_reminder_url }}" target="_blank" 
+                                       class="btn btn-sm btn-light text-success border shadow-sm rounded-circle p-2 whatsapp-btn d-inline-flex align-items-center justify-content-center"
+                                       style="width:36px;height:36px;"
+                                       data-id="{{ inst.pk }}" title="إرسال تذكير السداد عبر الواتساب">
+                                        <i class="bi bi-whatsapp fs-6"></i>
+                                    </a>
+                                    {% if inst.whatsapp_reminders_sent > 0 %}
+                                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-success shadow-sm whatsapp-badge" id="wa-badge-{{ inst.pk }}" title="تم الإرسال {{ inst.whatsapp_reminders_sent }} مرة">
+                                        {{ inst.whatsapp_reminders_sent }}
+                                    </span>
+                                    {% else %}
+                                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-success shadow-sm whatsapp-badge d-none" id="wa-badge-{{ inst.pk }}">
+                                        0
+                                    </span>
+                                    {% endif %}
+                                </div>
+                                
+                                <!-- Pay Button -->
+                                <button class="btn btn-sm btn-primary rounded-pill px-3 py-1 shadow-sm fw-bold d-inline-flex align-items-center gap-1"
+                                        onclick="openPayModal({{ inst.pk }}, '{{ inst.label }}', '{{ inst.total_remaining|stringformat:"s" }}')">
+                                    <i class="bi bi-cash-coin"></i>
+                                    <span>سداد</span>
+                                </button>
+                                {% else %}
+                                <span class="text-success small fw-bold"><i class="bi bi-check2-all me-1"></i>تم التحصيل</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" class="text-center py-5">
+                            <div class="p-4 text-muted">
+                                <i class="bi bi-check2-circle fs-1 text-success d-block mb-2"></i>
+                                <h6 class="fw-bold text-dark">لا توجد أقساط مطابقة في هذه الفئة</h6>
+                                <p class="small text-muted mb-0">جميع الأقساط مسددة أو لا تطابق شروط الفلتر الحالية</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if page_obj.has_other_pages %}
+        <div class="card-footer bg-white border-top py-3 d-flex justify-content-center">
+            <nav aria-label="تنقل الصفحات">
+                <ul class="pagination pagination-sm mb-0">
+                    {% if page_obj.has_previous %}
+                    <li class="page-item"><a class="page-link rounded-circle mx-1" href="?page={{ page_obj.previous_page_number }}">«</a></li>
+                    {% endif %}
+                    {% for num in page_obj.paginator.page_range %}
+                    <li class="page-item {% if page_obj.number == num %}active{% endif %}">
+                        <a class="page-link rounded-circle mx-1" href="?page={{ num }}">{{ num }}</a>
+                    </li>
+                    {% endfor %}
+                    {% if page_obj.has_next %}
+                    <li class="page-item"><a class="page-link rounded-circle mx-1" href="?page={{ page_obj.next_page_number }}">»</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Pay Installment Modal -->
+<div class="modal fade" id="payModal" tabindex="-1" aria-labelledby="payModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow-lg">
+            <div class="modal-header bg-primary text-white border-0 py-3">
+                <h5 class="modal-title fw-bold" id="payModalLabel">
+                    <i class="bi bi-cash-coin me-2"></i>تسجيل سداد وتحصيل قسط
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+            </div>
+            <form method="post" id="payForm" action="">
+                {% csrf_token %}
+                <div class="modal-body p-4">
+                    <div class="alert alert-info rounded-3 py-2 px-3 mb-3 d-flex align-items-center gap-2">
+                        <i class="bi bi-info-circle-fill fs-5"></i>
+                        <div>
+                            <span class="small d-block">الدفعة المستحقة: <strong id="modalInstLabel" class="text-dark"></strong></span>
+                            <span class="small d-block">المبلغ المتبقي: <strong id="modalInstRemaining" class="text-primary" dir="ltr"></strong> ج.م</span>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-secondary mb-1">المبلغ المسدد (ج.م) <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <input type="number" name="amount" id="id_pay_amount" class="form-control form-control-lg" step="0.01" required dir="ltr">
+                            <span class="input-group-text bg-light fw-bold text-muted">ج.م</span>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-secondary mb-1">طريقة الدفع <span class="text-danger">*</span></label>
+                            {{ pay_form.payment_method }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-secondary mb-1">تاريخ السداد <span class="text-danger">*</span></label>
+                            {{ pay_form.payment_date }}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-secondary mb-1">رقم الإيصال / مرجع التحويل</label>
+                        {{ pay_form.receipt_number }}
+                    </div>
+
+                    <div class="mb-0">
+                        <label class="form-label small fw-bold text-secondary mb-1">ملاحظات إضافية</label>
+                        {{ pay_form.notes }}
+                    </div>
+                </div>
+                <div class="modal-footer border-0 p-3 pt-0">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-5 fw-bold shadow-sm d-inline-flex align-items-center gap-2">
+                        <i class="bi bi-check-circle-fill"></i>
+                        <span>تأكيد تسجيل السداد</span>
+                    </button>
                 </div>
             </form>
         </div>
     </div>
 </div>
+{% endblock %}
 
+{% block extra_js %}
 <script>
-function openPayModal(instPk, label, remaining) {
-    document.getElementById('payForm').action = '/payments/installment/' + instPk + '/pay/';
-    document.getElementById('payModalLabel').textContent = label + ' — المتبقي: ' + remaining.toLocaleString() + ' ج.م';
-    document.getElementById('id_pay_amount').max = remaining;
+function openPayModal(instId, label, remaining) {
+    document.getElementById('payForm').action = '/contracts/installment/' + instId + '/pay/';
+    document.getElementById('modalInstLabel').textContent = label;
+    document.getElementById('modalInstRemaining').textContent = Number(remaining).toLocaleString();
     document.getElementById('id_pay_amount').value = remaining;
-    new bootstrap.Modal(document.getElementById('payModal')).show();
+    
+    const modal = new bootstrap.Modal(document.getElementById('payModal'));
+    modal.show();
 }
+
+// Track WhatsApp Reminder Clicks
+document.querySelectorAll('.whatsapp-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        const instId = this.dataset.id;
+        const badge = document.getElementById('wa-badge-' + instId);
+        
+        fetch('/contracts/installment/' + instId + '/whatsapp-sent/', {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}',
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.status === 'ok') {
+                if (badge) {
+                    badge.textContent = data.reminders_sent;
+                    badge.classList.remove('d-none');
+                }
+            }
+        });
+    });
+});
 </script>
 {% endblock %}

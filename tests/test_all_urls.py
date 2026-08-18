@@ -386,3 +386,34 @@ class TestPublicPages:
         c = Client()
         r = c.get(reverse('login'))
         assert r.status_code == 200
+
+    def test_broker_public_portal(self, test_data):
+        from apps.brokers.models import BrokerCompany
+        broker = BrokerCompany.objects.create(name='Test Broker', contact_person='Person', phone='0100000000')
+        c = Client()
+        r = c.get(reverse('broker_public_portal', kwargs={'token': broker.access_token}))
+        assert r.status_code == 200
+
+
+@pytest.mark.django_db
+class TestBrokerManagerURLs:
+    """Test Broker URLs for admin/manager."""
+
+    def test_broker_list(self, admin_client, test_data):
+        r = admin_client.get(reverse('broker_list'))
+        assert r.status_code == 200
+
+    def test_broker_create(self, admin_client, test_data):
+        r = admin_client.get(reverse('broker_create'))
+        assert r.status_code == 200
+
+    def test_broker_commission_list(self, admin_client, test_data):
+        r = admin_client.get(reverse('broker_commission_list'))
+        assert r.status_code == 200
+
+    def test_broker_detail(self, admin_client, test_data):
+        from apps.brokers.models import BrokerCompany
+        broker = BrokerCompany.objects.create(name='Test Broker 2', contact_person='Person 2', phone='0110000000')
+        r = admin_client.get(reverse('broker_detail', kwargs={'pk': broker.pk}))
+        assert r.status_code == 200
+

@@ -1,0 +1,395 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}المستهدفات البيعية (Sales Targets) | AQAR CRM{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard' %}" class="text-decoration-none">لوحة التحكم</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'commission_dashboard' %}" class="text-decoration-none">العمولات والمستهدفات</a></li>
+        <li class="breadcrumb-item active" aria-current="page">المستهدفات البيعية</li>
+    </ol>
+</nav>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .hero-target-banner {
+        background: linear-gradient(135deg, #0b132b 0%, #1c2541 45%, #1e40af 100%) !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        border-radius: 20px;
+        box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.28), 0 8px 12px -6px rgba(15, 23, 42, 0.2);
+        color: #ffffff !important;
+        position: relative;
+        overflow: hidden;
+    }
+    .hero-target-banner::before {
+        content: "";
+        position: absolute;
+        top: -50%;
+        left: -20%;
+        width: 60%;
+        height: 200%;
+        background: radial-gradient(circle, rgba(59, 130, 246, 0.18) 0%, transparent 70%);
+        pointer-events: none;
+    }
+    .hero-target-banner::after {
+        content: "";
+        position: absolute;
+        bottom: -50%;
+        right: -10%;
+        width: 50%;
+        height: 180%;
+        background: radial-gradient(circle, rgba(16, 185, 129, 0.14) 0%, transparent 70%);
+        pointer-events: none;
+    }
+    .hero-stat-card {
+        background: rgba(255, 255, 255, 0.07);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-radius: 16px;
+        padding: 1.25rem;
+        transition: all 0.2s ease;
+    }
+    .hero-stat-card:hover {
+        background: rgba(255, 255, 255, 0.11);
+        border-color: rgba(255, 255, 255, 0.25);
+        transform: translateY(-2px);
+    }
+    .hero-stat-title {
+        color: #94a3b8 !important;
+        font-size: 0.82rem;
+        font-weight: 700;
+        letter-spacing: 0.2px;
+        margin-bottom: 0.5rem;
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+    }
+    .hero-stat-value {
+        color: #ffffff !important;
+        font-weight: 800;
+        line-height: 1.1;
+        text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+    .hero-stat-sub {
+        color: #cbd5e1 !important;
+        font-size: 0.78rem;
+        margin-top: 0.4rem;
+    }
+    .target-progress-track {
+        background: rgba(255, 255, 255, 0.18);
+        height: 12px;
+        border-radius: 999px;
+        overflow: hidden;
+        position: relative;
+    }
+    .target-progress-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #10b981 0%, #34d399 50%, #fbbf24 100%);
+        transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+        box-shadow: 0 0 14px rgba(16, 185, 129, 0.6);
+    }
+    .target-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .target-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+        border-color: #cbd5e1;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0 py-2">
+    <!-- Header -->
+    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+        <div class="d-flex align-items-center gap-3">
+            <span class="p-2 rounded-3 bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center shadow-sm" style="width:48px;height:48px;">
+                <i class="bi bi-bullseye fs-3"></i>
+            </span>
+            <div>
+                <h1 class="h3 fw-bold mb-1 text-dark">المستهدفات البيعية (Sales Targets)</h1>
+                <p class="text-muted small mb-0">تحديد ومتابعة تارجت مسؤولي المبيعات بعدد البيعات والقيمة المالية ونسب الإنجاز اللحظية</p>
+            </div>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{% url 'commission_dashboard' %}" class="btn btn-light border rounded-pill px-3 py-2 fw-semibold text-secondary">
+                <i class="bi bi-trophy-fill me-1 text-warning"></i>لوحة الشرف
+            </a>
+            <a href="{% url 'sales_target_bulk_create' %}" class="btn btn-success rounded-pill px-4 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-2">
+                <i class="bi bi-people-fill"></i>
+                <span>تعيين تارجت جماعي للفريق</span>
+            </a>
+            <a href="{% url 'sales_target_create' %}" class="btn btn-primary rounded-pill px-4 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-2">
+                <i class="bi bi-plus-circle-fill"></i>
+                <span>تعيين تارجت فردي</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Messages -->
+    {% if messages %}
+    {% for msg in messages %}
+    <div class="alert alert-{{ msg.tags }} alert-dismissible fade show rounded-4 shadow-sm mb-4" role="alert">
+        <i class="bi bi-info-circle-fill me-2"></i>{{ msg }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    <!-- Company Overall Progress Banner -->
+    <div class="hero-target-banner mb-4 p-4">
+        <div class="position-relative" style="z-index: 2;">
+            <!-- Top Banner Header -->
+            <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4 pb-3 border-bottom border-white border-opacity-10">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="p-3 rounded-4 bg-white bg-opacity-10 border border-white border-opacity-20 d-flex align-items-center justify-content-center shadow-sm" style="width:52px;height:52px;">
+                        <i class="bi bi-graph-up-arrow fs-4 text-info"></i>
+                    </div>
+                    <div>
+                        <h4 class="fw-bold mb-1 text-white">إجمالي المستهدف البيعي للشركة</h4>
+                        <div class="text-white text-opacity-75 small">متابعة الأداء الإجمالي لفريق المبيعات خلال الشهر الحالي</div>
+                    </div>
+                </div>
+                <div>
+                    {% if company_pct >= 100 %}
+                    <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-50 px-3 py-2 rounded-pill fw-bold fs-6 d-inline-flex align-items-center gap-2 shadow-sm">
+                        <i class="bi bi-stars text-warning"></i>
+                        <span class="text-white">تم تحقيق المستهدف المطلوب 🏆</span>
+                    </span>
+                    {% elif company_pct >= 60 %}
+                    <span class="badge bg-info bg-opacity-25 text-info border border-info border-opacity-50 px-3 py-2 rounded-pill fw-bold fs-6 d-inline-flex align-items-center gap-2 shadow-sm">
+                        <i class="bi bi-lightning-charge-fill text-warning"></i>
+                        <span class="text-white">على مسار الإنجاز الممتاز 📈</span>
+                    </span>
+                    {% else %}
+                    <span class="badge bg-warning bg-opacity-25 text-warning border border-warning border-opacity-50 px-3 py-2 rounded-pill fw-bold fs-6 d-inline-flex align-items-center gap-2 shadow-sm">
+                        <i class="bi bi-clock-history"></i>
+                        <span class="text-white">جاري العمل على تحقيق المستهدف</span>
+                    </span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- 4 Stat Blocks Inside Hero -->
+            <div class="row g-3 mb-4">
+                <!-- Stat 1: Total Achieved Amount -->
+                <div class="col-12 col-md-3">
+                    <div class="hero-stat-card h-100">
+                        <div class="hero-stat-title">
+                            <i class="bi bi-cash-stack text-success"></i>
+                            <span>المحقق الفعلي حتى الآن</span>
+                        </div>
+                        <div class="d-flex align-items-baseline gap-2">
+                            <span class="fs-3 hero-stat-value text-white" dir="ltr">{{ total_achieved|floatformat:0|intcomma }}</span>
+                            <span class="small text-info fw-bold">ج.م</span>
+                        </div>
+                        <div class="hero-stat-sub d-flex align-items-center gap-1">
+                            <i class="bi bi-check-circle-fill text-success" style="font-size:0.75rem;"></i>
+                            <span>إجمالي المبيعات المؤكدة والمغلقة</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Stat 2: Total Target Amount -->
+                <div class="col-12 col-md-3">
+                    <div class="hero-stat-card h-100">
+                        <div class="hero-stat-title">
+                            <i class="bi bi-bullseye text-warning"></i>
+                            <span>المستهدف المالي المطلوب</span>
+                        </div>
+                        <div class="d-flex align-items-baseline gap-2">
+                            <span class="fs-3 hero-stat-value text-white" dir="ltr">{{ total_target|floatformat:0|intcomma }}</span>
+                            <span class="small text-warning fw-bold">ج.م</span>
+                        </div>
+                        <div class="hero-stat-sub d-flex align-items-center gap-1">
+                            <i class="bi bi-flag-fill text-warning" style="font-size:0.75rem;"></i>
+                            <span>مجموع مستهدفات مسؤولي المبيعات</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Stat 3: Total Units / Deals Target -->
+                <div class="col-12 col-md-3">
+                    <div class="hero-stat-card h-100">
+                        <div class="hero-stat-title">
+                            <i class="bi bi-houses-fill text-info"></i>
+                            <span>البيعات (الوحدات المغلقة)</span>
+                        </div>
+                        <div class="d-flex align-items-baseline gap-2">
+                            <span class="fs-3 hero-stat-value text-white" dir="ltr">{{ total_achieved_units }} / {{ total_target_units }}</span>
+                            <span class="small text-white text-opacity-75">بيعة</span>
+                        </div>
+                        <div class="hero-stat-sub">
+                            <span class="badge bg-white bg-opacity-10 text-info px-2 py-0 rounded-pill">إنجاز البيعات: {{ company_units_pct }}%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Stat 4: Achievement Percentage -->
+                <div class="col-12 col-md-3">
+                    <div class="hero-stat-card h-100">
+                        <div class="hero-stat-title">
+                            <i class="bi bi-pie-chart-fill text-warning"></i>
+                            <span>نسبة الإنجاز المالية</span>
+                        </div>
+                        <div class="d-flex align-items-baseline gap-2">
+                            <span class="fs-3 hero-stat-value {% if company_pct >= 100 %}text-success{% elif company_pct >= 50 %}text-warning{% else %}text-info{% endif %}" dir="ltr">
+                                {{ company_pct }}%
+                            </span>
+                        </div>
+                        <div class="hero-stat-sub">
+                            {% if total_target > 0 and total_achieved >= total_target %}
+                            <span class="text-success fw-bold"><i class="bi bi-arrow-up-circle-fill me-1"></i>تم تجاوز التارجت بنجاح</span>
+                            {% else %}
+                            <span class="text-white text-opacity-75">متبقي لتحقيق التارجت</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Progress Bar Section -->
+            <div class="p-3 rounded-4" style="background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(255, 255, 255, 0.1);">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-bold text-white text-opacity-90">مؤشر التقدم نحو الهدف المالي العام</span>
+                    <span class="small fw-bold text-warning" dir="ltr">{{ company_pct }}% مُنجز</span>
+                </div>
+                <div class="target-progress-track">
+                    <div class="target-progress-fill" style="width: {% if company_pct > 100 %}100{% else %}{{ company_pct }}{% endif %}%;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Targets List Table Card -->
+    <div class="card border-0 rounded-4 shadow-sm overflow-hidden mb-4">
+        <div class="card-header bg-white py-3 px-4 d-flex justify-content-between align-items-center border-bottom">
+            <div class="d-flex align-items-center gap-2">
+                <span class="p-2 rounded-3 bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center" style="width:34px;height:34px;">
+                    <i class="bi bi-people-fill"></i>
+                </span>
+                <h6 class="mb-0 fw-bold text-dark">قائمة مستهدفات مسؤولي المبيعات</h6>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{% url 'sales_target_bulk_create' %}" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-bold">
+                    <i class="bi bi-people-fill me-1"></i>تعديل / تعيين جماعي
+                </a>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            {% if targets %}
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead class="bg-light">
+                        <tr>
+                            <th class="ps-4">الموظف / مسؤول المبيعات</th>
+                            <th>الفترة</th>
+                            <th>تارجت البيعات (الوحدات)</th>
+                            <th>المستهدف المالي</th>
+                            <th>المحقق حتى الآن</th>
+                            <th style="min-width: 200px;">نسبة الإنجاز %</th>
+                            <th class="text-end pe-4">الإجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for t in targets %}
+                        <tr>
+                            <td class="ps-4">
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="avatar-circle rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center fw-bold" style="width: 36px; height: 36px; font-size: 0.85rem;">
+                                        {{ t.user.first_name|first|default:t.user.username|first|upper }}
+                                    </div>
+                                    <div>
+                                        <div class="fw-bold text-dark">{{ t.user.get_full_name|default:t.user.username }}</div>
+                                        <small class="text-muted">@{{ t.user.username }}</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge bg-light text-dark border px-2 py-1 rounded-pill small">
+                                    {{ t.get_period_type_display }}
+                                </span>
+                                <div class="text-muted" style="font-size:0.75rem;">{{ t.start_date|date:"Y/m/d" }} - {{ t.end_date|date:"Y/m/d" }}</div>
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge {% if t.achieved_units_count >= t.target_units_count %}bg-success-subtle text-success border border-success border-opacity-25{% else %}bg-light text-dark border{% endif %} px-2 py-1 rounded-pill fw-bold">
+                                        {{ t.achieved_units_count }} / {{ t.target_units_count }} بيعة
+                                    </span>
+                                </div>
+                                <div class="text-muted small mt-1" style="font-size: 0.75rem;">
+                                    متوسط: {{ t.avg_target_unit_price|floatformat:0|intcomma }} ج.م
+                                </div>
+                            </td>
+                            <td>
+                                <div class="fw-bold text-dark" dir="ltr">{{ t.target_amount|floatformat:0|intcomma }} <small class="text-muted">ج.م</small></div>
+                            </td>
+                            <td>
+                                <div class="fw-bold text-primary" dir="ltr">{{ t.achieved_amount|floatformat:0|intcomma }} <small class="text-muted">ج.م</small></div>
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center justify-content-between mb-1">
+                                    <span class="small fw-bold {% if t.achievement_percentage >= 100 %}text-success{% elif t.achievement_percentage >= 50 %}text-warning{% else %}text-muted{% endif %}">
+                                        {{ t.achievement_percentage }}%
+                                    </span>
+                                    {% if t.is_target_met %}
+                                    <span class="badge bg-success-subtle text-success small px-2 py-0 rounded-pill">تم تحقيق التارجت 🏆</span>
+                                    {% endif %}
+                                </div>
+                                <div class="progress rounded-pill" style="height: 8px;">
+                                    <div class="progress-bar {% if t.achievement_percentage >= 100 %}bg-success{% elif t.achievement_percentage >= 50 %}bg-warning{% else %}bg-primary{% endif %}" 
+                                         role="progressbar" 
+                                         style="width: {% if t.achievement_percentage > 100 %}100{% else %}{{ t.achievement_percentage }}{% endif %}%;">
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="text-end pe-4">
+                                <div class="d-flex justify-content-end gap-1">
+                                    <a href="{% url 'sales_target_edit' t.pk %}" class="btn btn-sm btn-light border rounded-pill px-3" title="تعديل">
+                                        <i class="bi bi-pencil-fill text-primary"></i>
+                                    </a>
+                                    <form method="POST" action="{% url 'sales_target_delete' t.pk %}" onsubmit="return confirm('هل تريد حذف هذا المستهدف؟')" style="display:inline;">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-light border rounded-pill px-3" title="حذف">
+                                            <i class="bi bi-trash-fill text-danger"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="p-5 text-center text-muted">
+                <i class="bi bi-bullseye fs-1 text-primary d-block mb-2 opacity-50"></i>
+                <h6 class="fw-bold text-dark">لا توجد مستهدفات بيعية مسجلة</h6>
+                <p class="small text-muted mb-3">يمكنك تعيين مستهدف جماعي لكافة مسؤولي المبيعات بضغطة زر واحدة أو إضافة مستهدف فردي.</p>
+                <div class="d-flex justify-content-center gap-2">
+                    <a href="{% url 'sales_target_bulk_create' %}" class="btn btn-success rounded-pill px-4 fw-bold">
+                        <i class="bi bi-people-fill me-1"></i>تعيين تارجت جماعي للفريق
+                    </a>
+                    <a href="{% url 'sales_target_create' %}" class="btn btn-outline-primary rounded-pill px-4 fw-bold">
+                        <i class="bi bi-plus-circle me-1"></i>تعيين فردي
+                    </a>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Pagination Navigation -->
+    {% include 'components/_pagination.html' %}
+</div>
+{% endblock %}

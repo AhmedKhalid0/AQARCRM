@@ -73,3 +73,11 @@ dump.rdb
 # Backup files
 *.bak
 *.backup
+backups/
+*.zip
+
+# Temporary test exports
+*.pdf
+cairo_test_render.png
+full_cairo_quotation.png
+

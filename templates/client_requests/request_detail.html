@@ -1,153 +1,700 @@
 {% extends 'base.html' %}
-{% block title %}طلب {{ req.lead.full_name }}{% endblock %}
+{% block title %}طلب {{ req.lead.full_name }} | {{ req.status.name_ar }}{% endblock %}
+
 {% block breadcrumb %}
-<a href="{% url 'request_list' %}">طلبات العملاء</a>
-<i class="bi bi-chevron-left mx-1" style="font-size:0.8em;color:var(--neutral-400);"></i>
-<span class="text-accent">{{ req.lead.full_name }}</span>
+<a href="{% url 'request_list' %}" class="text-decoration-none text-muted">طلبات العملاء</a>
+<i class="bi bi-chevron-left mx-2 text-muted small"></i>
+<span class="fw-bold text-primary">{{ req.lead.full_name }}</span>
 {% endblock %}
 
 {% block content %}
-<div class="page-header">
+<!-- Page Header -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
-        <h1 class="page-header__title">طلب {{ req.lead.full_name }}</h1>
-        <p class="page-header__subtitle">
-            <span class="badge" style="background:{{ req.status.color }};color:#fff;">{{ req.status.name_ar }}</span>
-            <span class="text-neutral-500 ms-2">{{ req.created_at|date:"Y/m/d H:i" }}</span>
-        </p>
+        <div class="d-flex align-items-center gap-2 mb-1">
+            <h2 class="fw-bolder mb-0">طلب: {{ req.lead.full_name }}</h2>
+            <span class="badge rounded-pill px-3 py-2 fw-bold" style="background:{{ req.status.color }};color:#fff;font-size:0.85rem;">
+                {{ req.status.name_ar }}
+            </span>
+            {% if req.is_closed_won %}
+            <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-3 py-2 fw-bold">
+                <i class="bi bi-check-circle-fill me-1"></i>تم التعاقد
+            </span>
+            {% elif req.is_closed_lost %}
+            <span class="badge bg-secondary bg-opacity-10 text-secondary rounded-pill px-3 py-2 fw-bold">
+                <i class="bi bi-x-circle-fill me-1"></i>ملغى / لم يتم التوفيق
+            </span>
+            {% endif %}
+        </div>
+        <div class="text-muted small">
+            <i class="bi bi-calendar3 me-1"></i>أضيف بتاريخ {{ req.created_at|date:"Y/m/d H:i" }}
+            {% if req.created_by %}
+            <span class="mx-2">•</span>
+            <i class="bi bi-person me-1"></i>بواسطة: {{ req.created_by.get_full_name|default:req.created_by.username }}
+            {% endif %}
+        </div>
     </div>
-    <div class="page-header__actions">
-        <a href="{% url 'request_update' req.pk %}" class="btn btn-outline-custom">
-            <i class="bi bi-pencil me-1"></i>تعديل الطلب
+    
+    <!-- Action Buttons -->
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'lead_detail' req.lead.pk %}" class="btn btn-outline-primary rounded-pill px-3 shadow-sm fw-bold">
+            <i class="bi bi-person-badge me-1"></i>ملف العميل
         </a>
-        <a href="{% url 'lead_detail' req.lead.pk %}" class="btn btn-primary-custom">
-            <i class="bi bi-person me-1"></i>ملف العميل
+        <a href="{% url 'request_update' req.pk %}" class="btn btn-light border rounded-pill px-3 shadow-sm fw-bold">
+            <i class="bi bi-pencil me-1 text-muted"></i>تعديل المواصفات
         </a>
+        
+        {% if req.is_active %}
+        <div class="dropdown">
+            <button class="btn btn-success rounded-pill px-4 shadow-sm fw-bold dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                <i class="bi bi-check-all me-1"></i>تقفيل الطلب
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 rounded-4 p-2">
+                <li>
+                    <button class="dropdown-item py-2 rounded-3 text-success fw-bold" data-bs-toggle="modal" data-bs-target="#closeWonModal">
+                        <i class="bi bi-trophy-fill me-2 text-success"></i>إتمام الصفقة والتعاقد (Won)
+                    </button>
+                </li>
+                <li><hr class="dropdown-divider"></li>
+                <li>
+                    <button class="dropdown-item py-2 rounded-3 text-danger fw-bold" data-bs-toggle="modal" data-bs-target="#closeLostModal">
+                        <i class="bi bi-x-octagon me-2 text-danger"></i>إغلاق كـ غير متاح / ملغى (Lost)
+                    </button>
+                </li>
+            </ul>
+        </div>
+        {% endif %}
+        
+        <div class="dropdown">
+            <button class="btn btn-light border rounded-circle shadow-sm" type="button" data-bs-toggle="dropdown" style="width:38px;height:38px;padding:0;">
+                <i class="bi bi-three-dots-vertical"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 rounded-4">
+                <li>
+                    <a class="dropdown-item text-danger" href="{% url 'request_delete' req.pk %}">
+                        <i class="bi bi-trash me-2"></i>حذف الطلب
+                    </a>
+                </li>
+            </ul>
+        </div>
     </div>
 </div>
 
-<div class="row g-4 mb-4">
-    <!-- Request Details -->
-    <div class="col-lg-5">
-        <div class="card h-100">
-            <div class="card-header">
-                <h6 class="mb-0"><i class="bi bi-clipboard-data me-2"></i>تفاصيل الطلب</h6>
-            </div>
-            <div class="card-body">
-                <table class="table table-sm mb-0">
-                    <tr>
-                        <td class="text-neutral-400" style="width:40%;">العميل</td>
-                        <td><a href="{% url 'lead_detail' req.lead.pk %}" class="fw-semibold">{{ req.lead.full_name }}</a></td>
-                    </tr>
-                    <tr>
-                        <td class="text-neutral-400">الوصف</td>
-                        <td>{{ req.description }}</td>
-                    </tr>
-                    <tr>
-                        <td class="text-neutral-400">نوع الوحدة</td>
-                        <td>{{ req.preferred_unit_type.name_ar|default:"غير محدد" }}</td>
-                    </tr>
-                    <tr>
-                        <td class="text-neutral-400">الميزانية</td>
-                        <td dir="ltr" class="text-end">
-                            {% if req.budget_min or req.budget_max %}
-                            {{ req.budget_min|default:0|floatformat:0 }} - {{ req.budget_max|default:"∞"|floatformat:0 }} ج.م
-                            {% else %}غير محددة{% endif %}
-                        </td>
-                    </tr>
-                    <tr>
-                        <td class="text-neutral-400">المساحة</td>
-                        <td>
-                            {% if req.preferred_area_min or req.preferred_area_max %}
-                            {{ req.preferred_area_min|default:0|floatformat:0 }} - {{ req.preferred_area_max|default:"∞"|floatformat:0 }} م²
-                            {% else %}غير محددة{% endif %}
-                        </td>
-                    </tr>
-                    <tr>
-                        <td class="text-neutral-400">غرف النوم</td>
-                        <td>{{ req.preferred_bedrooms|default:"غير محدد" }}</td>
-                    </tr>
-                    <tr>
-                        <td class="text-neutral-400">الموقع المفضل</td>
-                        <td>{{ req.preferred_location|default:"غير محدد" }}</td>
-                    </tr>
-                    {% if req.notes %}
-                    <tr>
-                        <td class="text-neutral-400">ملاحظات</td>
-                        <td>{{ req.notes }}</td>
-                    </tr>
-                    {% endif %}
-                    <tr>
-                        <td class="text-neutral-400">بواسطة</td>
-                        <td>{{ req.created_by.get_full_name|default:req.created_by.username }}</td>
-                    </tr>
-                </table>
+<!-- Interactive Lifecycle / Stage Pipeline Bar -->
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="fw-bolder mb-0"><i class="bi bi-diagram-3 me-2 text-primary"></i>دورة حياة الطلب ومرحلة المتابعة</h6>
+            <span class="text-muted small">انقر على أي مرحلة للتحديث المباشر</span>
+        </div>
+        
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            {% for s in all_statuses %}
+            <a href="{% url 'request_change_status' req.pk s.pk %}" 
+               class="btn btn-sm rounded-pill px-3 py-2 fw-bold text-decoration-none d-flex align-items-center gap-1 transition-all"
+               style="{% if req.status.id == s.id %}background:{{ s.color }};color:#fff;box-shadow:0 4px 12px {{ s.color }}40;{% else %}background:#f8fafc;color:#64748b;border:1px solid #e2e8f0;{% endif %}">
+                {% if req.status.id == s.id %}
+                <i class="bi bi-check-circle-fill"></i>
+                {% else %}
+                <span class="rounded-circle" style="width:8px;height:8px;background:{{ s.color }};display:inline-block;"></span>
+                {% endif %}
+                <span>{{ s.name_ar }}</span>
+            </a>
+            {% if not forloop.last %}
+            <i class="bi bi-chevron-left text-muted opacity-50 small d-none d-md-inline"></i>
+            {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- Closed Alert Banners -->
+{% if req.is_closed_won %}
+<div class="alert alert-success border-0 shadow-sm rounded-4 p-4 mb-4 d-flex align-items-center justify-content-between flex-wrap gap-3">
+    <div class="d-flex align-items-center gap-3">
+        <div class="rounded-circle bg-success text-white p-3 d-flex align-items-center justify-content-center" style="width:48px;height:48px;">
+            <i class="bi bi-trophy fs-4"></i>
+        </div>
+        <div>
+            <h5 class="fw-bolder mb-1 text-success">تم التعاقد وإغلاق الطلب بنجاح!</h5>
+            <div class="text-muted small">
+                {% if req.selected_unit %}
+                تم التعاقد على الوحدة <strong>{{ req.selected_unit.unit_number }}</strong> بمشروع <strong>{{ req.selected_unit.project.name }}</strong>
+                {% endif %}
+                {% if req.closed_at %} • تاريخ الإغلاق: {{ req.closed_at|date:"Y/m/d H:i" }}{% endif %}
+                {% if req.closed_by %} • بواسطة: {{ req.closed_by.get_full_name|default:req.closed_by.username }}{% endif %}
             </div>
         </div>
     </div>
+    {% if req.invoice %}
+    <a href="{% url 'invoice_detail' req.invoice.pk %}" class="btn btn-success rounded-pill px-4 shadow-sm fw-bold">
+        <i class="bi bi-receipt me-1"></i>عرض الفاتورة والعقد #{{ req.invoice.invoice_number }}
+    </a>
+    {% elif req.selected_unit %}
+    <a href="{% url 'invoice_create' %}?lead={{ req.lead.pk }}&unit={{ req.selected_unit.pk }}&price={{ req.selected_unit.price }}&request={{ req.pk }}" 
+       class="btn btn-success rounded-pill px-4 shadow-sm fw-bold">
+        <i class="bi bi-plus-circle me-1"></i>إنشاء الفاتورة والعقد الآن
+    </a>
+    {% endif %}
+</div>
+{% elif req.is_closed_lost %}
+<div class="alert alert-secondary border-0 shadow-sm rounded-4 p-4 mb-4 d-flex align-items-center gap-3">
+    <div class="rounded-circle bg-secondary text-white p-3 d-flex align-items-center justify-content-center" style="width:48px;height:48px;">
+        <i class="bi bi-x-circle fs-4"></i>
+    </div>
+    <div>
+        <h5 class="fw-bolder mb-1 text-dark">تم إغلاق الطلب (لم يتم الاتفاق)</h5>
+        <div class="text-muted small">
+            <strong>سبب الإلغاء:</strong> {{ req.cancellation_reason|default:"غير محدد" }}
+            {% if req.cancellation_notes %} • <strong>تفاصيل:</strong> {{ req.cancellation_notes }}{% endif %}
+            {% if req.closed_at %} • تاريخ الإغلاق: {{ req.closed_at|date:"Y/m/d H:i" }}{% endif %}
+        </div>
+    </div>
+</div>
+{% endif %}
 
-    <!-- Matched Units Summary -->
-    <div class="col-lg-7">
-        <div class="card h-100">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <h6 class="mb-0">
-                    <i class="bi bi-check2-square me-2"></i>الوحدات المتطابقة
-                    <span class="badge {% if matched_count > 0 %}bg-success{% else %}bg-secondary{% endif %} ms-2">{{ matched_count }}</span>
-                </h6>
-            </div>
-            <div class="card-body p-0">
-                {% if matched_units %}
-                <div class="table-responsive">
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th>الوحدة</th>
-                            <th>المشروع</th>
-                            <th>النوع</th>
-                            <th>المساحة</th>
-                            <th>الغرف</th>
-                            <th>السعر</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for unit in matched_units %}
-                        <tr>
-                            <td class="fw-semibold">{{ unit.unit_number }}</td>
-                            <td>
-                                <a href="{% url 'project_detail' unit.project.pk %}">{{ unit.project.name }}</a>
-                            </td>
-                            <td>{{ unit.unit_type.name_ar }}</td>
-                            <td>{{ unit.area }} م²</td>
-                            <td>{{ unit.bedrooms }}</td>
-                            <td dir="ltr" class="text-end fw-bold">{{ unit.price|floatformat:0 }}</td>
-                            <td>
-                                <div class="d-flex gap-1">
-                                    <a href="{% url 'unit_detail' unit.pk %}" class="btn btn-sm btn-outline-custom" title="عرض الوحدة">
-                                        <i class="bi bi-eye"></i>
-                                    </a>
-                                    <a href="{% url 'invoice_create' %}?lead={{ req.lead.pk }}&unit={{ unit.pk }}&price={{ unit.price }}" 
-                                       class="btn btn-sm btn-accent" title="إنشاء فاتورة">
-                                        <i class="bi bi-receipt"></i>
-                                    </a>
-                                </div>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+<div class="row g-4">
+    <!-- Left Column: Specs & Client Details -->
+    <div class="col-lg-4">
+        <!-- Request Specs Card -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-body p-4">
+                <h5 class="fw-bolder mb-4"><i class="bi bi-clipboard2-check me-2 text-primary"></i>مواصفات وتفضيلات الطلب</h5>
+                
+                <div class="p-3 rounded-4 bg-light mb-4">
+                    <div class="text-muted small fw-bold mb-1">وصف الطلب المطلوب</div>
+                    <div class="fw-semibold text-dark">{{ req.description|linebreaksbr }}</div>
                 </div>
-                {% else %}
-                <div class="text-center text-neutral-400 py-5">
-                    <i class="bi bi-search fs-1 d-block mb-2"></i>
-                    <h6>لا توجد وحدات متطابقة حالياً</h6>
-                    <p style="font-size:var(--fs-sm);">لم نجد وحدات متاحة تطابق معايير هذا الطلب.<br>جرب تعديل الطلب لتوسيع معايير البحث.</p>
-                    <a href="{% url 'request_update' req.pk %}" class="btn btn-outline-custom btn-sm mt-2">
-                        <i class="bi bi-pencil me-1"></i>تعديل المعايير
-                    </a>
+
+                <div class="d-flex flex-column gap-3">
+                    <div class="d-flex justify-content-between align-items-center pb-2 border-bottom">
+                        <span class="text-muted small"><i class="bi bi-houses me-2"></i>نوع الوحدة</span>
+                        <span class="fw-bold">{{ req.preferred_unit_type.name_ar|default:"أي نوع" }}</span>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center pb-2 border-bottom">
+                        <span class="text-muted small"><i class="bi bi-cash-stack me-2"></i>الميزانية المقترحة</span>
+                        <span class="fw-bold text-success" dir="ltr">
+                            {% if req.budget_min or req.budget_max %}
+                            {{ req.budget_min|default:0|floatformat:0 }} - {{ req.budget_max|default:"∞"|floatformat:0 }} ج.م
+                            {% else %}غير محددة{% endif %}
+                        </span>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center pb-2 border-bottom">
+                        <span class="text-muted small"><i class="bi bi-aspect-ratio me-2"></i>المساحة المطلوبة</span>
+                        <span class="fw-bold" dir="ltr">
+                            {% if req.preferred_area_min or req.preferred_area_max %}
+                            {{ req.preferred_area_min|default:0|floatformat:0 }} - {{ req.preferred_area_max|default:"∞"|floatformat:0 }} م²
+                            {% else %}غير محددة{% endif %}
+                        </span>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center pb-2 border-bottom">
+                        <span class="text-muted small"><i class="bi bi-door-open me-2"></i>عدد الغرف</span>
+                        <span class="fw-bold">{{ req.preferred_bedrooms|default:"غير محدد" }}</span>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center pb-2 border-bottom">
+                        <span class="text-muted small"><i class="bi bi-geo-alt me-2"></i>المنطقة / الموقع</span>
+                        <span class="fw-bold">{{ req.preferred_location|default:"أي موقع" }}</span>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center pb-2 border-bottom">
+                        <span class="text-muted small"><i class="bi bi-building me-2"></i>المشروع المفضل</span>
+                        <span class="fw-bold">{{ req.preferred_project.name|default:"غير محدد" }}</span>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center pb-2 border-bottom">
+                        <span class="text-muted small"><i class="bi bi-key me-2"></i>حالة الاستلام</span>
+                        <span class="fw-bold">{{ req.get_delivery_type_display }}</span>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="text-muted small"><i class="bi bi-credit-card me-2"></i>طريقة الدفع</span>
+                        <span class="fw-bold">{{ req.get_payment_method_preference_display }}</span>
+                    </div>
+                </div>
+
+                {% if req.notes %}
+                <div class="mt-4 pt-3 border-top">
+                    <div class="text-muted small fw-bold mb-1">ملاحظات داخلية:</div>
+                    <div class="small text-secondary bg-light p-3 rounded-3">{{ req.notes|linebreaksbr }}</div>
                 </div>
                 {% endif %}
             </div>
         </div>
+
+        <!-- Client Quick Contact Card -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-body p-4">
+                <h5 class="fw-bolder mb-3"><i class="bi bi-person-lines-fill me-2 text-primary"></i>بيانات العميل</h5>
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <div class="rounded-circle bg-primary bg-opacity-10 text-primary p-3 fw-bold fs-5" style="width:50px;height:50px;display:flex;align-items:center;justify-content:center;">
+                        {{ req.lead.full_name|slice:":1" }}
+                    </div>
+                    <div>
+                        <h6 class="fw-bolder mb-0"><a href="{% url 'lead_detail' req.lead.pk %}" class="text-decoration-none text-dark">{{ req.lead.full_name }}</a></h6>
+                        <div class="text-muted small">المرحلة: <span class="badge bg-light text-dark border">{{ req.lead.current_stage.name_ar }}</span></div>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-column gap-2 mb-3">
+                    <div class="d-flex align-items-center justify-content-between p-2 bg-light rounded-3">
+                        <span class="text-muted small"><i class="bi bi-telephone me-1"></i>الهاتف</span>
+                        <span class="fw-bold" dir="ltr"><a href="tel:{{ req.lead.phone }}" class="text-decoration-none text-dark">{{ req.lead.phone }}</a></span>
+                    </div>
+                    {% if req.lead.email %}
+                    <div class="d-flex align-items-center justify-content-between p-2 bg-light rounded-3">
+                        <span class="text-muted small"><i class="bi bi-envelope me-1"></i>البريد</span>
+                        <span class="fw-bold" dir="ltr"><a href="mailto:{{ req.lead.email }}" class="text-decoration-none text-dark">{{ req.lead.email }}</a></span>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="d-flex gap-2">
+                    <a href="tel:{{ req.lead.phone }}" class="btn btn-outline-primary btn-sm flex-fill rounded-pill py-2 fw-bold">
+                        <i class="bi bi-telephone me-1"></i>اتصال
+                    </a>
+                    <a href="https://wa.me/{{ req.lead.phone|cut:'+'|cut:' ' }}" target="_blank" class="btn btn-outline-success btn-sm flex-fill rounded-pill py-2 fw-bold">
+                        <i class="bi bi-whatsapp me-1"></i>واتساب
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Matched Units & Proposals -->
+    <div class="col-lg-8">
+        
+        <!-- Tabs for Matched Units vs Proposed Units -->
+        <ul class="nav nav-pills custom-nav-pills gap-2 mb-4" id="requestTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active rounded-pill px-4 fw-bold shadow-sm" id="matched-tab" data-bs-toggle="tab" data-bs-target="#matched-pane" type="button" role="tab">
+                    <i class="bi bi-stars me-2 text-warning"></i>الوحدات المتطابقة تلقائياً
+                    <span class="badge bg-primary rounded-pill ms-2">{{ matched_count }}</span>
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link rounded-pill px-4 fw-bold shadow-sm" id="proposed-tab" data-bs-toggle="tab" data-bs-target="#proposed-pane" type="button" role="tab">
+                    <i class="bi bi-send-check me-2 text-info"></i>العروض المرشحة للعميل
+                    <span class="badge bg-secondary rounded-pill ms-2">{{ proposals.count }}</span>
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link rounded-pill px-4 fw-bold shadow-sm" id="activities-tab" data-bs-toggle="tab" data-bs-target="#activities-pane" type="button" role="tab">
+                    <i class="bi bi-calendar-event me-2 text-success"></i>المعاينات والأنشطة
+                    <span class="badge bg-light text-dark border rounded-pill ms-2">{{ activities.count }}</span>
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content" id="requestTabsContent">
+            
+            <!-- ══ Tab 1: Matched Units ══ -->
+            <div class="tab-pane fade show active" id="matched-pane" role="tabpanel">
+                {% if matched_units %}
+                <div class="d-flex flex-column gap-3">
+                    {% for unit in matched_units %}
+                    <div class="card border-0 shadow-sm rounded-4 p-4 transition-hover">
+                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="rounded-4 bg-primary bg-opacity-10 text-primary p-3 text-center" style="min-width:65px;">
+                                    <div class="text-muted" style="font-size:0.7rem;">وحدة رقم</div>
+                                    <div class="fw-bolder fs-5">{{ unit.unit_number }}</div>
+                                </div>
+                                <div>
+                                    <h5 class="fw-bolder mb-1">
+                                        <a href="{% url 'unit_detail' unit.pk %}" class="text-decoration-none text-dark">{{ unit.unit_type.name_ar }} - {{ unit.project.name }}</a>
+                                    </h5>
+                                    <div class="text-muted small">
+                                        <i class="bi bi-geo-alt me-1 text-danger"></i>{{ unit.project.location|default:"الموقع غير محدد" }}
+                                        <span class="mx-2">•</span>
+                                        <span class="badge bg-light text-dark border">{{ unit.status.name_ar }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Match Score Badge -->
+                            <div class="text-end">
+                                <div class="d-flex align-items-center justify-content-end gap-2 mb-1">
+                                    <span class="fw-bolder fs-5 text-success">{{ unit.match_score }}%</span>
+                                    <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2 py-1 small fw-bold">نسبة التطابق</span>
+                                </div>
+                                <div class="progress" style="height: 6px; width: 120px;">
+                                    <div class="progress-bar bg-success" role="progressbar" style="width: {{ unit.match_score }}%"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Unit Specs Grid -->
+                        <div class="row g-2 mb-3 bg-light p-3 rounded-4">
+                            <div class="col-6 col-md-3">
+                                <div class="text-muted small">السعر الإجمالي</div>
+                                <div class="fw-bolder text-primary fs-6" dir="ltr">{{ unit.price|floatformat:0 }} ج.م</div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="text-muted small">المساحة</div>
+                                <div class="fw-bold fs-6">{{ unit.area }} م²</div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="text-muted small">غرف النوم</div>
+                                <div class="fw-bold fs-6">{{ unit.bedrooms|default:"—" }}</div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="text-muted small">الحمامات / الطابق</div>
+                                <div class="fw-bold fs-6">{{ unit.bathrooms|default:1 }} / الطابق {{ unit.floor|default:0 }}</div>
+                            </div>
+                        </div>
+
+                        <!-- Match Reasons Tags -->
+                        {% if unit.match_reasons %}
+                        <div class="d-flex flex-wrap gap-1 mb-3">
+                            {% for reason in unit.match_reasons %}
+                            <span class="badge bg-light text-muted border rounded-pill px-2 py-1" style="font-size:0.75rem;">
+                                <i class="bi bi-check2 text-success me-1"></i>{{ reason }}
+                            </span>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+
+                        <!-- Unit Action CTAs -->
+                        <div class="d-flex flex-wrap justify-content-between align-items-center pt-3 border-top gap-2">
+                            <div class="d-flex gap-2">
+                                <a href="{% url 'unit_detail' unit.pk %}" class="btn btn-sm btn-light border rounded-pill px-3 fw-bold">
+                                    <i class="bi bi-eye me-1"></i>تفاصيل الوحدة
+                                </a>
+                                <a href="{% url 'unit_quotation_builder' unit.pk %}?lead={{ req.lead.pk }}" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold">
+                                    <i class="bi bi-file-earmark-pdf-fill me-1"></i>عرض سعر PDF
+                                </a>
+                                <a href="{{ unit.whatsapp_url }}" target="_blank" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-bold">
+                                    <i class="bi bi-whatsapp me-1"></i>مشاركة مع العميل
+                                </a>
+                            </div>
+
+                            <div class="d-flex gap-2">
+                                <!-- Propose / Shortlist Button -->
+                                {% if unit.is_already_proposed %}
+                                <span class="badge bg-info bg-opacity-10 text-info rounded-pill px-3 py-2 fw-bold d-flex align-items-center">
+                                    <i class="bi bi-check2-circle me-1"></i>تم ترشيحها للعميل
+                                </span>
+                                {% else %}
+                                <form method="post" action="{% url 'request_propose_unit' req.pk unit.pk %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold">
+                                        <i class="bi bi-send-plus me-1"></i>إضافة للعروض المرشحة
+                                    </button>
+                                </form>
+                                {% endif %}
+
+                                <!-- Schedule Viewing Button -->
+                                <button type="button" class="btn btn-sm btn-warning bg-opacity-10 text-dark border-warning rounded-pill px-3 fw-bold" 
+                                        data-bs-toggle="modal" data-bs-target="#scheduleViewingModal" data-unit-id="{{ unit.pk }}" data-unit-title="{{ unit.unit_number }} ({{ unit.project.name }})">
+                                    <i class="bi bi-calendar-plus me-1"></i>جدولة معاينة
+                                </button>
+
+                                <!-- Direct Won / Close Deal Button -->
+                                {% if req.is_active %}
+                                <a href="{% url 'invoice_create' %}?lead={{ req.lead.pk }}&unit={{ unit.pk }}&price={{ unit.price }}&request={{ req.pk }}" 
+                                   class="btn btn-sm btn-success rounded-pill px-3 fw-bold shadow-sm" title="حجز فوري وإنشاء عقد">
+                                    <i class="bi bi-receipt me-1"></i>حجز وتعاقد
+                                </a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="card border-0 shadow-sm rounded-4 p-5 text-center">
+                    <div class="rounded-circle bg-light text-muted p-4 mx-auto mb-3" style="width:80px;height:80px;display:flex;align-items:center;justify-content:center;">
+                        <i class="bi bi-search fs-1"></i>
+                    </div>
+                    <h5 class="fw-bolder mb-2">لا توجد وحدات متطابقة حالياً</h5>
+                    <p class="text-muted small mb-4">لم نجد وحدات متاحة في المخزون تطابق معايير وميزانية هذا الطلب بدقة.<br>يمكنك تعديل معايير الطلب لتوسيع نطاق البحث.</p>
+                    <div>
+                        <a href="{% url 'request_update' req.pk %}" class="btn btn-outline-primary rounded-pill px-4 fw-bold">
+                            <i class="bi bi-pencil me-1"></i>تعديل معايير وميزانية الطلب
+                        </a>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- ══ Tab 2: Proposed / Shortlisted Units ══ -->
+            <div class="tab-pane fade" id="proposed-pane" role="tabpanel">
+                {% if proposals %}
+                <div class="d-flex flex-column gap-3">
+                    {% for p in proposals %}
+                    <div class="card border-0 shadow-sm rounded-4 p-4">
+                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+                            <div>
+                                <div class="d-flex align-items-center gap-2 mb-1">
+                                    <h5 class="fw-bolder mb-0">
+                                        <a href="{% url 'unit_detail' p.unit.pk %}" class="text-decoration-none text-dark">الوحدة {{ p.unit.unit_number }} - {{ p.unit.project.name }}</a>
+                                    </h5>
+                                    <span class="badge rounded-pill px-3 py-1 fw-bold {% if p.status == 'interested' or p.status == 'contracted' %}bg-success{% elif p.status == 'rejected' %}bg-danger{% else %}bg-primary{% endif %}">
+                                        {{ p.get_status_display }}
+                                    </span>
+                                </div>
+                                <div class="text-muted small">
+                                    {{ p.unit.unit_type.name_ar }} • {{ p.unit.area }} م² • {{ p.unit.price|floatformat:0 }} ج.م
+                                    <span class="mx-2">•</span>
+                                    رُشحت بتاريخ {{ p.created_at|date:"Y/m/d" }} بواسطة {{ p.proposed_by.get_full_name|default:"النظام" }}
+                                </div>
+                            </div>
+                            
+                            <div class="d-flex gap-2">
+                                <a href="{% url 'unit_detail' p.unit.pk %}" class="btn btn-sm btn-light border rounded-pill px-3 fw-bold">
+                                    <i class="bi bi-eye me-1"></i>تفاصيل الوحدة
+                                </a>
+                                {% if req.is_active %}
+                                <a href="{% url 'invoice_create' %}?lead={{ req.lead.pk }}&unit={{ p.unit.pk }}&price={{ p.unit.price }}" 
+                                   class="btn btn-sm btn-success rounded-pill px-3 fw-bold">
+                                    <i class="bi bi-receipt me-1"></i>إنشاء عقد
+                                </a>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- Feedback Form / View -->
+                        <div class="bg-light p-3 rounded-4">
+                            <form method="post" action="{% url 'request_proposal_feedback' req.pk p.pk %}">
+                                {% csrf_token %}
+                                <div class="row g-2 align-items-center">
+                                    <div class="col-md-4">
+                                        <label class="form-label text-muted small fw-bold mb-1">موقف العميل من هذه الوحدة:</label>
+                                        <select name="status" class="form-select form-select-sm rounded-pill">
+                                            <option value="proposed" {% if p.status == 'proposed' %}selected{% endif %}>تم الاقتراح / العرض</option>
+                                            <option value="interested" {% if p.status == 'interested' %}selected{% endif %}>العميل مهتم بالوحدة</option>
+                                            <option value="viewed" {% if p.status == 'viewed' %}selected{% endif %}>تمت المعاينة على الطبيعة</option>
+                                            <option value="negotiating" {% if p.status == 'negotiating' %}selected{% endif %}>قيد التفاوض على السعر</option>
+                                            <option value="reserved" {% if p.status == 'reserved' %}selected{% endif %}>تم الحجز</option>
+                                            <option value="rejected" {% if p.status == 'rejected' %}selected{% endif %}>مرفوضة من العميل</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label text-muted small fw-bold mb-1">ملاحظات العميل:</label>
+                                        <input type="text" name="client_feedback" value="{{ p.client_feedback }}" class="form-control form-control-sm rounded-pill" placeholder="مثال: يفضل طابق أعلى، السعر مناسب...">
+                                    </div>
+                                    <div class="col-md-2 mt-auto">
+                                        <button type="submit" class="btn btn-sm btn-primary rounded-pill w-100 py-1 fw-bold">
+                                            <i class="bi bi-check2 me-1"></i>حفظ
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="card border-0 shadow-sm rounded-4 p-5 text-center">
+                    <div class="rounded-circle bg-light text-muted p-4 mx-auto mb-3" style="width:80px;height:80px;display:flex;align-items:center;justify-content:center;">
+                        <i class="bi bi-send fs-1"></i>
+                    </div>
+                    <h5 class="fw-bolder mb-2">لم يتم ترشيح وحدات للعميل بعد</h5>
+                    <p class="text-muted small mb-0">انتقل لتبويب "الوحدات المتطابقة تلقائياً" لاختيار وحدات وترشيحها للعميل ومتابعة تفاعله معها.</p>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- ══ Tab 3: Activities & Site Visits ══ -->
+            <div class="tab-pane fade" id="activities-pane" role="tabpanel">
+                <div class="card border-0 shadow-sm rounded-4 p-4">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <h5 class="fw-bolder mb-0"><i class="bi bi-calendar3 me-2 text-primary"></i>سجل المعاينات والتواصل</h5>
+                        <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" data-bs-toggle="modal" data-bs-target="#scheduleViewingModal">
+                            <i class="bi bi-plus-lg me-1"></i>جدولة موعد جديد
+                        </button>
+                    </div>
+
+                    {% if activities %}
+                    <div class="d-flex flex-column gap-3">
+                        {% for act in activities %}
+                        <div class="p-3 rounded-4 bg-light d-flex align-items-center justify-content-between">
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="rounded-circle p-2 d-flex align-items-center justify-content-center" style="width:40px;height:40px;background:{{ act.activity_type.color }}20;color:{{ act.activity_type.color }};">
+                                    <i class="bi {{ act.activity_type.icon|default:'bi-calendar-check' }}"></i>
+                                </div>
+                                <div>
+                                    <h6 class="fw-bold mb-1">{{ act.title }}</h6>
+                                    <div class="text-muted small">
+                                        <i class="bi bi-clock me-1"></i>{{ act.scheduled_at|date:"Y/m/d H:i"|default:"غير محدد" }}
+                                        <span class="mx-2">•</span>
+                                        المسؤول: {{ act.assigned_to.get_full_name|default:act.assigned_to.username }}
+                                    </div>
+                                    {% if act.description %}
+                                    <div class="small text-secondary mt-1">{{ act.description }}</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div>
+                                {% if act.is_completed %}
+                                <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-3 py-1 fw-bold">مكتمل</span>
+                                {% else %}
+                                <span class="badge bg-warning bg-opacity-10 text-warning rounded-pill px-3 py-1 fw-bold">قيد الانتظار</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="text-center text-muted py-4">
+                        <i class="bi bi-calendar-x fs-1 d-block mb-2 text-muted opacity-50"></i>
+                        لا توجد مواعيد أو معاينات مسجلة حالياً
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+        </div>
     </div>
 </div>
+
+<!-- ════ MODALS ════ -->
+
+<!-- Modal 1: Close Won (Deal Success) -->
+<div class="modal fade" id="closeWonModal" tabindex="-1" aria-labelledby="closeWonModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-4">
+            <form method="post" action="{% url 'request_close_won' req.pk %}">
+                {% csrf_token %}
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bolder text-success" id="closeWonModalLabel">
+                        <i class="bi bi-trophy-fill me-2"></i>إتمام الصفقة والتعاقد الناجح
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <p class="text-muted small mb-3">سيتم تحديث حالة الطلب إلى <strong>"مكتمل - تم التعاقد"</strong> ونقل مرحلة العميل في الـ Pipeline تلقائياً.</p>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small">الوحدة المتعاقد عليها (اختياري)</label>
+                        <select name="unit_id" class="form-select rounded-3">
+                            <option value="">-- اختر الوحدة إن وجدت --</option>
+                            {% for u in matched_units %}
+                            <option value="{{ u.pk }}" {% if req.selected_unit_id == u.pk %}selected{% endif %}>
+                                {{ u.unit_number }} - {{ u.project.name }} ({{ u.price|floatformat:0 }} ج.م)
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small">ملاحظات التقفيل والاتفاق</label>
+                        <textarea name="notes" class="form-control rounded-3" rows="3" placeholder="تفاصيل الاتفاق مع العميل، نظام السداد، أو أي شروط خاصة..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-success rounded-pill px-4 fw-bold">
+                        <i class="bi bi-check-lg me-1"></i>تأكيد التقفيل الناجح
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal 2: Close Lost (Cancellation) -->
+<div class="modal fade" id="closeLostModal" tabindex="-1" aria-labelledby="closeLostModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-4">
+            <form method="post" action="{% url 'request_close_lost' req.pk %}">
+                {% csrf_token %}
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bolder text-danger" id="closeLostModalLabel">
+                        <i class="bi bi-x-octagon-fill me-2"></i>إغلاق الطلب (لم يتم الاتفاق / إلغاء)
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <p class="text-muted small mb-3">يرجى توثيق سبب عدم إتمام الصفقة لمساعدة فريق المبيعات والإدارة في تحليل الأسباب.</p>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small">سبب عدم التوفيق <span class="text-danger">*</span></label>
+                        {{ close_lost_form.reason }}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small">تفاصيل وملاحظات إضافية</label>
+                        {{ close_lost_form.notes }}
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">تراجع</button>
+                    <button type="submit" class="btn btn-danger rounded-pill px-4 fw-bold">
+                        <i class="bi bi-x-circle me-1"></i>إغلاق وأرشفة الطلب
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal 3: Schedule Viewing Activity -->
+<div class="modal fade" id="scheduleViewingModal" tabindex="-1" aria-labelledby="scheduleViewingModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-4">
+            <form method="post" action="{% url 'request_schedule_viewing' req.pk %}">
+                {% csrf_token %}
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bolder text-warning" id="scheduleViewingModalLabel">
+                        <i class="bi bi-calendar-event me-2 text-warning"></i>جدولة معاينة موقع / مقابلة
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small">الوحدة المراد معاينتها</label>
+                        <select name="unit_id" id="modalUnitSelect" class="form-select rounded-3">
+                            <option value="">-- بدون تحديد وحدة محددة --</option>
+                            {% for u in matched_units %}
+                            <option value="{{ u.pk }}">{{ u.unit_number }} - {{ u.project.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small">تاريخ وموعد المعاينة <span class="text-danger">*</span></label>
+                        <input type="datetime-local" name="scheduled_at" class="form-control rounded-3" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small">ملاحظات المعاينة ومكان التجمع</label>
+                        <textarea name="notes" class="form-control rounded-3" rows="3" placeholder="مثال: المعاينة في مقر المشروع، الحضور مع العميل الساعة 4 عصراً..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold">
+                        <i class="bi bi-check-lg me-1"></i>حفظ وجدولة المعاينة
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const scheduleModal = document.getElementById('scheduleViewingModal');
+    if (scheduleModal) {
+        scheduleModal.addEventListener('show.bs.modal', function(event) {
+            const button = event.relatedTarget;
+            if (button && button.dataset.unitId) {
+                const unitId = button.dataset.unitId;
+                const select = document.getElementById('modalUnitSelect');
+                if (select) {
+                    select.value = unitId;
+                }
+            }
+        });
+    }
+});
+</script>
 {% endblock %}

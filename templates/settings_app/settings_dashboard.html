@@ -1,194 +1,832 @@
 {% extends "base.html" %}
-{% block title %}إعدادات النظام{% endblock %}
-{% block breadcrumb %}إعدادات النظام{% endblock %}
+{% load humanize %}
+
+{% block title %}إعدادات النظام والشركة | AQAR CRM{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard' %}" class="text-decoration-none">لوحة التحكم</a></li>
+        <li class="breadcrumb-item active" aria-current="page">إعدادات النظام والشركة</li>
+    </ol>
+</nav>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .settings-hero-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 20px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.03);
+        margin-bottom: 28px;
+        overflow: hidden;
+    }
+    .settings-section-title {
+        font-size: 0.95rem;
+        font-weight: 700;
+        color: #1e293b;
+        margin-bottom: 16px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid #f1f5f9;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .logo-preview-box {
+        width: 100%;
+        height: 110px;
+        background: #f8fafc;
+        border: 2px dashed #cbd5e1;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        margin-bottom: 12px;
+        position: relative;
+    }
+    .logo-preview-box img {
+        max-height: 90px;
+        max-width: 90%;
+        object-fit: contain;
+    }
+    .settings-nav-tabs {
+        border-bottom: none;
+        gap: 8px;
+        padding: 6px;
+        background: #f1f5f9;
+        border-radius: 16px;
+        margin-bottom: 24px;
+        display: flex;
+        flex-wrap: wrap;
+    }
+    .settings-nav-tabs .nav-link {
+        border: none;
+        border-radius: 12px;
+        color: #64748b;
+        font-weight: 700;
+        font-size: 0.88rem;
+        padding: 10px 18px;
+        transition: all 0.2s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .settings-nav-tabs .nav-link:hover {
+        color: #1e293b;
+        background: rgba(255,255,255,0.6);
+    }
+    .settings-nav-tabs .nav-link.active {
+        background: #ffffff;
+        color: #2563eb;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+    .tab-badge {
+        font-size: 0.72rem;
+        padding: 2px 8px;
+        border-radius: 10px;
+        background: #e2e8f0;
+        color: #475569;
+    }
+    .settings-nav-tabs .nav-link.active .tab-badge {
+        background: #dbeafe;
+        color: #1d4ed8;
+    }
+    .plan-table th {
+        background: #f8fafc;
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: #475569;
+        padding: 12px 16px;
+        border-bottom: 2px solid #e2e8f0;
+    }
+    .plan-table td {
+        padding: 14px 16px;
+        vertical-align: middle;
+        border-bottom: 1px solid #f1f5f9;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<!-- Messages -->
-{% if messages %}
-{% for msg in messages %}
-<div class="alert alert-{{ msg.tags }} alert-dismissible fade show" role="alert">{{ msg }}</div>
-{% endfor %}
-{% endif %}
-
-<!-- Company Settings Card -->
-<div class="card mb-4">
-    <div class="card-header d-flex align-items-center gap-2">
-        <i class="bi bi-building fs-5"></i>
-        <h5 class="mb-0">بيانات الشركة والإعدادات العامة</h5>
-    </div>
-    <div class="card-body">
-        <form method="POST" action="{% url 'settings_system_save' %}" enctype="multipart/form-data">
-            {% csrf_token %}
-            <div class="row g-3">
-                <div class="col-md-6">{{ settings_form.company_name.label_tag }} {{ settings_form.company_name }}</div>
-                <div class="col-md-6"><label class="form-label">شعار الشركة</label> {{ settings_form.company_logo }}</div>
-                <div class="col-md-4">{{ settings_form.company_phone.label_tag }} {{ settings_form.company_phone }}</div>
-                <div class="col-md-4">{{ settings_form.company_whatsapp.label_tag }} {{ settings_form.company_whatsapp }}</div>
-                <div class="col-md-4">{{ settings_form.company_email.label_tag }} {{ settings_form.company_email }}</div>
-                <div class="col-md-6">{{ settings_form.company_address.label_tag }} {{ settings_form.company_address }}</div>
-                <div class="col-md-6">{{ settings_form.company_website.label_tag }} {{ settings_form.company_website }}</div>
-                <div class="col-md-3">{{ settings_form.currency_code.label_tag }} {{ settings_form.currency_code }}</div>
-                <div class="col-md-3">{{ settings_form.currency_symbol.label_tag }} {{ settings_form.currency_symbol }}</div>
-                <div class="col-md-3">{{ settings_form.default_language.label_tag }} {{ settings_form.default_language }}</div>
-                <div class="col-md-3">{{ settings_form.items_per_page.label_tag }} {{ settings_form.items_per_page }}</div>
-                <div class="col-md-3"><div class="form-check mt-4">{{ settings_form.notification_enabled }} <label class="form-check-label">تفعيل الإشعارات</label></div></div>
-                <div class="col-md-3"><div class="form-check mt-4">{{ settings_form.auto_distribute_leads }} <label class="form-check-label">توزيع تلقائي للعملاء</label></div></div>
+<div class="container-fluid px-0 py-2">
+    <!-- Header -->
+    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+        <div class="d-flex align-items-center gap-3">
+            <span class="p-2 rounded-3 bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center shadow-sm" style="width:48px;height:48px;">
+                <i class="bi bi-sliders2-vertical fs-3"></i>
+            </span>
+            <div>
+                <h1 class="h3 fw-bold mb-1 text-dark">إعدادات النظام وهوية الشركة</h1>
+                <p class="text-muted small mb-0">تهيئة هوية الشركة، العملات الافتراضية، مراحل البيع، قواميس العمليات، وقواعد التوزيع</p>
             </div>
-            <div class="mt-3"><button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>حفظ الإعدادات</button></div>
-        </form>
-    </div>
-</div>
-
-<!-- Tab Navigation -->
-<ul class="nav nav-pills mb-3 flex-wrap" id="settingsTabs">
-    <li class="nav-item"><a class="nav-link active" data-bs-toggle="pill" href="#tab-stages">المراحل</a></li>
-    <li class="nav-item"><a class="nav-link" data-bs-toggle="pill" href="#tab-unit-types">أنواع الوحدات</a></li>
-    <li class="nav-item"><a class="nav-link" data-bs-toggle="pill" href="#tab-unit-statuses">حالات الوحدات</a></li>
-    <li class="nav-item"><a class="nav-link" data-bs-toggle="pill" href="#tab-lead-sources">مصادر العملاء</a></li>
-    <li class="nav-item"><a class="nav-link" data-bs-toggle="pill" href="#tab-payment-plans">خطط السداد</a></li>
-    <li class="nav-item"><a class="nav-link" data-bs-toggle="pill" href="#tab-request-statuses">حالات الطلبات</a></li>
-    <li class="nav-item"><a class="nav-link" data-bs-toggle="pill" href="#tab-backup">النسخ الاحتياطي</a></li>
-</ul>
-
-<div class="tab-content">
-    <!-- ─── Stages ─────────────────────────────────────────────────── -->
-    <div class="tab-pane fade show active" id="tab-stages">
-        {% include "settings_app/_crud_table.html" with title="المراحل" items=stages add_url="settings_stage_add" edit_url_name="settings_stage_edit" delete_url_name="settings_stage_delete" cols="الاسم العربي,الاسم الإنجليزي,اللون,الترتيب,افتراضي,ربح,خسارة,نشط" form=stage_form field_names="name_ar,name,color,order,is_default,is_won,is_lost,is_active" has_color=True %}
+        </div>
     </div>
 
-    <!-- ─── Unit Types ─────────────────────────────────────────────── -->
-    <div class="tab-pane fade" id="tab-unit-types">
-        {% include "settings_app/_crud_table.html" with title="أنواع الوحدات" items=unit_types add_url="settings_unittype_add" edit_url_name="settings_unittype_edit" delete_url_name="settings_unittype_delete" cols="الاسم العربي,الاسم الإنجليزي,نشط" form=unit_type_form field_names="name_ar,name,is_active" %}
+    <!-- Messages -->
+    {% if messages %}
+    {% for msg in messages %}
+    <div class="alert alert-{{ msg.tags }} alert-dismissible fade show rounded-4 shadow-sm mb-4" role="alert">
+        <i class="bi bi-info-circle-fill me-2"></i>{{ msg }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
+    {% endfor %}
+    {% endif %}
 
-    <!-- ─── Unit Statuses ──────────────────────────────────────────── -->
-    <div class="tab-pane fade" id="tab-unit-statuses">
-        {% include "settings_app/_crud_table.html" with title="حالات الوحدات" items=unit_statuses add_url="settings_unitstatus_add" edit_url_name="settings_unitstatus_edit" delete_url_name="settings_unitstatus_delete" cols="الاسم العربي,الاسم الإنجليزي,اللون,الترتيب,نشط" form=unit_status_form field_names="name_ar,name,color,order,is_active" has_color=True %}
-    </div>
+    <!-- ─── Company & Global Settings Form ────────────────────────────── -->
+    <div class="settings-hero-card">
+        <div class="card-header bg-white py-3 px-4 border-bottom d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center gap-2">
+                <span class="p-2 rounded-3 bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center" style="width:34px;height:34px;">
+                    <i class="bi bi-building"></i>
+                </span>
+                <h5 class="mb-0 fw-bold text-dark">بيانات وهوية الشركة والإعدادات التشغيلية العامة</h5>
+            </div>
+            <span class="badge bg-light text-muted border px-3 py-2 rounded-pill">
+                <i class="bi bi-shield-check text-success me-1"></i> إعدادات معتمدة
+            </span>
+        </div>
 
-    <!-- ─── Lead Sources ───────────────────────────────────────────── -->
-    <div class="tab-pane fade" id="tab-lead-sources">
-        {% include "settings_app/_crud_table.html" with title="مصادر العملاء" items=lead_sources add_url="settings_leadsource_add" edit_url_name="settings_leadsource_edit" delete_url_name="settings_leadsource_delete" cols="الاسم العربي,الاسم الإنجليزي,نشط" form=lead_source_form field_names="name_ar,name,is_active" %}
-    </div>
+        <form method="POST" action="{% url 'settings_system_save' %}" enctype="multipart/form-data" novalidate id="systemSettingsForm">
+            {% csrf_token %}
+            <div class="card-body p-4">
+                <div class="row g-4">
+                    
+                    <!-- Section 1: Logo & Basic Info -->
+                    <div class="col-lg-4">
+                        <div class="p-3 bg-light rounded-4 border h-100">
+                            <div class="settings-section-title">
+                                <i class="bi bi-image text-primary"></i>
+                                <span>الهوية البصرية والاسم</span>
+                            </div>
 
-    <!-- ─── Payment Plans ──────────────────────────────────────────── -->
-    <div class="tab-pane fade" id="tab-payment-plans">
-        <div class="card">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <h6 class="mb-0">خطط السداد</h6>
-                <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addPaymentPlanModal">
-                    <i class="bi bi-plus me-1"></i>إضافة
+                            <label class="form-label small fw-bold text-secondary mb-1">شعار الشركة (Logo)</label>
+                            <div class="logo-preview-box">
+                                {% if sys_settings.company_logo %}
+                                <img src="{{ sys_settings.company_logo.url }}" alt="Company Logo" id="logoPreviewImg">
+                                {% else %}
+                                <div class="text-center text-muted" id="logoPlaceholder">
+                                    <i class="bi bi-building fs-2 d-block opacity-50"></i>
+                                    <span class="small">لا يوجد شعار محدد</span>
+                                </div>
+                                {% endif %}
+                            </div>
+
+                            <div class="mb-3">
+                                {{ settings_form.company_logo }}
+                                <small class="text-muted d-block mt-1">يُفضل ملف PNG أو SVG بخلفية شفافة</small>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.company_name.id_for_label }}">
+                                    {{ settings_form.company_name.label }} <span class="text-danger">*</span>
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-white text-muted"><i class="bi bi-building"></i></span>
+                                    {{ settings_form.company_name }}
+                                </div>
+                            </div>
+
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.company_website.id_for_label }}">
+                                    {{ settings_form.company_website.label }}
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-white text-muted"><i class="bi bi-globe"></i></span>
+                                    {{ settings_form.company_website }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Section 2: Contact Info -->
+                    <div class="col-lg-4">
+                        <div class="p-3 bg-light rounded-4 border h-100">
+                            <div class="settings-section-title">
+                                <i class="bi bi-headset text-warning"></i>
+                                <span>معلومات الاتصال والتواصل</span>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.company_phone.id_for_label }}">
+                                    {{ settings_form.company_phone.label }}
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-white text-muted"><i class="bi bi-telephone"></i></span>
+                                    {{ settings_form.company_phone }}
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.company_whatsapp.id_for_label }}">
+                                    {{ settings_form.company_whatsapp.label }}
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-white text-success"><i class="bi bi-whatsapp"></i></span>
+                                    {{ settings_form.company_whatsapp }}
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.company_email.id_for_label }}">
+                                    {{ settings_form.company_email.label }}
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-white text-muted"><i class="bi bi-envelope"></i></span>
+                                    {{ settings_form.company_email }}
+                                </div>
+                            </div>
+
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.company_address.id_for_label }}">
+                                    {{ settings_form.company_address.label }}
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-white text-muted"><i class="bi bi-geo-alt"></i></span>
+                                    {{ settings_form.company_address }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Section 3: System & Operational Settings -->
+                    <div class="col-lg-4">
+                        <div class="p-3 bg-light rounded-4 border h-100">
+                            <div class="settings-section-title">
+                                <i class="bi bi-sliders text-success"></i>
+                                <span>الإعدادات المالية والتشغيلية</span>
+                            </div>
+
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.currency_code.id_for_label }}">
+                                        {{ settings_form.currency_code.label }}
+                                    </label>
+                                    {{ settings_form.currency_code }}
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.currency_symbol.id_for_label }}">
+                                        {{ settings_form.currency_symbol.label }}
+                                    </label>
+                                    {{ settings_form.currency_symbol }}
+                                </div>
+                            </div>
+
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.default_language.id_for_label }}">
+                                        {{ settings_form.default_language.label }}
+                                    </label>
+                                    {{ settings_form.default_language }}
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.items_per_page.id_for_label }}">
+                                        {{ settings_form.items_per_page.label }}
+                                    </label>
+                                    {{ settings_form.items_per_page }}
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.broker_commission_policy.id_for_label }}">
+                                    <i class="bi bi-briefcase text-primary me-1"></i>{{ settings_form.broker_commission_policy.label }}
+                                </label>
+                                {{ settings_form.broker_commission_policy }}
+                                <small class="text-muted d-block mt-1" style="font-size:0.75rem;">
+                                    حدد ما إذا كانت عمولة البروكر تُحتسب على أول بيعة للعميل فقط أم على كافة مشترياته مدى الحياة.
+                                </small>
+                            </div>
+
+                            <div class="form-check form-switch p-3 bg-white rounded-3 border mb-2">
+                                {{ settings_form.notification_enabled }}
+                                <label class="form-check-label fw-bold text-dark me-2" for="{{ settings_form.notification_enabled.id_for_label }}">
+                                    تفعيل نظام الإشعارات والتنبيهات
+                                </label>
+                            </div>
+
+                            <div class="form-check form-switch p-3 bg-white rounded-3 border">
+                                {{ settings_form.auto_distribute_leads }}
+                                <label class="form-check-label fw-bold text-dark me-2" for="{{ settings_form.auto_distribute_leads.id_for_label }}">
+                                    تفعيل التوزيع التلقائي للعملاء
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Footer Save Bar -->
+            <div class="card-footer bg-white border-top py-3 px-4 d-flex align-items-center justify-content-between">
+                <span class="text-muted small"><i class="bi bi-info-circle me-1"></i>يتم تطبيق التعديلات فور الحفظ على كافة شاشات ومستخدمي النظام.</span>
+                <button type="submit" class="btn btn-primary rounded-pill px-5 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-check2-circle fs-5"></i>
+                    <span>حفظ إعدادات الشركة والنظام</span>
                 </button>
             </div>
-            <div class="table-responsive">
-                <table class="table table-hover mb-0">
-                    <thead><tr><th>المشروع</th><th>الاسم</th><th>نوع المقدم</th><th>قيمة المقدم</th><th>عدد الأقساط</th><th>الفترة (شهر)</th><th>نشط</th><th></th></tr></thead>
-                    <tbody>
-                        {% for item in payment_plans %}
-                        <tr>
-                            <td>{{ item.project.name|default:"-" }}</td>
-                            <td>{{ item.name_ar }}</td>
-                            <td>{{ item.get_down_payment_type_display }}</td>
-                            <td>{{ item.down_payment_value }}</td>
-                            <td>{{ item.num_installments }}</td>
-                            <td>{{ item.installment_interval_months }}</td>
-                            <td>{% if item.is_active %}<i class="bi bi-check-circle text-success"></i>{% else %}<i class="bi bi-x-circle text-danger"></i>{% endif %}</td>
-                            <td>
-                                <form method="POST" action="{% url 'settings_paymentplan_delete' item.pk %}" style="display:inline;" onsubmit="return confirm('هل أنت متأكد من الحذف؟')">
-                                    {% csrf_token %}
-                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash3"></i></button>
-                                </form>
-                            </td>
-                        </tr>
-                        {% empty %}
-                        <tr><td colspan="8" class="text-center text-muted py-3">لا توجد خطط سداد</td></tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
+        </form>
+    </div>
+
+    <!-- ─── Master Data & Operational Navigation Tabs ───────────────────── -->
+    <ul class="nav settings-nav-tabs" id="settingsTabs" role="tablist">
+        <li class="nav-item">
+            <a class="nav-link active" data-bs-toggle="pill" href="#tab-stages">
+                <i class="bi bi-kanban text-primary"></i>
+                <span>مراحل البيع (Pipeline)</span>
+                <span class="tab-badge">{{ stages|length }}</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" data-bs-toggle="pill" href="#tab-unit-types">
+                <i class="bi bi-buildings text-info"></i>
+                <span>أنواع الوحدات</span>
+                <span class="tab-badge">{{ unit_types|length }}</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" data-bs-toggle="pill" href="#tab-unit-statuses">
+                <i class="bi bi-tags text-warning"></i>
+                <span>حالات الوحدات</span>
+                <span class="tab-badge">{{ unit_statuses|length }}</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" data-bs-toggle="pill" href="#tab-lead-sources">
+                <i class="bi bi-funnel text-success"></i>
+                <span>مصادر العملاء</span>
+                <span class="tab-badge">{{ lead_sources|length }}</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" data-bs-toggle="pill" href="#tab-payment-plans">
+                <i class="bi bi-credit-card text-purple" style="color:#8b5cf6;"></i>
+                <span>خطط السداد</span>
+                <span class="tab-badge">{{ payment_plans|length }}</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" data-bs-toggle="pill" href="#tab-request-statuses">
+                <i class="bi bi-clipboard-check text-secondary"></i>
+                <span>حالات الطلبات</span>
+                <span class="tab-badge">{{ request_statuses|length }}</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" data-bs-toggle="pill" href="#tab-distribution">
+                <i class="bi bi-diagram-3-fill text-danger"></i>
+                <span>توزيع العملاء الآلي</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" data-bs-toggle="pill" href="#tab-whatsapp">
+                <i class="bi bi-whatsapp text-success"></i>
+                <span>رسائل الواتساب</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" data-bs-toggle="pill" href="#tab-backup">
+                <i class="bi bi-cloud-arrow-down-fill text-dark"></i>
+                <span>النسخ الاحتياطي</span>
+            </a>
+        </li>
+    </ul>
+
+    <!-- ─── Tab Content Panes ─────────────────────────────────────────── -->
+    <div class="tab-content">
+        <!-- 1. Stages -->
+        <div class="tab-pane fade show active" id="tab-stages">
+            {% include "settings_app/_crud_table.html" with title="مراحل المبيعات" items=stages add_url="settings_stage_add" edit_url_name="settings_stage_edit" delete_url_name="settings_stage_delete" cols="الاسم العربي,الاسم الإنجليزي,اللون,الترتيب,افتراضي,ربح,خسارة,نشط" form=stage_form field_names="name_ar,name,color,order,is_default,is_won,is_lost,is_active" has_color=True %}
         </div>
 
-        <!-- Payment Plan Add Modal -->
-        <div class="modal fade" id="addPaymentPlanModal" tabindex="-1">
-            <div class="modal-dialog">
-                <form method="POST" action="{% url 'settings_paymentplan_add' %}">
-                    {% csrf_token %}
-                    <div class="modal-content">
-                        <div class="modal-header"><h6 class="modal-title">إضافة خطة سداد</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-                        <div class="modal-body">
-                            {% for field in payment_plan_form %}
-                            <div class="mb-2">{{ field.label_tag }} {{ field }}</div>
+        <!-- 2. Unit Types -->
+        <div class="tab-pane fade" id="tab-unit-types">
+            {% include "settings_app/_crud_table.html" with title="أنواع الوحدات العقارية" items=unit_types add_url="settings_unittype_add" edit_url_name="settings_unittype_edit" delete_url_name="settings_unittype_delete" cols="الاسم العربي,الاسم الإنجليزي,نشط" form=unit_type_form field_names="name_ar,name,is_active" %}
+        </div>
+
+        <!-- 3. Unit Statuses -->
+        <div class="tab-pane fade" id="tab-unit-statuses">
+            {% include "settings_app/_crud_table.html" with title="حالات الوحدات العقارية" items=unit_statuses add_url="settings_unitstatus_add" edit_url_name="settings_unitstatus_edit" delete_url_name="settings_unitstatus_delete" cols="الاسم العربي,الاسم الإنجليزي,اللون,الترتيب,نشط" form=unit_status_form field_names="name_ar,name,color,order,is_active" has_color=True %}
+        </div>
+
+        <!-- 4. Lead Sources -->
+        <div class="tab-pane fade" id="tab-lead-sources">
+            {% include "settings_app/_crud_table.html" with title="مصادر العملاء المهتمين" items=lead_sources add_url="settings_leadsource_add" edit_url_name="settings_leadsource_edit" delete_url_name="settings_leadsource_delete" cols="الاسم العربي,الاسم الإنجليزي,نشط" form=lead_source_form field_names="name_ar,name,is_active" %}
+        </div>
+
+        <!-- 5. Payment Plans -->
+        <div class="tab-pane fade" id="tab-payment-plans">
+            <div class="card border-0 rounded-4 shadow-sm overflow-hidden mb-4">
+                <div class="card-header bg-white py-3 px-4 d-flex justify-content-between align-items-center border-bottom">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="p-2 rounded-3 bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center" style="width:36px;height:36px;">
+                            <i class="bi bi-credit-card-2-front"></i>
+                        </span>
+                        <div>
+                            <h6 class="mb-0 fw-bold text-dark">خطط السداد ونماذج التقسيط المعتمدة</h6>
+                            <small class="text-muted">{{ payment_plans|length }} خطة مسجلة</small>
+                        </div>
+                    </div>
+                    <button class="btn btn-primary rounded-pill px-4 fw-bold shadow-sm d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#addPaymentPlanModal">
+                        <i class="bi bi-plus-lg"></i>
+                        <span>إضافة خطة سداد</span>
+                    </button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table plan-table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-4">المشروع</th>
+                                <th>اسم الخطة</th>
+                                <th>دفعة المقدم</th>
+                                <th>عدد الأقساط</th>
+                                <th>دورية القسط</th>
+                                <th>نوع الفائدة / النسبة</th>
+                                <th class="text-center">الحالة</th>
+                                <th class="text-end pe-4">الإجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in payment_plans %}
+                            <tr>
+                                <td class="ps-4">
+                                    <div class="fw-bold text-dark">{{ item.project.name|default:"عام لكافة المشاريع" }}</div>
+                                </td>
+                                <td>
+                                    <div class="fw-bold text-primary">{{ item.name_ar }}</div>
+                                    <small class="text-muted">{{ item.name }}</small>
+                                </td>
+                                <td>
+                                    <span class="badge bg-light text-dark border">
+                                        {{ item.down_payment_value }}{% if item.down_payment_type == 'percentage' %}%{% else %} ج.م{% endif %}
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="fw-bold text-dark">{{ item.num_installments }} قسط</span>
+                                </td>
+                                <td>
+                                    كل {{ item.installment_interval_months }} شهر
+                                </td>
+                                <td>
+                                    <span class="badge bg-warning-subtle text-warning">
+                                        {{ item.get_interest_type_display }} ({{ item.interest_rate }}%)
+                                    </span>
+                                </td>
+                                <td class="text-center">
+                                    {% if item.is_active %}
+                                    <span class="badge bg-success-subtle text-success px-3 py-1 rounded-pill fw-bold"><i class="bi bi-check-circle-fill me-1"></i>نشط</span>
+                                    {% else %}
+                                    <span class="badge bg-danger-subtle text-danger px-3 py-1 rounded-pill fw-bold"><i class="bi bi-x-circle-fill me-1"></i>معطل</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end pe-4">
+                                    <button type="button" class="btn btn-sm btn-light border text-primary rounded-pill px-3 me-1" data-bs-toggle="modal" data-bs-target="#editPaymentPlanModal{{ item.pk }}">
+                                        <i class="bi bi-pencil-square me-1"></i>تعديل
+                                    </button>
+                                    <form method="POST" action="{% url 'settings_paymentplan_delete' item.pk %}" style="display:inline;" onsubmit="return confirm('هل أنت متأكد من حذف خطة السداد هذه؟')">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-light border text-danger rounded-pill px-3"><i class="bi bi-trash3"></i></button>
+                                    </form>
+                                    
+                                    <!-- Payment Plan Edit Modal -->
+                                    <div class="modal fade" id="editPaymentPlanModal{{ item.pk }}" tabindex="-1" aria-hidden="true">
+                                        <div class="modal-dialog modal-dialog-centered">
+                                            <form method="POST" action="{% url 'settings_paymentplan_edit' item.pk %}" novalidate>
+                                                {% csrf_token %}
+                                                <div class="modal-content rounded-4 border-0 shadow-lg">
+                                                    <div class="modal-header bg-primary text-white border-0 py-3 px-4">
+                                                        <h5 class="modal-title fw-bold d-flex align-items-center gap-2">
+                                                            <i class="bi bi-pencil-square"></i>
+                                                            <span>تعديل خطة سداد: {{ item.name_ar }}</span>
+                                                        </h5>
+                                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                                    </div>
+                                                    <div class="modal-body p-4 text-start">
+                                                        {% include 'settings_app/_payment_plan_form_fields.html' with plan=item form=payment_plan_form %}
+                                                    </div>
+                                                    <div class="modal-footer border-0 p-3 px-4 pt-0">
+                                                        <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">إلغاء</button>
+                                                        <button type="submit" class="btn btn-primary rounded-pill px-5 fw-bold shadow-sm">حفظ التعديلات</button>
+                                                    </div>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="8" class="text-center text-muted py-5">لا توجد خطط سداد مسجلة</td></tr>
                             {% endfor %}
-                        </div>
-                        <div class="modal-footer"><button type="submit" class="btn btn-primary">حفظ</button></div>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <!-- ─── Request Statuses ───────────────────────────────────────── -->
-    <div class="tab-pane fade" id="tab-request-statuses">
-        {% include "settings_app/_crud_table.html" with title="حالات الطلبات" items=request_statuses add_url="settings_requeststatus_add" edit_url_name="settings_requeststatus_edit" delete_url_name="settings_requeststatus_delete" cols="الاسم العربي,الاسم الإنجليزي,اللون,الترتيب,نشط" form=request_status_form field_names="name_ar,name,color,order,is_active" has_color=True %}
-    </div>
-
-    <!-- ─── Backup ─────────────────────────────────────────────────── -->
-    <div class="tab-pane fade" id="tab-backup">
-        <div class="row g-4">
-            <div class="col-lg-6">
-                <div class="card">
-                    <div class="card-header"><h6 class="mb-0"><i class="bi bi-download me-2"></i>إنشاء نسخة احتياطية</h6></div>
-                    <div class="card-body">
-                        <p class="text-muted">تحميل نسخة احتياطية كاملة (قاعدة البيانات + الملفات).</p>
-                        <a href="{% url 'settings_backup_download' %}" class="btn btn-primary">
-                            <i class="bi bi-cloud-download me-1"></i> تحميل نسخة احتياطية
-                        </a>
-                        <div class="mt-2 text-muted" style="font-size:var(--fs-sm);">
-                            <i class="bi bi-info-circle me-1"></i> يتم الاحتفاظ بآخر 5 نسخ تلقائياً
-                        </div>
-                    </div>
+                        </tbody>
+                    </table>
                 </div>
             </div>
-            <div class="col-lg-6">
-                <div class="card">
-                    <div class="card-header"><h6 class="mb-0"><i class="bi bi-upload me-2"></i>استعادة من نسخة احتياطية</h6></div>
-                    <div class="card-body">
-                        <form method="POST" action="{% url 'settings_backup_restore' %}" enctype="multipart/form-data"
-                              onsubmit="return confirm('هل أنت متأكد؟ سيتم استبدال جميع البيانات الحالية!')">
-                            {% csrf_token %}
-                            <input type="file" name="backup_file" class="form-control mb-2" accept=".zip" required>
-                            <button type="submit" class="btn btn-warning"><i class="bi bi-arrow-counterclockwise me-1"></i>استعادة</button>
-                        </form>
-                    </div>
+
+            <!-- Payment Plan Add Modal -->
+            <div class="modal fade" id="addPaymentPlanModal" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <form method="POST" action="{% url 'settings_paymentplan_add' %}" novalidate>
+                        {% csrf_token %}
+                        <div class="modal-content rounded-4 border-0 shadow-lg">
+                            <div class="modal-header bg-primary text-white border-0 py-3 px-4">
+                                <h5 class="modal-title fw-bold d-flex align-items-center gap-2">
+                                    <i class="bi bi-plus-circle-fill"></i>
+                                    <span>إضافة خطة سداد جديدة</span>
+                                </h5>
+                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body p-4">
+                                {% for field in payment_plan_form %}
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold text-secondary mb-1" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                    {{ field }}
+                                </div>
+                                {% endfor %}
+                            </div>
+                            <div class="modal-footer border-0 p-3 px-4 pt-0">
+                                <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">إلغاء</button>
+                                <button type="submit" class="btn btn-primary rounded-pill px-5 fw-bold shadow-sm">حفظ الخطة</button>
+                            </div>
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>
 
-        {% if backups %}
-        <div class="card mt-4">
-            <div class="card-header"><h6 class="mb-0">النسخ الاحتياطية المتاحة</h6></div>
-            <div class="table-responsive">
-                <table class="table table-hover mb-0">
-                    <thead><tr><th>الملف</th><th>الحجم</th><th>التاريخ</th><th></th></tr></thead>
-                    <tbody>
-                        {% for b in backups %}
-                        <tr>
-                            <td><i class="bi bi-file-zip me-1"></i>{{ b.name }}</td>
-                            <td>{{ b.size_mb }} MB</td>
-                            <td>{{ b.created }}</td>
-                            <td>
-                                <form method="POST" action="{% url 'settings_backup_delete' b.name %}" style="display:inline;"
-                                      onsubmit="return confirm('حذف النسخة الاحتياطية؟')">
-                                    {% csrf_token %}
-                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash3"></i></button>
-                                </form>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+        <!-- 6. Request Statuses -->
+        <div class="tab-pane fade" id="tab-request-statuses">
+            {% include "settings_app/_crud_table.html" with title="حالات طلبات العملاء" items=request_statuses add_url="settings_requeststatus_add" edit_url_name="settings_requeststatus_edit" delete_url_name="settings_requeststatus_delete" cols="الاسم العربي,الاسم الإنجليزي,اللون,الترتيب,نشط" form=request_status_form field_names="name_ar,name,color,order,is_active" has_color=True %}
+        </div>
+
+        <!-- 7. Lead Distribution -->
+        <div class="tab-pane fade" id="tab-distribution">
+            <div class="row g-4">
+                <div class="col-lg-8">
+                    <div class="card border-0 shadow-sm rounded-4 mb-4">
+                        <div class="card-header bg-white py-3 border-0 d-flex align-items-center gap-2">
+                            <span class="p-2 rounded-3 bg-danger-subtle text-danger d-inline-flex align-items-center justify-content-center" style="width:36px;height:36px;">
+                                <i class="bi bi-diagram-3-fill"></i>
+                            </span>
+                            <h6 class="mb-0 fw-bold text-dark">قواعد واستراتيجيات التوزيع الآلي للعملاء</h6>
+                        </div>
+                        <div class="card-body p-4">
+                            <form method="POST" action="{% url 'settings_distribution_save' %}">
+                                {% csrf_token %}
+                                
+                                <div class="form-check form-switch mb-4 p-3 bg-light rounded-4 border">
+                                    {{ distribution_form.auto_distribute_leads }}
+                                    <label class="form-check-label fw-bold ms-2 text-dark" for="{{ distribution_form.auto_distribute_leads.id_for_label }}">
+                                        تفعيل التوزيع الآلي التلقائي للعملاء الجدد
+                                    </label>
+                                    <div class="text-muted small mt-1">عند تفعيله، سيتم إسناد أي عميل جديد يدخل النظام آلياً إلى البائع الأنسب دون تدخل يدوي.</div>
+                                </div>
+
+                                <div class="mb-4">
+                                    <label class="form-label fw-bold text-dark mb-2">استراتيجية التوزيع المعتمدة</label>
+                                    {{ distribution_form.distribution_strategy }}
+                                    
+                                    <div class="row g-3 mt-2">
+                                        <div class="col-md-6">
+                                            <div class="p-3 rounded-4 border bg-white h-100 shadow-2xs">
+                                                <div class="fw-bold text-primary mb-1"><i class="bi bi-lightning-charge-fill me-1"></i>موازنة حجم العمل (Workload)</div>
+                                                <div class="text-muted small">يوجه العميل للبائع صاحب أقل عدد عملاء نشطين لتسريع وقت الرد والاستجابة.</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="p-3 rounded-4 border bg-white h-100 shadow-2xs">
+                                                <div class="fw-bold text-success mb-1"><i class="bi bi-arrow-repeat me-1"></i>التوزيع التدويري (Round Robin)</div>
+                                                <div class="text-muted small">يدور على قائمة البائعين بالتتابع (1، 2، 3 بالتساوي التام)، مثالي لكشوف الإكسيل.</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="p-3 rounded-4 border bg-white h-100 shadow-2xs">
+                                                <div class="fw-bold text-info mb-1"><i class="bi bi-building me-1"></i>التخصصي حسب المشروع (Project-Based)</div>
+                                                <div class="text-muted small">يوجه العميل لمسؤولي مبيعات مشروعه المفضل، ثم يتراجع لموازنة العمل إذا لم يتوفر.</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="p-3 rounded-4 border bg-white h-100 shadow-2xs">
+                                                <div class="fw-bold text-warning mb-1"><i class="bi bi-bullseye me-1"></i>الذكي حسب الجدية (Score-Based)</div>
+                                                <div class="text-muted small">يوجه العملاء الجادين (🎯 Ready Leads) لأعلى البائعين أداءً وإغلاقاً للصفقات.</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row g-3 mb-4">
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-bold text-secondary mb-1">الحد الأقصى للعملاء الجدد يومياً لكل بائع</label>
+                                        {{ distribution_form.max_daily_leads_per_agent }}
+                                        <div class="text-muted small mt-1">أدخل 0 لجعله غير محدود.</div>
+                                    </div>
+                                    <div class="col-md-6 d-flex align-items-center">
+                                        <div class="form-check form-switch mt-3 p-3 bg-light rounded-3 border w-100">
+                                            {{ distribution_form.auto_distribute_on_import }}
+                                            <label class="form-check-label fw-bold ms-2" for="{{ distribution_form.auto_distribute_on_import.id_for_label }}">
+                                                توزيع العملاء تلقائياً عند استيراد Excel
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <hr class="my-4">
+                                <h6 class="fw-bold mb-3 text-dark"><i class="bi bi-clock-history me-2 text-warning"></i>قواعد التنبيه ضد إهمال وتجميد العملاء (Stale Leads)</h6>
+                                <div class="row g-3 mb-4">
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-bold text-secondary mb-1">مهلة اعتبار العميل مهملاً (بالأيام)</label>
+                                        {{ distribution_form.stale_lead_days }}
+                                    </div>
+                                    <div class="col-md-6 d-flex align-items-center">
+                                        <div class="form-check form-switch mt-3 p-3 bg-light rounded-3 border w-100">
+                                            {{ distribution_form.stale_lead_alert_enabled }}
+                                            <label class="form-check-label fw-bold ms-2" for="{{ distribution_form.stale_lead_alert_enabled.id_for_label }}">
+                                                تفعيل تنبيهات العملاء المهملين في لوحة التحكم
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="text-end">
+                                    <button type="submit" class="btn btn-primary px-5 py-2 rounded-pill fw-bold shadow-sm">
+                                        <i class="bi bi-check-lg me-1"></i>حفظ قواعد التوزيع والتنبيه
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-4">
+                    <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+                        <div class="card-header bg-white py-3 border-0 d-flex align-items-center gap-2">
+                            <span class="p-2 rounded-3 bg-warning-subtle text-warning d-inline-flex align-items-center justify-content-center" style="width:34px;height:34px;">
+                                <i class="bi bi-person-exclamation"></i>
+                            </span>
+                            <h6 class="mb-0 fw-bold text-dark">العملاء غير المُعيّنين</h6>
+                        </div>
+                        <div class="card-body p-4 text-center">
+                            <div class="display-4 fw-bolder text-primary mb-2" dir="ltr">{{ unassigned_leads_count }}</div>
+                            <p class="text-muted small mb-4">عميل في النظام غير مسند لأي بائع حالياً</p>
+                            
+                            <form method="POST" action="{% url 'settings_distribute_unassigned' %}" onsubmit="return confirm('هل تريد توزيع كافة العملاء غير المُعينين آلياً وفق الاستراتيجية المعتمدة؟')">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-outline-primary w-100 rounded-pill py-2 fw-bold shadow-sm" {% if unassigned_leads_count == 0 %}disabled{% endif %}>
+                                    <i class="bi bi-play-circle me-1"></i>توزيع العملاء غير المعينين الآن
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
-        {% endif %}
+
+        <!-- 8. WhatsApp Settings -->
+        <div class="tab-pane fade" id="tab-whatsapp">
+            <div class="card border-0 rounded-4 shadow-sm mb-4">
+                <div class="card-header bg-white py-3 px-4 d-flex justify-content-between align-items-center border-bottom">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="p-2 rounded-3 bg-success-subtle text-success d-inline-flex align-items-center justify-content-center" style="width:36px;height:36px;">
+                            <i class="bi bi-whatsapp"></i>
+                        </span>
+                        <div>
+                            <h6 class="mb-0 fw-bold text-dark">تخصيص نصوص رسائل الواتساب التلقائية</h6>
+                            <small class="text-muted">رسائل التذكير بالأقساط وروابط العقود والسداد</small>
+                        </div>
+                    </div>
+                    <a href="{% url 'whatsapp_templates_list' %}" class="btn btn-success rounded-pill px-4 fw-bold shadow-sm d-inline-flex align-items-center gap-2">
+                        <i class="bi bi-chat-square-quote-fill"></i>
+                        <span>مركز قوالب رسائل المبيعات</span>
+                    </a>
+                </div>
+                <div class="card-body p-4">
+                    <form method="POST" action="{% url 'settings_whatsapp_save' %}">
+                        {% csrf_token %}
+                        <div class="row g-4">
+                            <div class="col-lg-6">
+                                <div class="p-3 bg-light rounded-4 border mb-4">
+                                    <label class="form-label fw-bold text-dark mb-1">{{ whatsapp_form.whatsapp_contract_message.label }}</label>
+                                    <div class="text-muted small mb-2">تُرسل عند مشاركة رابط العقد. المتغيرات: <code>{public_url}</code></div>
+                                    {{ whatsapp_form.whatsapp_contract_message }}
+                                </div>
+                                <div class="p-3 bg-light rounded-4 border">
+                                    <label class="form-label fw-bold text-dark mb-1">{{ whatsapp_form.whatsapp_reminder_message.label }}</label>
+                                    <div class="text-muted small mb-2">تُرسل للتذكير بقسط مستحق. المتغيرات: <code>{invoice_number}</code>, <code>{installment_title}</code>, <code>{due_date}</code>, <code>{remaining_amount}</code></div>
+                                    {{ whatsapp_form.whatsapp_reminder_message }}
+                                </div>
+                            </div>
+                            <div class="col-lg-6">
+                                <div class="p-3 bg-light rounded-4 border mb-4">
+                                    <label class="form-label fw-bold text-dark mb-1">{{ whatsapp_form.whatsapp_partial_payment_message.label }}</label>
+                                    <div class="text-muted small mb-2">تُرسل لطلب باقي مبلغ القسط الجزئي. المتغيرات: <code>{invoice_number}</code>, <code>{installment_title}</code>, <code>{remaining_amount}</code></div>
+                                    {{ whatsapp_form.whatsapp_partial_payment_message }}
+                                </div>
+                                <div class="p-3 bg-light rounded-4 border">
+                                    <label class="form-label fw-bold text-dark mb-1">{{ whatsapp_form.whatsapp_installment_paid_message.label }}</label>
+                                    <div class="text-muted small mb-2">تأكيد سداد قسط. المتغيرات: <code>{invoice_number}</code>, <code>{installment_title}</code></div>
+                                    {{ whatsapp_form.whatsapp_installment_paid_message }}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-4 text-end">
+                            <button type="submit" class="btn btn-primary rounded-pill px-5 py-2 fw-bold shadow-sm">
+                                <i class="bi bi-check-lg me-1"></i>حفظ نصوص رسائل الواتساب
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- 9. Backups -->
+        <div class="tab-pane fade" id="tab-backup">
+            <div class="row g-4">
+                <div class="col-lg-6">
+                    <div class="card border-0 rounded-4 shadow-sm h-100">
+                        <div class="card-header bg-white py-3 px-4 border-0 d-flex align-items-center gap-2">
+                            <span class="p-2 rounded-3 bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center" style="width:36px;height:36px;">
+                                <i class="bi bi-cloud-arrow-down-fill"></i>
+                            </span>
+                            <h6 class="mb-0 fw-bold text-dark">إنشاء وتحميل نسخة احتياطية</h6>
+                        </div>
+                        <div class="card-body p-4">
+                            <p class="text-muted small mb-4">إنشاء وحفظ نسخة احتياطية كاملة تشمل قاعدة البيانات والملفات المرفوعة والمستندات للحفاظ على أمان البيانات.</p>
+                            <a href="{% url 'settings_backup_download' %}" class="btn btn-primary rounded-pill px-4 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-2">
+                                <i class="bi bi-cloud-download fs-5"></i>
+                                <span>تحميل نسخة احتياطية الآن</span>
+                            </a>
+                            <div class="mt-3 text-muted small">
+                                <i class="bi bi-info-circle me-1"></i> يتم الاحتفاظ بآخر 5 نسخ احتياطية تلقائياً في النظام.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <div class="card border-0 rounded-4 shadow-sm h-100">
+                        <div class="card-header bg-white py-3 px-4 border-0 d-flex align-items-center gap-2">
+                            <span class="p-2 rounded-3 bg-warning-subtle text-warning d-inline-flex align-items-center justify-content-center" style="width:36px;height:36px;">
+                                <i class="bi bi-cloud-arrow-up-fill"></i>
+                            </span>
+                            <h6 class="mb-0 fw-bold text-dark">استعادة النظام من نسخة سابقة</h6>
+                        </div>
+                        <div class="card-body p-4">
+                            <form method="POST" action="{% url 'settings_backup_restore' %}" enctype="multipart/form-data"
+                                  onsubmit="return confirm('تنبيه هام جداً: هل أنت متأكد من رغبتك في استعادة هذه النسخة؟ سيتم استبدال البيانات الحالية بالكامل!')">
+                                {% csrf_token %}
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold text-secondary mb-1">اختر ملف النسخة الاحتياطية (.zip)</label>
+                                    <input type="file" name="backup_file" class="form-control" accept=".zip" required>
+                                </div>
+                                <button type="submit" class="btn btn-warning rounded-pill px-4 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-2">
+                                    <i class="bi bi-arrow-counterclockwise fs-5"></i>
+                                    <span>بدء استعادة النسخة الاحتياطية</span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {% if backups %}
+            <div class="card border-0 rounded-4 shadow-sm overflow-hidden mt-4">
+                <div class="card-header bg-white py-3 px-4 border-bottom">
+                    <h6 class="mb-0 fw-bold text-dark">النسخ الاحتياطية المتوفرة على الخادم</h6>
+                </div>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead class="bg-light">
+                            <tr>
+                                <th class="ps-4">اسم ملف النسخة</th>
+                                <th>حجم الملف</th>
+                                <th>تاريخ الإنشاء</th>
+                                <th class="text-end pe-4">الإجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for b in backups %}
+                            <tr>
+                                <td class="ps-4">
+                                    <i class="bi bi-file-earmark-zip-fill text-warning me-2 fs-5"></i>
+                                    <span class="fw-bold text-dark" dir="ltr">{{ b.name }}</span>
+                                </td>
+                                <td>{{ b.size_mb }} MB</td>
+                                <td>{{ b.created }}</td>
+                                <td class="text-end pe-4">
+                                    <form method="POST" action="{% url 'settings_backup_delete' b.name %}" style="display:inline;"
+                                          onsubmit="return confirm('هل تريد بالتأكيد حذف ملف النسخة الاحتياطية هذا نهائياً؟')">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-light border text-danger rounded-pill px-3" title="حذف النسخة">
+                                            <i class="bi bi-trash3 me-1"></i>حذف
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+        </div>
     </div>
 </div>
 {% endblock %}

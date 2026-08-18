@@ -18,7 +18,82 @@ class SystemSettings(models.Model):
                                         verbose_name='اللغة الافتراضية')
     items_per_page = models.PositiveIntegerField(default=25, verbose_name='عناصر لكل صفحة')
     notification_enabled = models.BooleanField(default=True, verbose_name='تفعيل الإشعارات')
-    auto_distribute_leads = models.BooleanField(default=True, verbose_name='توزيع العملاء تلقائياً')
+    
+    # ─── Lead Distribution Settings ───
+    DISTRIBUTION_STRATEGIES = [
+        ('workload', 'موازنة حجم العمل (الأقل انشغالاً)'),
+        ('round_robin', 'توزيع تدويري عادل (Round Robin)'),
+        ('project_match', 'توزيع تخصصي حسب المشروع (Project-Based)'),
+        ('score_tier', 'توزيع ذكي حسب الجدية (Score-Based)'),
+    ]
+    auto_distribute_leads = models.BooleanField(default=True, verbose_name='تفعيل التوزيع الآلي للعملاء')
+    distribution_strategy = models.CharField(
+        max_length=30,
+        choices=DISTRIBUTION_STRATEGIES,
+        default='workload',
+        verbose_name='استراتيجية التوزيع الآلي'
+    )
+    max_daily_leads_per_agent = models.PositiveIntegerField(
+        default=0,
+        verbose_name='الحد الأقصى للعملاء الجدد يومياً لكل بائع',
+        help_text='0 تعني بدون حد أقصى'
+    )
+    auto_distribute_on_import = models.BooleanField(
+        default=True,
+        verbose_name='توزيع العملاء تلقائياً عند استيراد Excel'
+    )
+    last_assigned_agent = models.ForeignKey(
+        'auth.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='+',
+        verbose_name='آخر بائع تم التعيين له'
+    )
+    
+    # ─── Broker Commission Policy Settings ───
+    BROKER_COMMISSION_POLICIES = [
+        ('first_deal_only', 'البيعة الأولى فقط لكل عميل (First Deal Per Client Only)'),
+        ('all_deals', 'كافة بيعات العميل مدى الحياة (All Deals For Client / Lifetime)'),
+    ]
+    broker_commission_policy = models.CharField(
+        max_length=30,
+        choices=BROKER_COMMISSION_POLICIES,
+        default='first_deal_only',
+        verbose_name='سياسة استحقاق عمولة البروكر',
+        help_text='تحديد ما إذا كانت عمولة البروكر تُحتسب على أول بيعة فقط للعميل أم على كافة البيعات اللاحقة لنفس العميل'
+    )
+
+    installment_reminder_days = models.PositiveIntegerField(default=10, verbose_name='إرسال تذكير الأقساط قبل (يوم)')
+    
+    # ─── Stale Leads Alerts Settings ───
+    stale_lead_days = models.PositiveIntegerField(
+        default=5,
+        blank=True,
+        null=True,
+        verbose_name='مهلة اعتبار العميل مهملاً (أيام)'
+    )
+    stale_lead_alert_enabled = models.BooleanField(
+        default=True,
+        verbose_name='تفعيل تنبيهات العملاء المهملين'
+    )
+    
+    whatsapp_contract_message = models.TextField(
+        default="أهلاً بك عميلنا العزيز،\nمرفق لسيادتكم كشف حساب يوضح تفاصيل عقدكم وموقف الأقساط المتبقية.\n\nيمكنكم الاطلاع عليه عبر الرابط التالي:\n{public_url}\n\nشكراً لثقتكم بنا.",
+        verbose_name='رسالة مشاركة العقد (واتساب)'
+    )
+    whatsapp_reminder_message = models.TextField(
+        default="أهلاً بك عميلنا العزيز،\nيرجى العلم بأنه قد اقترب موعد سداد ({installment_title}) الخاص بالعقد رقم {invoice_number}.\n\n- تاريخ الاستحقاق: {due_date}\n- المبلغ المطلوب: {remaining_amount} ج.م\n\nنرجو من سيادتكم المبادرة بالسداد. شكراً لتعاونكم.",
+        verbose_name='رسالة تذكير الأقساط (واتساب)'
+    )
+    whatsapp_partial_payment_message = models.TextField(
+        default="أهلاً بك عميلنا العزيز،\nنشكرك على الدفعة المقدمة. نود تذكيرك بأن هناك جزء متبقي من ({installment_title}) الخاص بالعقد رقم {invoice_number}.\n\n- المبلغ المتبقي: {remaining_amount} ج.م\n\nنرجو من سيادتكم المبادرة بسداد الجزء المتبقي. شكراً لتعاونكم.",
+        verbose_name='رسالة تذكير بجزء متبقي من قسط (واتساب)'
+    )
+    whatsapp_installment_paid_message = models.TextField(
+        default="أهلاً بك عميلنا العزيز،\nتم استلام دفعة ({installment_title}) الخاص بالعقد رقم {invoice_number} بنجاح.\n\nنشكرك على التزامك، ونسعد دائماً بخدمتك.",
+        verbose_name='رسالة تأكيد سداد قسط (واتساب)'
+    )
 
     class Meta:
         verbose_name = 'إعدادات النظام'
@@ -31,6 +106,8 @@ class SystemSettings(models.Model):
         # Ensure only one settings record
         self.pk = 1
         super().save(*args, **kwargs)
+        from django.core.cache import cache
+        cache.delete('system_settings')
 
     @classmethod
     def get_settings(cls):

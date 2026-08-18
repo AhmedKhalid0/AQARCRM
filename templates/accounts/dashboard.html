@@ -1,228 +1,568 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/reports.css' %}">{% endblock %}
-{% block title %}لوحة التحكم{% endblock %}
+{% block title %}لوحة التحكم الرئيسية{% endblock %}
 {% block breadcrumb %}لوحة التحكم{% endblock %}
+
 {% block content %}
-<!-- Welcome -->
-<div class="mb-4 d-flex justify-content-between align-items-start flex-wrap gap-3">
+<!-- Welcome & Period Filter Bar -->
+<div class="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+    <div class="card-body p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <h2 class="fw-bolder text-dark mb-0">مرحباً، {{ request.user.get_full_name|default:request.user.username }} 👋</h2>
+                    <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-3 py-1 fw-bold" style="font-size:0.75rem;">
+                        {% if is_manager %}مدير مبيعات{% else %}مسؤول مبيعات{% endif %}
+                    </span>
+                </div>
+                <p class="text-muted small mb-0">
+                    <i class="bi bi-calendar3 me-1 text-primary"></i>{{ today|date:"l، j F Y" }}
+                </p>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-3">
+                <!-- Timeframe Period Filter -->
+                <div class="btn-group p-1 bg-light rounded-pill border" role="group" aria-label="Timeframe">
+                    <a href="?period=all" class="btn btn-sm rounded-pill px-3 fw-bold {% if period == 'all' or not period %}btn-primary shadow-sm{% else %}btn-light text-muted border-0{% endif %}">الكل</a>
+                    <a href="?period=year" class="btn btn-sm rounded-pill px-3 fw-bold {% if period == 'year' %}btn-primary shadow-sm{% else %}btn-light text-muted border-0{% endif %}">هذا العام</a>
+                    <a href="?period=month" class="btn btn-sm rounded-pill px-3 fw-bold {% if period == 'month' %}btn-primary shadow-sm{% else %}btn-light text-muted border-0{% endif %}">هذا الشهر</a>
+                    <a href="?period=week" class="btn btn-sm rounded-pill px-3 fw-bold {% if period == 'week' %}btn-primary shadow-sm{% else %}btn-light text-muted border-0{% endif %}">هذا الأسبوع</a>
+                    <a href="?period=today" class="btn btn-sm rounded-pill px-3 fw-bold {% if period == 'today' %}btn-primary shadow-sm{% else %}btn-light text-muted border-0{% endif %}">اليوم</a>
+                </div>
+
+                <!-- Quick Action Button -->
+                <div class="dropdown">
+                    <button class="btn btn-primary rounded-pill px-4 py-2 fw-bold shadow-sm dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                        <i class="bi bi-lightning-charge-fill me-1"></i>إجراء سريع
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-4 p-2">
+                        <li><a class="dropdown-item rounded-3 py-2" href="{% url 'lead_create' %}"><i class="bi bi-person-plus text-primary me-2"></i>إضافة عميل جديد</a></li>
+                        <li><a class="dropdown-item rounded-3 py-2" href="{% url 'request_create' %}"><i class="bi bi-clipboard-plus text-info me-2"></i>تسجيل طلب وحدة</a></li>
+                        <li><a class="dropdown-item rounded-3 py-2" href="{% url 'invoice_create' %}"><i class="bi bi-file-earmark-plus text-success me-2"></i>إنشاء عقد / فاتورة</a></li>
+                        <li><a class="dropdown-item rounded-3 py-2" href="{% url 'activity_create' %}"><i class="bi bi-calendar-plus text-warning me-2"></i>جدولة نشاط أو معاينة</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if stale_alert_enabled and stale_leads_count > 0 %}
+<!-- Stale Leads Smart Alert Banner -->
+<div class="alert alert-warning border-0 shadow-sm rounded-4 mb-4 p-3 d-flex flex-wrap align-items-center justify-content-between gap-3" style="background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); border-right: 5px solid #f59e0b !important;">
+    <div class="d-flex align-items-center gap-3">
+        <div class="rounded-circle p-2 d-flex align-items-center justify-content-center" style="background:#fde68a; color:#b45309; width:44px; height:44px;">
+            <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+        </div>
+        <div>
+            <h6 class="fw-bold text-dark mb-1">
+                تنبيه: لديك <span class="badge bg-danger rounded-pill px-2">{{ stale_leads_count }}</span> عملاء بحاجة لتدخل عاجل!
+            </h6>
+            <p class="text-muted small mb-0">
+                هؤلاء العملاء في مراحل مسار مفتوحة ولم يتم تسجيل أي نشاط أو متابعة معهم منذ أكثر من <strong>{{ stale_days }} أيام</strong>.
+            </p>
+        </div>
+    </div>
     <div>
-        <h2 class="fw-bold mb-1">مرحباً {{ request.user.first_name }} 👋</h2>
-        <p class="text-muted mb-0">{{ today|date:"l, j F Y" }}</p>
+        <a href="{% url 'lead_list' %}?filter=stale" class="btn btn-warning rounded-pill px-4 py-2 fw-bold text-dark shadow-sm">
+            <i class="bi bi-person-lines-fill me-1"></i>استعراض ومتابعة العملاء الآن
+        </a>
     </div>
-    {% if overdue_count > 0 %}
-    <a href="{% url 'activity_list' %}?status=overdue" class="d-flex align-items-center gap-2 px-3 py-2 rounded-3 text-decoration-none" style="background:#fef2f2;border:1px solid #fecaca;">
-        <i class="bi bi-exclamation-circle-fill text-danger"></i>
-        <span class="fw-bold text-danger">{{ overdue_count }}</span>
-        <span style="font-size:var(--fs-sm);color:var(--danger-600);">أنشطة متأخرة</span>
-    </a>
-    {% endif %}
 </div>
+{% endif %}
 
-<!-- Stats Cards -->
+<!-- 4 Executive Financial & Sales KPI Cards -->
 <div class="row g-3 mb-4">
-    <div class="col-6 col-lg-3">
-        <div class="kpi-card kpi-card--primary">
-            <div class="kpi-card__icon"><i class="bi bi-people-fill"></i></div>
-            <div>
-                <div class="kpi-card__value">{{ total_leads|default:0 }}</div>
-                <div class="kpi-card__label">العملاء</div>
+    <!-- Card 1: Total Sales Volume -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100 position-relative overflow-hidden">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div>
+                    <span class="text-muted small fw-bold d-block mb-1">حجم المبيعات والتعاقدات</span>
+                    <h3 class="fw-bolder text-dark mb-0" dir="ltr">{{ sales_volume|floatformat:0 }} <small class="fs-6 text-muted fw-bold">ج.م</small></h3>
+                </div>
+                <div class="rounded-4 p-3 d-flex align-items-center justify-content-center" style="background:#ecfdf5;color:#059669;width:48px;height:48px;">
+                    <i class="bi bi-cash-stack fs-4"></i>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2 mt-3 pt-2 border-top text-muted small">
+                <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2 py-0 fw-bold">{{ contracts_count }} عقود</span>
+                <span>إجمالي العقود المحققة</span>
             </div>
         </div>
     </div>
-    <div class="col-6 col-lg-3">
-        <div class="kpi-card kpi-card--success">
-            <div class="kpi-card__icon"><i class="bi bi-trophy-fill"></i></div>
-            <div>
-                <div class="kpi-card__value">{{ won_count|default:0 }}</div>
-                <div class="kpi-card__label">صفقات رابحة</div>
+
+    <!-- Card 2: Cash Collections -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100 position-relative overflow-hidden">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div>
+                    <span class="text-muted small fw-bold d-block mb-1">المبالغ المحصّلة فعلياً</span>
+                    <h3 class="fw-bolder text-success mb-0" dir="ltr">{{ collected_amount|floatformat:0 }} <small class="fs-6 text-muted fw-bold">ج.م</small></h3>
+                </div>
+                <div class="rounded-4 p-3 d-flex align-items-center justify-content-center" style="background:#eff6ff;color:#2563eb;width:48px;height:48px;">
+                    <i class="bi bi-wallet2 fs-4"></i>
+                </div>
+            </div>
+            <div class="mt-3 pt-2 border-top">
+                <div class="d-flex justify-content-between small text-muted mb-1">
+                    <span>نسبة التحصيل</span>
+                    <strong class="text-dark">{{ collection_rate }}%</strong>
+                </div>
+                <div class="progress rounded-pill" style="height: 5px;">
+                    <div class="progress-bar bg-success rounded-pill" style="width: {{ collection_rate }}%"></div>
+                </div>
             </div>
         </div>
     </div>
-    <div class="col-6 col-lg-3">
-        <div class="kpi-card kpi-card--info">
-            <div class="kpi-card__icon"><i class="bi bi-percent"></i></div>
-            <div>
-                <div class="kpi-card__value">{{ conversion_rate|default:0 }}%</div>
-                <div class="kpi-card__label">نسبة التحويل</div>
+
+    <!-- Card 3: Leads & Conversion Rate -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100 position-relative overflow-hidden">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div>
+                    <span class="text-muted small fw-bold d-block mb-1">العملاء ونسبة التحويل</span>
+                    <h3 class="fw-bolder text-primary mb-0">{{ period_leads_count }} <small class="fs-6 text-muted fw-bold">عميل</small></h3>
+                </div>
+                <div class="rounded-4 p-3 d-flex align-items-center justify-content-center" style="background:#f5f3ff;color:#7c3aed;width:48px;height:48px;">
+                    <i class="bi bi-people-fill fs-4"></i>
+                </div>
+            </div>
+            <div class="d-flex align-items-center justify-content-between mt-3 pt-2 border-top text-muted small">
+                <div>
+                    <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-2 py-0 fw-bold">{{ won_count }} صفقات رابحة</span>
+                </div>
+                <div>
+                    معدل التحويل: <strong class="text-dark">{{ conversion_rate }}%</strong>
+                </div>
             </div>
         </div>
     </div>
-    <div class="col-6 col-lg-3">
-        <div class="kpi-card kpi-card--warning">
-            <div class="kpi-card__icon"><i class="bi bi-building"></i></div>
-            <div>
-                <div class="kpi-card__value">{{ total_projects }}</div>
-                <div class="kpi-card__label">المشاريع</div>
+
+    <!-- Card 4: Active Unit Requests -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100 position-relative overflow-hidden">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div>
+                    <span class="text-muted small fw-bold d-block mb-1">طلبات الوحدات الجارية</span>
+                    <h3 class="fw-bolder text-warning mb-0">{{ active_requests }} <small class="fs-6 text-muted fw-bold">طلب نشط</small></h3>
+                </div>
+                <div class="rounded-4 p-3 d-flex align-items-center justify-content-center" style="background:#fef3c7;color:#d97706;width:48px;height:48px;">
+                    <i class="bi bi-clipboard2-check-fill fs-4"></i>
+                </div>
+            </div>
+            <div class="d-flex align-items-center justify-content-between mt-3 pt-2 border-top text-muted small">
+                <span>من إجمالي {{ total_requests }} طلب</span>
+                <span class="badge bg-warning bg-opacity-10 text-dark rounded-pill px-2 py-0 fw-bold">إغلاق {{ requests_won_rate }}%</span>
             </div>
         </div>
     </div>
 </div>
 
+<!-- Main Content Grid -->
 <div class="row g-4 mb-4">
-    <!-- Pipeline Donut Chart -->
-    <div class="col-lg-4">
-        <div class="chart-card h-100">
-            <div class="chart-card__header">
-                <h5 class="chart-card__title"><i class="bi bi-pie-chart me-2"></i>مراحل البيع</h5>
-                <a href="{% url 'pipeline' %}" class="btn btn-sm btn-outline-custom">Kanban</a>
-            </div>
-            <div class="chart-card__body">
-                <canvas id="stagePie" style="max-height:240px;"></canvas>
-            </div>
-        </div>
-    </div>
-
-    <!-- Weekly Trend -->
+    <!-- Left / Center Column: Funnel, Inventory, Charts & Feeds (8 Cols) -->
     <div class="col-lg-8">
-        <div class="row g-4">
-            <!-- Trend Chart -->
-            <div class="col-12">
-                <div class="chart-card">
-                    <div class="chart-card__header">
-                        <h5 class="chart-card__title"><i class="bi bi-graph-up me-2"></i>عملاء جدد (أسبوعي)</h5>
-                    </div>
-                    <div class="chart-card__body"><canvas id="weeklyLine" style="max-height:200px;"></canvas></div>
+        <!-- Sales Pipeline Funnel Progression -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+            <div class="card-header bg-transparent border-0 pt-4 pb-2 px-4 d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="fw-bolder text-dark mb-1"><i class="bi bi-funnel-fill text-primary me-2"></i>مسار تحويل المبيعات (Sales Funnel)</h5>
+                    <span class="text-muted small">توزيع العملاء والصفقات عبر مراحل مسار البيع</span>
                 </div>
+                <a href="{% url 'pipeline' %}" class="btn btn-sm btn-light border rounded-pill px-3 fw-bold">
+                    <i class="bi bi-kanban me-1 text-primary"></i>لوحة Kanban
+                </a>
             </div>
-        </div>
-    </div>
-</div>
-
-<div class="row g-4">
-    <!-- Quick Actions -->
-    <div class="col-lg-8">
-        <div class="card mb-4">
-            <div class="card-header"><h5 class="card-header__title"><i class="bi bi-lightning me-2"></i>إجراءات سريعة</h5></div>
-            <div class="card-body">
-                <div class="row g-3">
-                    <div class="col-6 col-md-4">
-                        <a href="{% url 'lead_create' %}" class="quick-action-card">
-                            <i class="bi bi-person-plus" style="font-size:1.5rem;color:var(--primary-500);"></i>
-                            <span>إضافة عميل</span>
-                        </a>
+            <div class="card-body px-4 pb-4 pt-2">
+                <div class="row g-2">
+                    {% for item in stage_data %}
+                    <div class="col">
+                        <div class="p-3 rounded-4 border text-center h-100" style="background: {{ item.stage.color }}08; border-color: {{ item.stage.color }}30 !important;">
+                            <span class="d-block text-muted small fw-bold mb-1" style="font-size:0.75rem;">{{ item.stage.name_ar }}</span>
+                            <h4 class="fw-bolder mb-1" style="color: {{ item.stage.color }};">{{ item.count }}</h4>
+                            <span class="badge rounded-pill" style="background: {{ item.stage.color }}20; color: {{ item.stage.color }}; font-size:0.68rem;">
+                                {{ item.pct }}%
+                            </span>
+                        </div>
                     </div>
-                    <div class="col-6 col-md-4">
-                        <a href="{% url 'pipeline' %}" class="quick-action-card">
-                            <i class="bi bi-kanban-fill" style="font-size:1.5rem;color:var(--accent-500);"></i>
-                            <span>مسار المبيعات</span>
-                        </a>
-                    </div>
-                    <div class="col-6 col-md-4">
-                        <a href="{% url 'project_list' %}" class="quick-action-card">
-                            <i class="bi bi-building" style="font-size:1.5rem;color:var(--success-500);"></i>
-                            <span>عرض المشاريع</span>
-                        </a>
-                    </div>
-                    <div class="col-6 col-md-4">
-                        <a href="{% url 'activity_create' %}" class="quick-action-card">
-                            <i class="bi bi-plus-circle" style="font-size:1.5rem;color:var(--warning-600);"></i>
-                            <span>إضافة نشاط</span>
-                        </a>
-                    </div>
-                    <div class="col-6 col-md-4">
-                        <a href="{% url 'calendar' %}" class="quick-action-card">
-                            <i class="bi bi-calendar3" style="font-size:1.5rem;color:var(--primary-600);"></i>
-                            <span>التقويم</span>
-                        </a>
-                    </div>
-                    {% if request.user.profile.is_manager %}
-                    <div class="col-6 col-md-4">
-                        <a href="{% url 'reports_dashboard' %}" class="quick-action-card">
-                            <i class="bi bi-bar-chart-line" style="font-size:1.5rem;color:var(--danger-500);"></i>
-                            <span>التقارير</span>
-                        </a>
-                    </div>
-                    {% endif %}
+                    {% endfor %}
                 </div>
             </div>
         </div>
 
-        <!-- Recent Leads -->
-        {% if recent_leads %}
-        <div class="card mb-4">
-            <div class="card-header d-flex align-items-center justify-content-between">
-                <h5 class="card-header__title"><i class="bi bi-clock-history me-2"></i>أحدث العملاء</h5>
-                <a href="{% url 'lead_list' %}" class="btn btn-sm btn-outline-custom">عرض الكل</a>
+        <!-- Inventory Status & Weekly Trend Row -->
+        <div class="row g-4 mb-4">
+            <!-- Inventory Health -->
+            <div class="col-md-5">
+                <div class="card border-0 shadow-sm rounded-4 bg-white h-100">
+                    <div class="card-header bg-transparent border-0 pt-4 pb-2 px-4 d-flex justify-content-between align-items-center">
+                        <h6 class="fw-bolder text-dark mb-0"><i class="bi bi-building text-primary me-2"></i>مخزون الوحدات</h6>
+                        <a href="{% url 'project_list' %}" class="small text-decoration-none fw-bold">المشاريع</a>
+                    </div>
+                    <div class="card-body px-4 pb-4 pt-2">
+                        <div class="text-center my-3">
+                            <h2 class="fw-bolder text-dark mb-0">{{ available_units }} <span class="fs-6 text-muted">/ {{ total_units }}</span></h2>
+                            <span class="small text-muted fw-bold">وحدة متاحة للبيع ({{ available_pct }}%)</span>
+                        </div>
+                        <div class="progress rounded-pill mb-3" style="height: 10px;">
+                            <div class="progress-bar bg-success" style="width: {{ available_pct }}%" title="متاح {{ available_units }}"></div>
+                            {% if total_units > 0 %}
+                            {% widthratio reserved_units total_units 100 as res_pct %}
+                            {% widthratio sold_units total_units 100 as sold_pct %}
+                            <div class="progress-bar bg-warning" style="width: {{ res_pct }}%" title="محجوز {{ reserved_units }}"></div>
+                            <div class="progress-bar bg-secondary" style="width: {{ sold_pct }}%" title="مباع {{ sold_units }}"></div>
+                            {% endif %}
+                        </div>
+                        <div class="d-flex justify-content-between text-center pt-2 border-top small">
+                            <div>
+                                <span class="d-block text-success fw-bold">{{ available_units }}</span>
+                                <span class="text-muted" style="font-size:0.7rem;">متاحة</span>
+                            </div>
+                            <div>
+                                <span class="d-block text-warning fw-bold">{{ reserved_units }}</span>
+                                <span class="text-muted" style="font-size:0.7rem;">محجوزة</span>
+                            </div>
+                            <div>
+                                <span class="d-block text-secondary fw-bold">{{ sold_units }}</span>
+                                <span class="text-muted" style="font-size:0.7rem;">مباعة</span>
+                            </div>
+                            <div>
+                                <span class="d-block text-primary fw-bold">{{ total_projects }}</span>
+                                <span class="text-muted" style="font-size:0.7rem;">مشروع</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
+
+            <!-- Weekly Leads Chart -->
+            <div class="col-md-7">
+                <div class="card border-0 shadow-sm rounded-4 bg-white h-100">
+                    <div class="card-header bg-transparent border-0 pt-4 pb-2 px-4">
+                        <h6 class="fw-bolder text-dark mb-0"><i class="bi bi-graph-up text-primary me-2"></i>تدفق العملاء الجدد (أسبوعياً)</h6>
+                    </div>
+                    <div class="card-body px-4 pb-4 pt-2">
+                        <canvas id="weeklyLine" style="max-height:170px;"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Activity Feeds (Recent Wins & Recent Requests Tabs) -->
+        <div class="card border-0 shadow-sm rounded-4 bg-white overflow-hidden">
+            <div class="card-header bg-white border-bottom pt-3 pb-0 px-4">
+                <ul class="nav nav-tabs card-header-tabs border-0" id="feedTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active fw-bold text-dark border-0 pb-3" id="wins-tab" data-bs-toggle="tab" data-bs-target="#tab-wins" type="button" role="tab">
+                            <i class="bi bi-trophy-fill text-warning me-1"></i>أحدث التعاقدات الناجحة
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link fw-bold text-muted border-0 pb-3" id="reqs-tab" data-bs-toggle="tab" data-bs-target="#tab-reqs" type="button" role="tab">
+                            <i class="bi bi-clipboard-check text-primary me-1"></i>أحدث طلبات الوحدات
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link fw-bold text-muted border-0 pb-3" id="leads-tab" data-bs-toggle="tab" data-bs-target="#tab-leads" type="button" role="tab">
+                            <i class="bi bi-person-lines-fill text-info me-1"></i>أحدث العملاء
+                        </button>
+                    </li>
+                </ul>
+            </div>
+
             <div class="card-body p-0">
-                <table class="data-table">
-                    <thead><tr><th>العميل</th><th>المرحلة</th><th>المصدر</th><th>التاريخ</th><th></th></tr></thead>
-                    <tbody>
-                        {% for lead in recent_leads %}
-                        <tr>
-                            <td class="fw-semibold">{{ lead.full_name }}</td>
-                            <td>
-                                <span class="status-badge" style="background:{{ lead.current_stage.color }}15;color:{{ lead.current_stage.color }};">{{ lead.current_stage.name_ar }}</span>
-                            </td>
-                            <td style="font-size:var(--fs-xs);">{{ lead.source.name_ar|default:"—" }}</td>
-                            <td style="font-size:var(--fs-xs);color:var(--neutral-500);">{{ lead.created_at|timesince }} مضت</td>
-                            <td><a href="{% url 'lead_detail' lead.pk %}" class="btn btn-sm btn-outline-custom"><i class="bi bi-eye"></i></a></td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+                <div class="tab-content" id="feedTabsContent">
+                    <!-- Tab 1: Recent Won Deals -->
+                    <div class="tab-pane fade show active" id="tab-wins" role="tabpanel">
+                        {% if recent_won_deals %}
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="bg-light text-muted small">
+                                    <tr>
+                                        <th class="py-3 px-4">رقم العقد</th>
+                                        <th class="py-3">العميل</th>
+                                        <th class="py-3">الوحدة / المشروع</th>
+                                        <th class="py-3">قيمة التعاقد</th>
+                                        <th class="py-3">المحصّل</th>
+                                        <th class="py-3 px-3 text-center">عرض</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for inv in recent_won_deals %}
+                                    <tr>
+                                        <td class="px-4 fw-bold text-dark">{{ inv.invoice_number }}</td>
+                                        <td>
+                                            <a href="{% url 'lead_detail' inv.lead.pk %}" class="fw-bold text-dark text-decoration-none hover-primary">
+                                                {{ inv.lead.full_name }}
+                                            </a>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-light text-dark border rounded-pill px-3 py-1">
+                                                {{ inv.unit.project.name }} • {{ inv.unit.unit_number }}
+                                            </span>
+                                        </td>
+                                        <td class="fw-bolder text-dark" dir="ltr">{{ inv.total_amount|floatformat:0 }} ج.م</td>
+                                        <td class="fw-bold text-success" dir="ltr">{{ inv.paid_amount|floatformat:0 }} ج.م</td>
+                                        <td class="text-center px-3">
+                                            <a href="{% url 'invoice_detail' inv.pk %}" class="btn btn-sm btn-light border rounded-circle shadow-sm" style="width:30px;height:30px;padding:0;line-height:30px;">
+                                                <i class="bi bi-eye text-primary"></i>
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="p-4 text-center text-muted small">لا توجد عقود مسجلة بعد</div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Tab 2: Recent Requests -->
+                    <div class="tab-pane fade" id="tab-reqs" role="tabpanel">
+                        {% if recent_requests %}
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="bg-light text-muted small">
+                                    <tr>
+                                        <th class="py-3 px-4">العميل</th>
+                                        <th class="py-3">النوع المطلوب</th>
+                                        <th class="py-3">الميزانية</th>
+                                        <th class="py-3">المرحلة</th>
+                                        <th class="py-3">المطابقة</th>
+                                        <th class="py-3 px-3 text-center">عرض</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for req in recent_requests %}
+                                    <tr>
+                                        <td class="px-4">
+                                            <a href="{% url 'lead_detail' req.lead.pk %}" class="fw-bold text-dark text-decoration-none hover-primary">
+                                                {{ req.lead.full_name }}
+                                            </a>
+                                        </td>
+                                        <td>{{ req.preferred_unit_type.name_ar|default:"أي نوع" }}</td>
+                                        <td class="fw-bold" dir="ltr">{{ req.budget_min|default:0|floatformat:0 }} - {{ req.budget_max|default:"∞"|floatformat:0 }} ج.م</td>
+                                        <td>
+                                            <span class="badge rounded-pill px-3 py-1" style="background:{{ req.status.color }}15;color:{{ req.status.color }};">
+                                                {{ req.status.name_ar }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-2 py-1">
+                                                {{ req.matching_units_count }} وحدة
+                                            </span>
+                                        </td>
+                                        <td class="text-center px-3">
+                                            <a href="{% url 'request_detail' req.pk %}" class="btn btn-sm btn-light border rounded-circle shadow-sm" style="width:30px;height:30px;padding:0;line-height:30px;">
+                                                <i class="bi bi-eye text-primary"></i>
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="p-4 text-center text-muted small">لا توجد طلبات وحدات مسجلة بعد</div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Tab 3: Recent Leads -->
+                    <div class="tab-pane fade" id="tab-leads" role="tabpanel">
+                        {% if recent_leads %}
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="bg-light text-muted small">
+                                    <tr>
+                                        <th class="py-3 px-4">العميل</th>
+                                        <th class="py-3">الهاتف</th>
+                                        <th class="py-3">المرحلة</th>
+                                        <th class="py-3">المسؤول</th>
+                                        <th class="py-3">منذ</th>
+                                        <th class="py-3 px-3 text-center">عرض</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for l in recent_leads %}
+                                    <tr>
+                                        <td class="px-4 fw-bold">{{ l.full_name }}</td>
+                                        <td dir="ltr" class="small">{{ l.phone }}</td>
+                                        <td>
+                                            <span class="badge rounded-pill px-3 py-1" style="background:{{ l.current_stage.color }}15;color:{{ l.current_stage.color }};">
+                                                {{ l.current_stage.name_ar }}
+                                            </span>
+                                        </td>
+                                        <td class="small">{% if l.assigned_to %}{{ l.assigned_to.get_full_name|default:l.assigned_to.username }}{% else %}—{% endif %}</td>
+                                        <td class="small text-muted">{{ l.created_at|timesince }}</td>
+                                        <td class="text-center px-3">
+                                            <a href="{% url 'lead_detail' l.pk %}" class="btn btn-sm btn-light border rounded-circle shadow-sm" style="width:30px;height:30px;padding:0;line-height:30px;">
+                                                <i class="bi bi-eye text-primary"></i>
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="p-4 text-center text-muted small">لا يوجد عملاء بعد</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Sidebar Column: Operations Feed & Leaderboard (4 Cols) -->
+    <div class="col-lg-4">
+        <!-- Overdue Tasks Alert (if any) -->
+        {% if overdue_count > 0 %}
+        <div class="card border-0 shadow-sm rounded-4 mb-4" style="background: #fef2f2; border: 1px solid #fee2e2 !important;">
+            <div class="card-body p-3 d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="rounded-circle p-2 bg-danger text-white d-flex align-items-center justify-content-center" style="width:36px;height:36px;">
+                        <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+                    </div>
+                    <div>
+                        <strong class="text-danger d-block">{{ overdue_count }} أنشطة ومتابعات متأخرة</strong>
+                        <span class="text-muted small" style="font-size:0.75rem;">تحتاج تدارك فوري مع العملاء</span>
+                    </div>
+                </div>
+                <a href="{% url 'activity_list' %}?status=overdue" class="btn btn-sm btn-danger rounded-pill px-3 fw-bold">
+                    عرض
+                </a>
             </div>
         </div>
         {% endif %}
-    </div>
 
-    <!-- Sidebar: Today's Activities -->
-    <div class="col-lg-4">
-        <div class="card h-100">
-            <div class="card-header d-flex align-items-center justify-content-between">
-                <h5 class="card-header__title"><i class="bi bi-clock me-2"></i>أنشطة اليوم</h5>
-                <a href="{% url 'activity_list' %}" class="btn btn-sm btn-outline-custom">عرض الكل</a>
+        <!-- Today's Operations Feed -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+            <div class="card-header bg-transparent border-0 pt-4 pb-2 px-4 d-flex justify-content-between align-items-center">
+                <div>
+                    <h6 class="fw-bolder text-dark mb-0"><i class="bi bi-calendar2-check text-primary me-2"></i>مهام ومواعيد اليوم</h6>
+                </div>
+                <a href="{% url 'activity_list' %}?status=today" class="small text-decoration-none fw-bold">سجل الأنشطة</a>
             </div>
             <div class="card-body p-0">
                 {% if today_activities %}
                 <div class="list-group list-group-flush">
                     {% for act in today_activities %}
-                    <div class="list-group-item d-flex align-items-center gap-3">
-                        <div style="width:36px;height:36px;border-radius:var(--radius-sm);background:{{ act.activity_type.color }}15;color:{{ act.activity_type.color }};display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                    <div class="list-group-item p-3 border-light d-flex align-items-start gap-3">
+                        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 mt-1" 
+                             style="width:32px;height:32px;background:{{ act.activity_type.color }}15;color:{{ act.activity_type.color }};">
                             <i class="bi {{ act.activity_type.icon }}"></i>
                         </div>
                         <div class="flex-fill">
-                            <div class="fw-semibold" style="font-size:var(--fs-sm);">{{ act.title }}</div>
-                            <div class="text-muted" style="font-size:var(--fs-xs);">
-                                {% if act.lead %}<a href="{% url 'lead_detail' act.lead.pk %}">{{ act.lead.full_name }}</a> &bull; {% endif %}
-                                {{ act.scheduled_at|date:"H:i" }}
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <strong class="text-dark small d-block">{{ act.title }}</strong>
+                                <span class="badge bg-light text-muted border rounded-pill" dir="ltr" style="font-size:0.7rem;">
+                                    {{ act.scheduled_at|date:"H:i" }}
+                                </span>
                             </div>
+                            {% if act.lead %}
+                            <div class="d-flex justify-content-between align-items-center">
+                                <a href="{% url 'lead_detail' act.lead.pk %}" class="small text-muted text-decoration-none hover-primary">
+                                    {{ act.lead.full_name }}
+                                </a>
+                                <div class="d-flex gap-1">
+                                    <a href="tel:{{ act.lead.phone }}" class="btn btn-sm btn-light border rounded-circle shadow-sm" style="width:26px;height:26px;padding:0;line-height:26px;text-align:center;color:#2563eb;" title="اتصال">
+                                        <i class="bi bi-telephone-fill" style="font-size:0.75rem;"></i>
+                                    </a>
+                                    <a href="https://wa.me/{% if act.lead.phone|slice:':1' == '+' %}{{ act.lead.phone|slice:'1:' }}{% elif act.lead.phone|slice:':2' == '01' %}20{{ act.lead.phone|slice:'1:' }}{% else %}{{ act.lead.phone }}{% endif %}" 
+                                       target="_blank" class="btn btn-sm btn-light border rounded-circle shadow-sm" style="width:26px;height:26px;padding:0;line-height:26px;text-align:center;color:#16a34a;" title="واتساب">
+                                        <i class="bi bi-whatsapp" style="font-size:0.75rem;"></i>
+                                    </a>
+                                </div>
+                            </div>
+                            {% endif %}
                         </div>
                     </div>
                     {% endfor %}
                 </div>
                 {% else %}
                 <div class="p-4 text-center text-muted">
-                    <i class="bi bi-calendar-check fs-3 d-block mb-2"></i>
-                    <span style="font-size:var(--fs-sm);">لا توجد أنشطة مجدولة اليوم</span>
+                    <i class="bi bi-check2-circle fs-3 text-success d-block mb-2"></i>
+                    <span class="small">لا توجد مهام أو مواعيد متبقية لليوم!</span>
                 </div>
                 {% endif %}
             </div>
         </div>
+
+        <!-- Sales Team Leaderboard (For Managers) -->
+        {% if is_manager and leaderboard %}
+        <div class="card border-0 shadow-sm rounded-4 bg-white">
+            <div class="card-header bg-transparent border-0 pt-4 pb-2 px-4 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bolder text-dark mb-0"><i class="bi bi-award text-warning me-2"></i>لوحة شرف المبيعات</h6>
+                <span class="badge bg-warning bg-opacity-10 text-dark rounded-pill px-2 py-1 small">المتصدرون</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="list-group list-group-flush">
+                    {% for item in leaderboard %}
+                    <div class="list-group-item p-3 border-light d-flex align-items-center justify-content-between gap-2">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="badge rounded-circle p-2 d-flex align-items-center justify-content-center fw-bold {% if forloop.counter == 1 %}bg-warning text-dark{% elif forloop.counter == 2 %}bg-secondary text-white{% elif forloop.counter == 3 %}bg-light text-dark border{% else %}bg-light text-muted{% endif %}" style="width:28px;height:28px;">
+                                {{ forloop.counter }}
+                            </div>
+                            <div>
+                                <strong class="text-dark small d-block">{{ item.agent.get_full_name|default:item.agent.username }}</strong>
+                                <span class="text-muted" style="font-size:0.7rem;">{{ item.deals_count }} عقود • {{ item.completed_acts }} أنشطة منجزة</span>
+                            </div>
+                        </div>
+                        <div class="text-end">
+                            <strong class="text-success small d-block" dir="ltr">{{ item.sales_volume|floatformat:0 }} ج.م</strong>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
     </div>
 </div>
 {% endblock %}
 
 {% block extra_js %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-<script src="{% static 'js/reports.js' %}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // Stage pie chart
-    ReportCharts.createDonut('stagePie',
-        {{ stage_labels|safe }},
-        {{ stage_values|safe }},
-        {{ stage_colors|safe }}
-    );
-
-    // Weekly trend
-    var weeklyLabels = {{ weekly_labels|safe }};
-    var weeklyValues = {{ weekly_values|safe }};
-    if (weeklyLabels.length > 0) {
-        ReportCharts.createLine('weeklyLine', weeklyLabels,
-            [{ label: 'عملاء جدد', data: weeklyValues, color: '#6366f1' }]
-        );
+    // Weekly Trend Line Chart
+    const weeklyCtx = document.getElementById('weeklyLine');
+    if (weeklyCtx) {
+        const labels = {{ weekly_labels|safe }};
+        const values = {{ weekly_values|safe }};
+        new Chart(weeklyCtx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'العملاء الجدد',
+                    data: values,
+                    borderColor: '#2563eb',
+                    backgroundColor: 'rgba(37, 99, 235, 0.08)',
+                    fill: true,
+                    tension: 0.4,
+                    borderWidth: 2,
+                    pointRadius: 3,
+                    pointBackgroundColor: '#2563eb'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    x: { grid: { display: false } },
+                    y: { 
+                        beginAtZero: true,
+                        ticks: { stepSize: 1 }
+                    }
+                }
+            }
+        });
     }
 });
 </script>

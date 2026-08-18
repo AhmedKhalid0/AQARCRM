@@ -50,6 +50,8 @@ LOCAL_APPS = [
     'apps.payments',
     'apps.settings_app',
     'apps.audit',
+    'apps.commissions',
+    'apps.brokers',
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -126,7 +128,7 @@ LOCALE_PATHS = [
 TIME_ZONE = 'Asia/Dubai'
 USE_I18N = True
 USE_L10N = True
-USE_THOUSAND_SEPARATOR = True
+USE_THOUSAND_SEPARATOR = False
 USE_TZ = True
 
 
@@ -193,6 +195,11 @@ CORS_ALLOWED_ORIGINS = [
     'http://127.0.0.1:8000',
 ]
 
+CSRF_TRUSTED_ORIGINS = [
+    'http://localhost:8000',
+    'http://127.0.0.1:8000',
+]
+
 # Audit Log
 AUDITLOG_INCLUDE_ALL_MODELS = False  # We register manually
 
@@ -208,3 +215,8 @@ CACHES = {
         'TIMEOUT': 3600,  # 1 hour
     }
 }
+
+# Cookie names to prevent collisions on localhost with other projects
+SESSION_COOKIE_NAME = 'aqarcrm_sessionid'
+CSRF_COOKIE_NAME = 'aqarcrm_csrftoken'
+

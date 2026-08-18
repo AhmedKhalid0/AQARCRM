@@ -1,127 +1,206 @@
 {% extends "base.html" %}
-{% block title %}الفواتير | AQAR CRM{% endblock %}
+{% block title %}العقود | AQAR CRM{% endblock %}
 
 {% block breadcrumb %}
-<span class="text-accent">الفواتير</span>
+<span class="text-accent">العقود</span>
 {% endblock %}
 
 {% block content %}
 <!-- KPI Cards -->
-<div class="row g-3 mb-4">
-    <div class="col-md-4">
-        <div class="card stats-card">
-            <div class="card-body text-center">
-                <div class="text-neutral-400 mb-1"><i class="bi bi-check-circle-fill text-success"></i> المحصّل</div>
-                <h3 class="mb-0 text-success">{{ total_collected|floatformat:0 }} <small class="fs-6">ج.م</small></h3>
+<div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-5 g-4 mb-4">
+    <div class="col">
+        <div class="card border-0 shadow-sm rounded-4 h-100 bg-white" style="transition: transform 0.2s, box-shadow 0.2s;" onmouseover="this.style.transform='translateY(-3px)'; this.classList.add('shadow');" onmouseout="this.style.transform='translateY(0)'; this.classList.remove('shadow');">
+            <div class="card-body text-center p-3">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-dark bg-opacity-10 text-dark mb-2" style="width: 40px; height: 40px;">
+                    <i class="bi bi-wallet2 fs-5"></i>
+                </div>
+                <div class="text-muted fw-medium mb-1" style="font-size: 0.85rem;">إجمالي العقود</div>
+                <h4 class="mb-0 fw-bold text-dark">{{ total_value|floatformat:0 }} <small class="fs-6">ج.م</small></h4>
             </div>
         </div>
     </div>
-    <div class="col-md-4">
-        <div class="card stats-card">
-            <div class="card-body text-center">
-                <div class="text-neutral-400 mb-1"><i class="bi bi-clock-fill text-warning"></i> المتبقي</div>
-                <h3 class="mb-0 text-warning">{{ total_remaining|floatformat:0 }} <small class="fs-6">ج.م</small></h3>
+    <div class="col">
+        <div class="card border-0 shadow-sm rounded-4 h-100 bg-white" style="transition: transform 0.2s, box-shadow 0.2s;" onmouseover="this.style.transform='translateY(-3px)'; this.classList.add('shadow');" onmouseout="this.style.transform='translateY(0)'; this.classList.remove('shadow');">
+            <div class="card-body text-center p-3">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-success bg-opacity-10 text-success mb-2" style="width: 40px; height: 40px;">
+                    <i class="bi bi-check-circle-fill fs-5"></i>
+                </div>
+                <div class="text-muted fw-medium mb-1" style="font-size: 0.85rem;">إجمالي المحصّل</div>
+                <h4 class="mb-0 fw-bold text-success">{{ total_collected|floatformat:0 }} <small class="fs-6">ج.م</small></h4>
             </div>
         </div>
     </div>
-    <div class="col-md-4">
-        <div class="card stats-card">
-            <div class="card-body text-center">
-                <div class="text-neutral-400 mb-1"><i class="bi bi-exclamation-triangle-fill text-danger"></i> المتأخرات</div>
-                <h3 class="mb-0 text-danger">{{ total_overdue|floatformat:0 }} <small class="fs-6">ج.م</small></h3>
+    <div class="col">
+        <div class="card border-0 shadow-sm rounded-4 h-100 bg-white" style="transition: transform 0.2s, box-shadow 0.2s;" onmouseover="this.style.transform='translateY(-3px)'; this.classList.add('shadow');" onmouseout="this.style.transform='translateY(0)'; this.classList.remove('shadow');">
+            <div class="card-body text-center p-3">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-warning bg-opacity-10 text-warning mb-2" style="width: 40px; height: 40px;">
+                    <i class="bi bi-clock-fill fs-5"></i>
+                </div>
+                <div class="text-muted fw-medium mb-1" style="font-size: 0.85rem;">إجمالي المتبقي</div>
+                <h4 class="mb-0 fw-bold text-warning">{{ total_remaining|floatformat:0 }} <small class="fs-6">ج.م</small></h4>
+            </div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card border-0 shadow-sm rounded-4 h-100 bg-white" style="transition: transform 0.2s, box-shadow 0.2s;" onmouseover="this.style.transform='translateY(-3px)'; this.classList.add('shadow');" onmouseout="this.style.transform='translateY(0)'; this.classList.remove('shadow');">
+            <div class="card-body text-center p-3">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-danger bg-opacity-10 text-danger mb-2" style="width: 40px; height: 40px;">
+                    <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+                </div>
+                <div class="text-muted fw-medium mb-1" style="font-size: 0.85rem;">المتأخرات</div>
+                <h4 class="mb-0 fw-bold text-danger">{{ total_overdue|floatformat:0 }} <small class="fs-6">ج.م</small></h4>
+            </div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card border-0 shadow-sm rounded-4 h-100 bg-white" style="transition: transform 0.2s, box-shadow 0.2s;" onmouseover="this.style.transform='translateY(-3px)'; this.classList.add('shadow');" onmouseout="this.style.transform='translateY(0)'; this.classList.remove('shadow');">
+            <div class="card-body text-center p-3">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-info bg-opacity-10 text-info mb-2" style="width: 40px; height: 40px;">
+                    <i class="bi bi-calendar-check-fill fs-5"></i>
+                </div>
+                <div class="text-muted fw-medium mb-1" style="font-size: 0.85rem;">متوقع هذا الشهر</div>
+                <h4 class="mb-0 fw-bold text-info">{{ expected_this_month|floatformat:0 }} <small class="fs-6">ج.م</small></h4>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Actions Bar -->
-<div class="card mb-4">
-    <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2">
-        <div class="d-flex gap-2 flex-wrap">
-            <a href="{% url 'invoice_create' %}" class="btn btn-accent">
-                <i class="bi bi-plus-lg me-1"></i> إنشاء فاتورة
-            </a>
-            <!-- Status filter -->
-            <div class="btn-group">
-                <a href="{% url 'invoice_list' %}" class="btn btn-outline-custom {% if not status_filter %}active{% endif %}">الكل</a>
-                {% for val, label in status_choices %}
-                <a href="?status={{ val }}{% if search %}&search={{ search }}{% endif %}" 
-                   class="btn btn-outline-custom {% if status_filter == val %}active{% endif %}">{{ label }}</a>
-                {% endfor %}
+<!-- Actions & Advanced Filters -->
+<div class="card border-0 shadow-sm rounded-4 mb-4 bg-white p-2">
+    <div class="card-body">
+        <form method="GET" class="row g-3 align-items-center">
+            <!-- Search & Actions -->
+            <div class="col-12 d-flex flex-wrap align-items-center justify-content-between gap-3">
+                <a href="{% url 'invoice_create' %}" class="btn btn-accent rounded-pill px-4 shadow-sm" style="background: linear-gradient(135deg, var(--accent-500), var(--accent-600)); color: white; border: none;">
+                    <i class="bi bi-plus-lg me-1"></i> إنشاء عقد
+                </a>
+                
+                <div class="d-flex flex-grow-1" style="max-width: 500px;">
+                    <div class="input-group shadow-sm rounded-pill overflow-hidden bg-light p-1">
+                        {{ filter.form.search }}
+                        <button class="btn btn-primary rounded-circle m-1" style="width: 32px; height: 32px; padding: 0;"><i class="bi bi-search"></i></button>
+                    </div>
+                </div>
+                
+                <button class="btn btn-outline-secondary rounded-pill shadow-sm" type="button" data-bs-toggle="collapse" data-bs-target="#advancedFilters" aria-expanded="false" aria-controls="advancedFilters">
+                    <i class="bi bi-funnel"></i> فلاتر متقدمة
+                </button>
             </div>
-        </div>
-        <form method="GET" class="d-flex gap-2" style="min-width:250px;">
-            {% if status_filter %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
-            <input type="text" name="search" value="{{ search }}" class="form-control form-control-sm"
-                   placeholder="بحث بالاسم أو رقم الفاتورة أو الوحدة...">
-            <button class="btn btn-sm btn-outline-custom"><i class="bi bi-search"></i></button>
+            
+            <!-- Collapsible Filters -->
+            <div class="col-12 collapse mt-3" id="advancedFilters">
+                <div class="row g-3 pt-3 border-top">
+                    <div class="col-md-3">
+                        <label class="form-label text-muted small mb-1">المشروع</label>
+                        {{ filter.form.project }}
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label text-muted small mb-1">حالة العقد</label>
+                        {{ filter.form.status }}
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label text-muted small mb-1">الموظف</label>
+                        {{ filter.form.created_by }}
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label text-muted small mb-1">من تاريخ</label>
+                        {{ filter.form.date_from }}
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label text-muted small mb-1">إلى تاريخ</label>
+                        {{ filter.form.date_to }}
+                    </div>
+                    <div class="col-12 text-end">
+                        <a href="{% url 'invoice_list' %}" class="btn btn-light rounded-pill px-4">مسح الفلاتر</a>
+                        <button type="submit" class="btn btn-dark rounded-pill px-4 ms-2">تطبيق الفلاتر</button>
+                    </div>
+                </div>
+            </div>
         </form>
     </div>
 </div>
 
 <!-- Invoice Table -->
-<div class="card">
+<div class="card border-0 shadow-sm rounded-4 bg-white overflow-hidden">
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
-            <thead>
+        <table class="table table-hover align-middle mb-0" style="border-collapse: separate; border-spacing: 0;">
+            <thead class="bg-light text-muted" style="font-size: 0.85rem; letter-spacing: 0.5px;">
                 <tr>
-                    <th>رقم الفاتورة</th>
-                    <th>العميل</th>
-                    <th>الوحدة</th>
-                    <th>المشروع</th>
-                    <th>الإجمالي</th>
-                    <th>المحصّل</th>
-                    <th>المتبقي</th>
-                    <th>الحالة</th>
-                    <th>التاريخ</th>
-                    <th></th>
+                    <th class="py-3 px-4 border-bottom-0 fw-bold">رقم العقد</th>
+                    <th class="py-3 px-4 border-bottom-0 fw-bold">العميل</th>
+                    <th class="py-3 px-4 border-bottom-0 fw-bold">الوحدة / المشروع</th>
+                    <th class="py-3 px-4 border-bottom-0 fw-bold text-end">الإجمالي</th>
+                    <th class="py-3 px-4 border-bottom-0 fw-bold text-end">المحصّل</th>
+                    <th class="py-3 px-4 border-bottom-0 fw-bold text-end">المتبقي</th>
+                    <th class="py-3 px-4 border-bottom-0 fw-bold text-center">الحالة</th>
+                    <th class="py-3 px-4 border-bottom-0 fw-bold text-center">الإجراءات</th>
                 </tr>
             </thead>
             <tbody>
                 {% for inv in invoices %}
-                <tr>
-                    <td><a href="{% url 'invoice_detail' pk=inv.pk %}" class="fw-bold text-decoration-none">{{ inv.invoice_number }}</a></td>
-                    <td>
-                        <a href="{% url 'lead_detail' inv.lead.pk %}" class="text-decoration-none">{{ inv.lead.full_name }}</a>
-                        {% include "partials/_contact_buttons.html" with phone=inv.lead.phone %}
+                <tr style="transition: background-color 0.2s;">
+                    <td class="py-3 px-4" style="border-bottom: 1px solid rgba(0,0,0,0.03);">
+                        <a href="{% url 'invoice_detail' pk=inv.pk %}" class="fw-bold text-decoration-none text-dark d-block">{{ inv.invoice_number }}</a>
+                        <span class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-calendar3 me-1"></i>{{ inv.created_at|date:"Y/m/d" }}</span>
                     </td>
-                    <td><a href="{% url 'unit_detail' inv.unit.pk %}" class="text-decoration-none text-muted">{{ inv.unit.unit_number }}</a></td>
-                    <td><a href="{% url 'project_detail' inv.unit.project.pk %}" class="text-decoration-none text-muted">{{ inv.unit.project.name }}</a></td>
-                    <td dir="ltr" class="text-end" data-format-number>{{ inv.total_amount|floatformat:0 }}</td>
-                    <td dir="ltr" class="text-end text-success" data-format-number>{{ inv.paid_amount|floatformat:0 }}</td>
-                    <td dir="ltr" class="text-end text-danger" data-format-number>{{ inv.remaining_amount|floatformat:0 }}</td>
-                    <td>
+                    <td class="py-3 px-4" style="border-bottom: 1px solid rgba(0,0,0,0.03);">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                                <i class="bi bi-person-fill"></i>
+                            </div>
+                            <div>
+                                <a href="{% url 'lead_detail' inv.lead.pk %}" class="fw-medium text-decoration-none text-dark d-block">{{ inv.lead.full_name }}</a>
+                                <div class="mt-1">{% include "partials/_contact_buttons.html" with phone=inv.lead.phone %}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="py-3 px-4" style="border-bottom: 1px solid rgba(0,0,0,0.03);">
+                        <a href="{% url 'unit_detail' inv.unit.pk %}" class="fw-medium text-decoration-none text-dark d-block">{{ inv.unit.unit_number }}</a>
+                        <a href="{% url 'project_detail' inv.unit.project.pk %}" class="text-decoration-none text-muted small"><i class="bi bi-building me-1"></i>{{ inv.unit.project.name }}</a>
+                    </td>
+                    <td class="py-3 px-4 text-end" style="border-bottom: 1px solid rgba(0,0,0,0.03);" dir="ltr">
+                        <span class="fw-bold text-dark" data-format-number>{{ inv.total_amount|floatformat:0 }}</span>
+                    </td>
+                    <td class="py-3 px-4 text-end" style="border-bottom: 1px solid rgba(0,0,0,0.03);" dir="ltr">
+                        <span class="fw-bold text-success" data-format-number>{{ inv.paid_amount|floatformat:0 }}</span>
+                    </td>
+                    <td class="py-3 px-4 text-end" style="border-bottom: 1px solid rgba(0,0,0,0.03);" dir="ltr">
+                        <span class="fw-bold text-danger" data-format-number>{{ inv.remaining_amount|floatformat:0 }}</span>
+                    </td>
+                    <td class="py-3 px-4 text-center" style="border-bottom: 1px solid rgba(0,0,0,0.03);">
                         {% if inv.status == 'active' %}
-                        <span class="badge bg-primary">جارية</span>
+                        <span class="badge rounded-pill bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-3 py-2 fw-medium">جارية</span>
                         {% elif inv.status == 'completed' %}
-                        <span class="badge bg-success">مكتملة</span>
+                        <span class="badge rounded-pill bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-3 py-2 fw-medium">مدفوعة</span>
                         {% elif inv.status == 'cancelled' %}
-                        <span class="badge bg-danger">ملغية</span>
+                        <span class="badge rounded-pill bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-3 py-2 fw-medium">ملغية</span>
                         {% elif inv.status == 'transferred' %}
-                        <span class="badge bg-info">تم التنازل</span>
+                        <span class="badge rounded-pill bg-info bg-opacity-10 text-info border border-info border-opacity-25 px-3 py-2 fw-medium">تم التنازل</span>
                         {% elif inv.status == 'draft' %}
-                        <span class="badge bg-secondary">مسودة</span>
+                        <span class="badge rounded-pill bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 px-3 py-2 fw-medium">مسودة</span>
                         {% endif %}
                         {% if inv.total_amount > 0 and inv.status == 'active' %}
-                        <div class="progress mt-1" style="height:3px;width:60px;">
+                        <div class="progress mt-2 mx-auto rounded-pill" style="height:4px;width:70px; background-color: rgba(0,0,0,0.05);">
                             {% widthratio inv.paid_amount inv.total_amount 100 as pct %}
-                            <div class="progress-bar bg-success" style="width:{{ pct }}%"></div>
+                            <div class="progress-bar bg-success rounded-pill" style="width:{{ pct }}%"></div>
                         </div>
                         {% endif %}
                     </td>
-                    <td style="font-size:var(--fs-xs);">{{ inv.created_at|date:"Y/m/d" }}</td>
-                    <td>
-                        <a href="{% url 'invoice_detail' pk=inv.pk %}" class="btn btn-sm btn-outline-custom">
-                            <i class="bi bi-eye"></i>
+                    <td class="py-3 px-4 text-center" style="border-bottom: 1px solid rgba(0,0,0,0.03);">
+                        <a href="{% url 'invoice_detail' pk=inv.pk %}" class="btn btn-sm btn-light rounded-circle shadow-sm" style="width: 35px; height: 35px; padding: 0; line-height: 35px; transition: all 0.2s;" onmouseover="this.classList.replace('btn-light','btn-primary');" onmouseout="this.classList.replace('btn-primary','btn-light');">
+                            <i class="bi bi-chevron-left"></i>
                         </a>
                     </td>
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="10" class="text-center text-neutral-400 py-5">
-                        <i class="bi bi-receipt fs-1 d-block mb-2"></i>
-                        لا توجد فواتير بعد.
-                        <a href="{% url 'invoice_create' %}" class="d-block mt-2">إنشاء فاتورة جديدة</a>
+                    <td colspan="8" class="text-center text-neutral-400 py-5">
+                        <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-light mb-3" style="width: 80px; height: 80px;">
+                            <i class="bi bi-file-earmark-text text-muted" style="font-size: 2rem;"></i>
+                        </div>
+                        <h5 class="fw-bold text-dark">لا توجد عقود بعد</h5>
+                        <p class="mb-3">ابدأ بإنشاء أول عقد في النظام.</p>
+                        <a href="{% url 'invoice_create' %}" class="btn btn-primary rounded-pill px-4">إنشاء عقد جديد</a>
                     </td>
                 </tr>
                 {% endfor %}

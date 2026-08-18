@@ -14,17 +14,21 @@ from apps.accounts.permissions import has_role
 
 @login_required
 def project_list_view(request):
-    """List all projects as modern card dashboard."""
-    projects = Project.objects.filter(is_active=True).prefetch_related(
-        'units', 'units__status', 'images', 'files'
+    """List all projects as modern card dashboard with rich analytics & filters."""
+    base_projects = Project.objects.filter(is_active=True).prefetch_related(
+        'units', 'units__status', 'units__unit_type', 'images', 'files'
     ).annotate(
         unit_count=Count('units', filter=Q(units__is_active=True)),
     )
 
-    search = request.GET.get('search', '')
+    projects = base_projects
+
+    search = request.GET.get('search', '').strip()
     if search:
         projects = projects.filter(
-            Q(name__icontains=search) | Q(location__icontains=search)
+            Q(name__icontains=search) | 
+            Q(location__icontains=search) | 
+            Q(developer__icontains=search)
         )
 
     ownership = request.GET.get('ownership', '')
@@ -33,20 +37,57 @@ def project_list_view(request):
     elif ownership == 'external':
         projects = projects.filter(is_own_project=False)
 
-    # Global stats
-    total_projects = projects.count()
+    developer_filter = request.GET.get('developer', '').strip()
+    if developer_filter:
+        projects = projects.filter(developer=developer_filter)
+
+    sort = request.GET.get('sort', '-created_at')
+    if sort == 'name':
+        projects = projects.order_by('name')
+    elif sort == 'units_desc':
+        projects = projects.order_by('-unit_count')
+    elif sort == 'oldest':
+        projects = projects.order_by('created_at')
+    else:
+        projects = projects.order_by('-created_at')
+
+    view_mode = request.GET.get('view', 'grid')  # 'grid' or 'table'
+
+    # Developers list for filter dropdown
+    developers = Project.objects.filter(is_active=True).exclude(developer='').values_list('developer', flat=True).distinct()
+
+    # Global KPI Stats
+    total_projects = base_projects.count()
+    total_own_projects = base_projects.filter(is_own_project=True).count()
+    total_external_projects = total_projects - total_own_projects
     total_all_units = Unit.objects.filter(is_active=True).count()
     total_available = Unit.objects.filter(is_active=True, status__name='Available').count()
     total_sold = Unit.objects.filter(is_active=True, status__name='Sold').count()
+    total_reserved = Unit.objects.filter(is_active=True, status__name='Reserved').count()
+    total_resale = Unit.objects.filter(is_active=True, is_resale=True).count()
+
+    # Calculated rates
+    sales_completion_rate = round((total_sold / total_all_units * 100)) if total_all_units > 0 else 0
+    available_rate = round((total_available / total_all_units * 100)) if total_all_units > 0 else 0
 
     context = {
         'projects': projects,
         'search': search,
         'ownership': ownership,
+        'developer_filter': developer_filter,
+        'developers': developers,
+        'sort': sort,
+        'view_mode': view_mode,
         'total_projects': total_projects,
+        'total_own_projects': total_own_projects,
+        'total_external_projects': total_external_projects,
         'total_all_units': total_all_units,
         'total_available': total_available,
         'total_sold': total_sold,
+        'total_reserved': total_reserved,
+        'total_resale': total_resale,
+        'sales_completion_rate': sales_completion_rate,
+        'available_rate': available_rate,
     }
     return render(request, 'projects/project_list.html', context)
 
@@ -57,30 +98,77 @@ def unit_list_view(request):
     """List all units across all projects."""
     units = Unit.objects.filter(is_active=True).select_related('project', 'unit_type', 'status')
 
-    search = request.GET.get('search', '')
+    search = request.GET.get('search', '').strip()
     if search:
         units = units.filter(
             Q(unit_number__icontains=search) | 
-            Q(project__name__icontains=search)
+            Q(project__name__icontains=search) |
+            Q(building__icontains=search) |
+            Q(project__location__icontains=search) |
+            Q(project__developer__icontains=search)
         )
 
     project_filter = request.GET.get('project', '')
     unit_type_filter = request.GET.get('unit_type', '')
     status_filter = request.GET.get('status', '')
+    is_resale = request.GET.get('is_resale', '')
+    area_min = request.GET.get('area_min', '')
+    area_max = request.GET.get('area_max', '')
+    price_min = request.GET.get('price_min', '')
+    price_max = request.GET.get('price_max', '')
+    sort = request.GET.get('sort', '-created_at')
+    view_mode = request.GET.get('view', 'grid')
 
     if project_filter:
         units = units.filter(project_id=project_filter)
     if unit_type_filter:
         units = units.filter(unit_type_id=unit_type_filter)
     if status_filter:
-        units = units.filter(status_id=status_filter)
+        if status_filter in ['Available', 'Reserved', 'Sold']:
+            units = units.filter(status__name__iexact=status_filter)
+        else:
+            units = units.filter(status_id=status_filter)
+    if is_resale == '1':
+        units = units.filter(is_resale=True)
+    elif is_resale == '0':
+        units = units.filter(is_resale=False)
+    
+    if area_min:
+        try: units = units.filter(area__gte=float(area_min))
+        except ValueError: pass
+    if area_max:
+        try: units = units.filter(area__lte=float(area_max))
+        except ValueError: pass
+        
+    if price_min:
+        try: units = units.filter(price__gte=float(price_min.replace(',', '')))
+        except ValueError: pass
+    if price_max:
+        try: units = units.filter(price__lte=float(price_max.replace(',', '')))
+        except ValueError: pass
+
+    # Sorting
+    if sort == 'price_asc':
+        units = units.order_by('price')
+    elif sort == 'price_desc':
+        units = units.order_by('-price')
+    elif sort == 'area_desc':
+        units = units.order_by('-area')
+    elif sort == 'area_asc':
+        units = units.order_by('area')
+    elif sort == 'oldest':
+        units = units.order_by('created_at')
+    else:
+        units = units.order_by('-created_at')
 
     # Total cards
     all_active_units = Unit.objects.filter(is_active=True)
     total_count = all_active_units.count()
-    available_count = all_active_units.filter(status__name__in=['Available', 'متاح']).count()
-    sold_count = all_active_units.filter(status__name__in=['Sold', 'مباع']).count()
-    reserved_count = all_active_units.filter(status__name__in=['Reserved', 'محجوز']).count()
+    available_count = all_active_units.filter(Q(status__name__iexact='Available') | Q(status__name_ar='متاح')).count()
+    sold_count = all_active_units.filter(Q(status__name__iexact='Sold') | Q(status__name_ar='مباع')).count()
+    reserved_count = all_active_units.filter(Q(status__name__iexact='Reserved') | Q(status__name_ar='محجوز')).count()
+    resale_count = all_active_units.filter(is_resale=True).count()
+    available_pct = round((available_count / total_count * 100), 1) if total_count > 0 else 0
 
     paginator = Paginator(units, 24)
     page_obj = paginator.get_page(request.GET.get('page'))
@@ -89,16 +177,25 @@ def unit_list_view(request):
         'units': page_obj,
         'page_obj': page_obj,
         'search': search,
-        'projects': Project.objects.filter(is_active=True),
-        'unit_types': UnitType.objects.filter(is_active=True),
-        'unit_statuses': UnitStatus.objects.filter(is_active=True),
+        'projects': Project.objects.filter(is_active=True).order_by('name'),
+        'unit_types': UnitType.objects.filter(is_active=True).order_by('name_ar'),
+        'unit_statuses': UnitStatus.objects.filter(is_active=True).order_by('order'),
         'project_filter': project_filter,
         'unit_type_filter': unit_type_filter,
         'status_filter': status_filter,
+        'is_resale': is_resale,
+        'area_min': area_min,
+        'area_max': area_max,
+        'price_min': price_min,
+        'price_max': price_max,
+        'sort': sort,
+        'view_mode': view_mode,
         'total_count': total_count,
         'available_count': available_count,
         'sold_count': sold_count,
         'reserved_count': reserved_count,
+        'resale_count': resale_count,
+        'available_pct': available_pct,
     }
     return render(request, 'projects/unit_list.html', context)
 
@@ -126,11 +223,23 @@ def project_detail_view(request, pk):
     if status_filter:
         filtered_units = filtered_units.filter(status_id=status_filter)
 
+    # Matrix grouped units (grouped by building and floor)
+    buildings_matrix = {}
+    for u in filtered_units:
+        b_key = u.building.strip() if u.building else 'المشروع العام'
+        floor_key = u.floor.strip() if u.floor else 'غير محدد'
+        if b_key not in buildings_matrix:
+            buildings_matrix[b_key] = {}
+        if floor_key not in buildings_matrix[b_key]:
+            buildings_matrix[b_key][floor_key] = []
+        buildings_matrix[b_key][floor_key].append(u)
+
     # Calculate unit stats
     total_units = units.count()
     available_units = units.filter(status__name__iexact='Available').count()
     sold_units = units.filter(status__name__iexact='Sold').count()
     reserved_units = units.filter(status__name__iexact='Reserved').count()
+    resale_units = units.filter(is_resale=True).count()
 
     # Price stats
     price_stats = units.aggregate(
@@ -155,22 +264,36 @@ def project_detail_view(request, pk):
     from apps.payments.models import PaymentPlanTemplate
     payment_plans = PaymentPlanTemplate.objects.filter(project=project, is_active=True)
 
+    # Active Leads for reservation modal
+    from apps.leads.models import Lead
+    active_leads = Lead.objects.filter(is_active=True).order_by('full_name')
+
+    from .forms import QuickReservationForm, UnitResaleForm
+    quick_reservation_form = QuickReservationForm()
+    resale_form = UnitResaleForm()
+
     context = {
         'project': project,
         'units': filtered_units,
+        'buildings_matrix': buildings_matrix,
         'unit_types': UnitType.objects.filter(is_active=True),
         'unit_statuses': UnitStatus.objects.filter(is_active=True),
         'unit_type_filter': unit_type_filter,
         'status_filter': status_filter,
         'payment_plans': payment_plans,
+        'active_leads': active_leads,
+        'quick_reservation_form': quick_reservation_form,
+        'resale_form': resale_form,
         'stats': {
             'total': total_units,
             'available': available_units,
             'sold': sold_units,
             'reserved': reserved_units,
+            'resale': resale_units,
             'available_percent': round((available_units / total_units * 100), 1) if total_units > 0 else 0,
             'sold_percent': round((sold_units / total_units * 100), 1) if total_units > 0 else 0,
             'reserved_percent': round((reserved_units / total_units * 100), 1) if total_units > 0 else 0,
+            'resale_percent': round((resale_units / total_units * 100), 1) if total_units > 0 else 0,
         },
         'price_stats': {
             'min': price_stats['min_price'] or 0,
@@ -204,7 +327,12 @@ def unit_detail_view(request, pk):
         project=unit.project, is_active=True
     )
     plans_json = []
+    enriched_payment_plans = []
+    from decimal import Decimal
+    unit_price = unit.price if unit.price else Decimal('0')
+    
     for p in payment_plans:
+        # Build JSON for old JS calculator
         plans_json.append({
             'id': p.id,
             'name_ar': p.name_ar,
@@ -213,6 +341,46 @@ def unit_detail_view(request, pk):
             'num_installments': p.num_installments,
             'installment_interval_months': p.installment_interval_months,
             'interest_rate': float(p.interest_rate),
+        })
+        
+        # Build enriched data for template using the exact model logic
+        plan_calc = p.calculate_with_interest(unit_price)
+        
+        dp_amount = plan_calc['down_payment']
+        dp_percent = float(Decimal(dp_amount) / unit_price * Decimal('100')) if unit_price > 0 else 0.0
+        
+        # Grand total is the down payment + the remaining after interest
+        grand_total = dp_amount + plan_calc['total_with_interest']
+        installment_value = plan_calc['installment_amount']
+        
+        duration_months = plan_calc['total_months']
+        years = duration_months // 12
+        months = duration_months % 12
+        duration_str = f"{years} سنة" if years > 0 else ""
+        if months > 0:
+            duration_str += f" و {months} شهر" if years > 0 else f"{months} شهر"
+        if not duration_str:
+            duration_str = "فوري"
+            
+        interval_str = ""
+        if p.installment_interval_months == 1: interval_str = "شهري"
+        elif p.installment_interval_months == 3: interval_str = "ربع سنوي"
+        elif p.installment_interval_months == 6: interval_str = "نصف سنوي"
+        elif p.installment_interval_months == 12: interval_str = "سنوي"
+        else: interval_str = f"كل {p.installment_interval_months} أشهر"
+        
+        enriched_payment_plans.append({
+            'id': p.id,
+            'name_ar': p.name_ar,
+            'down_payment_amount': dp_amount,
+            'down_payment_percent': dp_percent,
+            'total_amount': grand_total,
+            'installment_value': installment_value,
+            'num_installments': p.num_installments,
+            'duration': duration_str,
+            'interval': interval_str,
+            'interest_rate': p.interest_rate,
+            'interest_type': p.get_interest_type_display(),
         })
 
     # Invoices for this unit
@@ -276,12 +444,25 @@ def unit_detail_view(request, pk):
     # Statuses and Leads for the quick status change form
     statuses = UnitStatus.objects.filter(is_active=True).order_by('order')
     from apps.leads.models import Lead
-    leads = Lead.objects.all().order_by('-created_at')[:100]  # Just recent ones or use search in future
+    leads = Lead.objects.all().order_by('-created_at')[:100]
+
+    from .forms import QuickReservationForm, UnitResaleForm
+    quick_reservation_form = QuickReservationForm()
+    resale_form = UnitResaleForm(instance=unit)
+
+    unit_share_msg = f"🏢 عرض تفاصيل الوحدة ({unit.unit_number})\nالمشروع: {unit.project.name}\nالنوع: {unit.unit_type.name_ar if unit.unit_type else ''}\nالمساحة: {unit.area} م²\nالسعر: {unit.price:,.0f} ج.م\n"
+    if unit.is_resale:
+        cash = unit.total_resale_required_cash or 0
+        rem = unit.remaining_installments_amount or 0
+        unit_share_msg += f"المطلوب كاش: {cash:,.0f} ج.م\nالمتبقي أقساط: {rem:,.0f} ج.م\n"
+    if unit.project.location:
+        unit_share_msg += f"الموقع: {unit.project.location}\n"
 
     context = {
         'unit': unit,
         'pricing_plans': pricing_plans,
         'payment_plans': payment_plans,
+        'enriched_payment_plans': enriched_payment_plans,
         'plans_json': json.dumps(plans_json),
         'invoices': invoices,
         'has_payment_plans': payment_plans.exists(),
@@ -292,6 +473,9 @@ def unit_detail_view(request, pk):
         'price_formatted': '{:,.0f}'.format(unit.price),
         'statuses': statuses,
         'leads': leads,
+        'quick_reservation_form': quick_reservation_form,
+        'resale_form': resale_form,
+        'unit_share_msg': unit_share_msg,
     }
     return render(request, 'projects/unit_detail.html', context)
 
@@ -348,29 +532,36 @@ def project_update_view(request, pk):
 
 
 @login_required
-def unit_create_view(request, project_pk):
-    """Create new unit within a project."""
+def unit_create_view(request, project_pk=None):
+    """Create new unit within a specific project or generally."""
     if not has_role(request.user, 'admin', 'sales_manager'):
         messages.error(request, 'ليس لديك صلاحية إضافة وحدات.')
-        return redirect('project_detail', pk=project_pk)
+        if project_pk:
+            return redirect('project_detail', pk=project_pk)
+        return redirect('unit_list')
 
-    project = get_object_or_404(Project, pk=project_pk)
+    project = None
+    if project_pk:
+        project = get_object_or_404(Project, pk=project_pk)
+
+    from .forms import UnitForm, UnitGeneralForm
 
     if request.method == 'POST':
-        form = UnitForm(request.POST)
+        form = UnitForm(request.POST) if project else UnitGeneralForm(request.POST)
         if form.is_valid():
             unit = form.save(commit=False)
-            unit.project = project
+            if project:
+                unit.project = project
             unit.save()
             messages.success(request, f'تم إضافة الوحدة "{unit.unit_number}" بنجاح.')
-            return redirect('project_detail', pk=project.pk)
+            return redirect('unit_detail', pk=unit.pk)
     else:
-        form = UnitForm()
+        form = UnitForm() if project else UnitGeneralForm()
 
     return render(request, 'projects/unit_form.html', {
         'form': form,
         'project': project,
-        'title': f'إضافة وحدة - {project.name}',
+        'title': f'إضافة وحدة - {project.name}' if project else 'إضافة وحدة عقارية جديدة',
         'is_create': True,
     })
 
@@ -664,4 +855,147 @@ def unit_status_change_view(request, pk):
                 unit.client = None
             unit.save()
             messages.success(request, 'تم تحديث حالة الوحدة بنجاح.')
+    return redirect('unit_detail', pk=pk)
+
+
+@login_required
+def unit_convert_to_resale_view(request, pk):
+    """Convert a unit into a Resale listing or update its resale terms."""
+    unit = get_object_or_404(Unit, pk=pk)
+    if not has_role(request.user, 'admin', 'sales_manager', 'sales_agent'):
+        messages.error(request, 'ليس لديك صلاحية لإجراء هذا التعديل.')
+        return redirect('unit_detail', pk=pk)
+
+    if request.method == 'POST':
+        from .forms import UnitResaleForm
+        from django.utils import timezone
+        post_data = request.POST.copy()
+        for f in ['original_contract_price', 'paid_amount_to_developer', 'over_price', 'remaining_installments_amount', 'commission_amount']:
+            if f in post_data and isinstance(post_data[f], str):
+                post_data[f] = post_data[f].replace(',', '').strip()
+        form = UnitResaleForm(post_data, instance=unit)
+        if form.is_valid():
+            resale_unit = form.save(commit=False)
+            resale_unit.is_resale = True
+            if not resale_unit.resale_listed_at:
+                resale_unit.resale_listed_at = timezone.now()
+            
+            # If total resale price is computed, update unit.price
+            if resale_unit.total_resale_price:
+                resale_unit.price = resale_unit.total_resale_price
+            
+            # Set status to Available so it can be bought
+            avail_status = UnitStatus.objects.filter(name__iexact='Available').first()
+            if avail_status:
+                resale_unit.status = avail_status
+            
+            resale_unit.save()
+            messages.success(request, f'✅ تم طرح الوحدة "{unit.unit_number}" لإعادة البيع (Resale) بنجاح.')
+        else:
+            messages.error(request, f'بيانات غير صحيحة: {form.errors}')
+
+    return redirect('unit_detail', pk=pk)
+
+
+@login_required
+def quick_reserve_unit_view(request, pk):
+    """Quick reservation for a unit with deposit and expiry date."""
+    unit = get_object_or_404(Unit, pk=pk)
+    if request.method == 'POST':
+        from .forms import QuickReservationForm
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.notifications.models import Notification
+        
+        form = QuickReservationForm(request.POST)
+        if form.is_valid():
+            client = form.cleaned_data['client']
+            deposit = form.cleaned_data.get('reservation_deposit')
+            days = form.cleaned_data.get('reservation_days') or 7
+            notes = form.cleaned_data.get('notes')
+            
+            res_status = UnitStatus.objects.filter(name__iexact='Reserved').first()
+            if res_status:
+                unit.status = res_status
+            unit.client = client
+            unit.reservation_deposit = deposit
+            unit.reservation_expires_at = timezone.now().date() + timedelta(days=days)
+            unit.reserved_by = request.user
+            if notes:
+                unit.description = f"{unit.description or ''}\n[حجز: {notes}]".strip()
+            unit.save()
+
+            # Create notification for client's assigned agent
+            if client.assigned_to and client.assigned_to != request.user:
+                Notification.objects.create(
+                    user=client.assigned_to,
+                    title="حجز وحدة لعميلك",
+                    message=f"تم حجز الوحدة {unit.unit_number} بمشروع {unit.project.name} لعميلك {client.full_name}.",
+                    notification_type="system",
+                    url=f"/projects/units/{unit.pk}/"
+                )
+
+            messages.success(request, f'✅ تم حجز الوحدة "{unit.unit_number}" بنجاح للعميل "{client.full_name}".')
+        else:
+            messages.error(request, f'تعذر إتمام الحجز: {form.errors}')
+
+    next_url = request.POST.get('next') or request.META.get('HTTP_REFERER')
+    return redirect(next_url or f'/projects/units/{pk}/')
+
+
+@login_required
+def unit_cancel_reservation_view(request, pk):
+    """Cancel unit reservation and revert status to Available."""
+    unit = get_object_or_404(Unit, pk=pk)
+    if not has_role(request.user, 'admin', 'sales_manager', 'sales_agent'):
+        messages.error(request, 'ليس لديك صلاحية إلغاء الحجز.')
+        return redirect('unit_detail', pk=pk)
+
+    avail_status = UnitStatus.objects.filter(name__iexact='Available').first()
+    if avail_status:
+        unit.status = avail_status
+    unit.client = None
+    unit.reservation_deposit = None
+    unit.reservation_expires_at = None
+    unit.reserved_by = None
+    unit.save()
+
+    messages.success(request, f'تم إلغاء حجز الوحدة "{unit.unit_number}" وإعادتها لقائمة المتاح بنجاح.')
+    next_url = request.POST.get('next') or request.META.get('HTTP_REFERER')
+    return redirect(next_url or f'/projects/units/{pk}/')
+
+
+@login_required
+def unit_sync_resale_from_contract_view(request, pk):
+    """Sync paid amount and remaining installments for a resale unit from its latest contract/invoice."""
+    unit = get_object_or_404(Unit, pk=pk)
+    contract = unit.latest_contract
+    if not contract:
+        messages.warning(request, '⚠️ لم يتم العثور على عقد رسمي مسجل لهذه الوحدة.')
+        return redirect('unit_detail', pk=pk)
+
+    unit.paid_amount_to_developer = contract.paid_amount
+    unit.remaining_installments_amount = contract.remaining_amount
+    unit.original_contract_price = contract.total_amount
+    if unit.is_resale and unit.total_resale_price:
+        unit.price = unit.total_resale_price
+    unit.save()
+
+    messages.success(request, f'✅ تم تحديث الأرقام المالية للوحدة #{unit.unit_number} بنجاح من العقد (المدفوع: {contract.paid_amount:,.0f} ج.م، المتبقي: {contract.remaining_amount:,.0f} ج.م).')
+    return redirect('unit_detail', pk=pk)
+
+
+@login_required
+def unit_cancel_resale_view(request, pk):
+    """Cancel resale status and revert to Sold state."""
+    unit = get_object_or_404(Unit, pk=pk)
+    if request.method == 'POST':
+        unit.is_resale = False
+        sold_status = UnitStatus.objects.filter(name__iexact='Sold').first()
+        if sold_status:
+            unit.status = sold_status
+        if unit.original_contract_price:
+            unit.price = unit.original_contract_price
+        unit.save()
+        messages.success(request, f'✅ تم إلغاء طرح الوحدة #{unit.unit_number} من سوق الريسيل وإعادتها لحالة مباع.')
     return redirect('unit_detail', pk=pk)

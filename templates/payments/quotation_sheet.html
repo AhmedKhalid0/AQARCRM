@@ -1,0 +1,504 @@
+{% load humanize %}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>عرض سعر رسمي - {{ unit.project.name }} وحدة {{ unit.unit_number }} | عقاري CRM</title>
+    <!-- Google Fonts Cairo -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Bootstrap 5 RTL & Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <style>
+        :root {
+            --primary-navy: #0f172a;
+            --primary-blue: #1e40af;
+            --accent-gold: #b45309;
+            --gold-light: #fef3c7;
+            --neutral-bg: #f8fafc;
+            --border-color: #e2e8f0;
+        }
+
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #f1f5f9;
+            color: #1e293b;
+            margin: 0;
+            padding: 0;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        /* Action Toolbar (Hidden in Print) */
+        .quotation-toolbar {
+            background: #ffffff;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            border-bottom: 1px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        /* Quotation Paper Sheet (A4 Dimensions) */
+        .quotation-sheet {
+            max-width: 900px;
+            margin: 30px auto;
+            background: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.06);
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+
+        .sheet-header {
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+            color: #ffffff;
+            padding: 35px 40px;
+            position: relative;
+        }
+
+        .sheet-header::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            left: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #d97706, #fbbf24, #d97706);
+        }
+
+        .sheet-body {
+            padding: 40px;
+        }
+
+        .section-title {
+            font-size: 1.05rem;
+            font-weight: 800;
+            color: var(--primary-navy);
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .spec-badge {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 12px;
+            text-align: center;
+        }
+
+        .financial-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 20px;
+        }
+
+        .table-schedule thead th {
+            background: #f1f5f9;
+            color: #475569;
+            font-weight: 700;
+            font-size: 0.82rem;
+            border-bottom: 2px solid #cbd5e1;
+        }
+
+        .table-schedule tbody td {
+            font-size: 0.85rem;
+            vertical-align: middle;
+            border-color: #f1f5f9;
+        }
+
+        /* Mobile Screen Responsive Rules */
+        @media (max-width: 768px) {
+            .quotation-sheet {
+                margin: 12px 8px !important;
+                border-radius: 14px !important;
+            }
+            .sheet-header {
+                padding: 22px 16px !important;
+            }
+            .sheet-header h3 {
+                font-size: 1.25rem !important;
+            }
+            .sheet-body {
+                padding: 16px !important;
+            }
+            .section-title {
+                font-size: 0.95rem !important;
+                margin-bottom: 12px !important;
+            }
+            .financial-card {
+                padding: 14px !important;
+            }
+            .table-schedule th, .table-schedule td {
+                padding: 6px 4px !important;
+                font-size: 0.78rem !important;
+            }
+        }
+
+        /* Print Media Styles */
+        @media print {
+            body {
+                background: #ffffff !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .quotation-toolbar, .d-print-none {
+                display: none !important;
+            }
+            .quotation-sheet {
+                max-width: 100% !important;
+                margin: 0 !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+                border: none !important;
+            }
+            .sheet-header {
+                padding: 20px 25px !important;
+                border-radius: 12px 12px 0 0 !important;
+            }
+            .sheet-body {
+                padding: 20px 25px !important;
+            }
+            .col-md-6 {
+                width: 50% !important;
+            }
+            .col-md-3 {
+                width: 25% !important;
+            }
+            .section-title {
+                font-size: 13px !important;
+                margin-bottom: 8px !important;
+                padding-bottom: 4px !important;
+            }
+            .spec-badge {
+                padding: 6px 8px !important;
+            }
+            .financial-card {
+                padding: 10px 14px !important;
+            }
+            .table-schedule th, .table-schedule td {
+                padding: 3.5px 6px !important;
+                font-size: 10.5px !important;
+            }
+            .table-schedule tfoot td {
+                padding: 6px !important;
+            }
+            @page {
+                size: A4 portrait;
+                margin: 6mm;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Top Action Toolbar (Internal Staff Only, Hidden for Clients) -->
+    {% if not is_public %}
+    <div class="quotation-toolbar py-3 px-4">
+        <div class="container-fluid d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <a href="{% url 'unit_quotation_builder' unit.pk %}" class="btn btn-sm btn-light border rounded-pill px-3 fw-bold">
+                    <i class="bi bi-arrow-right me-1"></i>تعديل خطة السداد
+                </a>
+                <span class="badge bg-dark text-white rounded-pill px-3 py-2 fw-bold">{{ quotation.quotation_ref }}</span>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <!-- Direct Print PDF -->
+                <button type="button" class="btn btn-primary rounded-pill px-4 fw-bold shadow-sm" onclick="window.print()">
+                    <i class="bi bi-printer-fill me-1"></i>طباعة / حفظ كـ PDF
+                </button>
+
+                <!-- Direct Binary PDF Download -->
+                <a href="{% url 'unit_quotation_pdf' unit.pk %}?lead={{ lead.pk|default:'' }}&down_payment_pct={{ quotation.down_payment_pct }}&years={{ quotation.years }}&interval_months={{ quotation.interval_months }}&discount_pct={{ quotation.discount_pct }}&maintenance_pct={{ quotation.maintenance_pct }}&delivery_payment_pct={{ quotation.delivery_payment_pct }}&notes={{ quotation.notes|urlencode }}" 
+                   class="btn btn-danger rounded-pill px-4 fw-bold shadow-sm">
+                    <i class="bi bi-file-earmark-arrow-down-fill me-1"></i>تنزيل PDF
+                </a>
+
+                <!-- WhatsApp Share -->
+                {% if whatsapp_message %}
+                <a href="https://wa.me/{% if lead.phone %}{{ lead.phone|slugify }}{% endif %}?text={{ whatsapp_message|urlencode }}" 
+                   target="_blank" class="btn btn-success rounded-pill px-4 fw-bold shadow-sm" style="background:#25D366;border-color:#25D366;">
+                    <i class="bi bi-whatsapp me-1"></i>إرسال واتساب للعميل
+                </a>
+                {% endif %}
+
+                <!-- Copy Share Link -->
+                {% if share_url %}
+                <button type="button" id="copyShareBtn" class="btn btn-outline-secondary rounded-pill px-3 fw-bold" onclick="copyShareLink(this, '{{ share_url|escapejs }}');">
+                    <i class="bi bi-link-45deg me-1"></i>نسخ الرابط
+                </button>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Official Printable Sheet (A4) -->
+    <div class="quotation-sheet">
+        
+        <!-- Luxury Header -->
+        <div class="sheet-header">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+                <div class="d-flex align-items-center gap-3">
+                    {% if quotation.company_logo_url %}
+                        <img src="{{ quotation.company_logo_url }}" alt="{{ quotation.company_name }}" class="rounded-3 shadow-sm bg-white p-1" style="max-height: 48px; max-width: 140px; object-fit: contain;">
+                    {% else %}
+                        <div class="rounded-3 bg-white bg-opacity-10 p-2 text-warning d-flex align-items-center justify-content-center" style="width: 44px; height: 44px;">
+                            <i class="bi bi-building fs-4"></i>
+                        </div>
+                    {% endif %}
+                    <div>
+                        <h3 class="fw-bolder mb-1 text-white tracking-wide">{{ quotation.company_name|default:"عقاري للتطوير والاستثمار العقاري" }}</h3>
+                        <p class="text-white-50 small mb-0">وثيقة عرض سعر وخطة سداد رسمية (Official Quotation & Payment Plan)</p>
+                    </div>
+                </div>
+                <div class="text-end">
+                    <div class="badge bg-warning text-dark fs-6 px-3 py-1 fw-bold rounded-pill mb-1">{{ quotation.quotation_ref }}</div>
+                    <div class="text-white-50 small" dir="ltr">تاريخ الإصدار: {{ quotation.issue_date|date:"Y/m/d" }}</div>
+                    <div class="text-warning small" style="font-size:0.75rem;">صالح حتى: {{ quotation.valid_until|date:"Y/m/d" }}</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="sheet-body">
+            
+            <!-- Client & Advisor Bar -->
+            <div class="row g-3 mb-4">
+                <div class="col-12 col-md-6">
+                    <div class="p-3 rounded-4 bg-light border h-100">
+                        <span class="text-muted small fw-bold d-block mb-1"><i class="bi bi-person-fill text-primary me-1"></i>بيانات العميل المقدم إليه العرض:</span>
+                        <h5 class="fw-bold text-dark mb-1">{{ lead.full_name|default:"السيد / العميل المحترم" }}</h5>
+                        {% if lead.phone %}
+                        <span class="text-muted small" dir="ltr"><i class="bi bi-telephone me-1"></i>{{ lead.phone }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="col-12 col-md-6">
+                    <div class="p-3 rounded-4 bg-light border h-100">
+                        <span class="text-muted small fw-bold d-block mb-1"><i class="bi bi-headset text-success me-1"></i>المستشار العقاري المسؤول:</span>
+                        <h5 class="fw-bold text-dark mb-1">{% if agent %}{{ agent.get_full_name|default:agent.username }}{% else %}قسم المبيعات والاستشارات{% endif %}</h5>
+                        <span class="text-muted small"><i class="bi bi-shield-check text-success me-1"></i>معتمد لدى إدارة المبيعات المركزية</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Unit & Project Overview -->
+            <div class="mb-4">
+                <div class="section-title">
+                    <i class="bi bi-house-door-fill text-primary"></i>
+                    <span>مواصفات وبيانات الوحدة العقارية</span>
+                </div>
+                
+                <div class="p-3 rounded-4 border mb-3" style="background:#fafafa;">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                        <div>
+                            <span class="badge bg-primary rounded-pill px-3 py-1 me-2">{{ unit.unit_type.name_ar }}</span>
+                            <strong class="fs-5 text-dark">مشروع {{ unit.project.name }} — وحدة رقم ({{ unit.unit_number }})</strong>
+                        </div>
+                        <span class="text-muted small"><i class="bi bi-geo-alt-fill text-danger me-1"></i>{{ unit.project.location|default:"القاهرة الجديدة" }}</span>
+                    </div>
+                </div>
+
+                <div class="row g-2 text-center">
+                    <div class="col-6 col-md-3">
+                        <div class="spec-badge">
+                            <span class="text-muted small d-block">المساحة الإجمالية</span>
+                            <strong class="text-dark fs-6">{{ unit.area|floatformat:0 }} م²</strong>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="spec-badge">
+                            <span class="text-muted small d-block">عدد الغرف</span>
+                            <strong class="text-dark fs-6">{{ unit.bedrooms }} غرف</strong>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="spec-badge">
+                            <span class="text-muted small d-block">الحمامات</span>
+                            <strong class="text-dark fs-6">{{ unit.bathrooms }} حمام</strong>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="spec-badge">
+                            <span class="text-muted small d-block">الدور / الطابق</span>
+                            <strong class="text-dark fs-6">{{ unit.floor }}</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Financial Summary & Key Metrics -->
+            <div class="mb-4">
+                <div class="section-title">
+                    <i class="bi bi-cash-stack text-success"></i>
+                    <span>الملخص المالي وخطة السداد</span>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <div class="financial-card h-100">
+                            <div class="d-flex justify-content-between py-2 border-bottom">
+                                <span class="text-muted small">السعر الإجمالي الأساسي:</span>
+                                <strong class="text-dark" dir="ltr">{{ quotation.base_price_fmt|default:quotation.base_price }} ج.م</strong>
+                            </div>
+                            {% if quotation.discount_pct > 0 %}
+                            <div class="d-flex justify-content-between py-2 border-bottom text-danger">
+                                <span class="small">الخصم الممنوح ({{ quotation.discount_pct|floatformat:0 }}%):</span>
+                                <strong dir="ltr">- {{ quotation.discount_amount_fmt|default:quotation.discount_amount }} ج.م</strong>
+                            </div>
+                            {% endif %}
+                            <div class="d-flex justify-content-between py-2 border-bottom">
+                                <span class="fw-bold text-dark">صافي قيمة التعاقد:</span>
+                                <strong class="fs-5 text-primary" dir="ltr">{{ quotation.net_price_fmt|default:quotation.net_price }} ج.م</strong>
+                            </div>
+                            <div class="d-flex justify-content-between py-2">
+                                <span class="text-muted small">وديعة الصيانة ({{ quotation.maintenance_pct|floatformat:0 }}% عند الاستلام):</span>
+                                <strong class="text-muted" dir="ltr">{{ quotation.maintenance_amount_fmt|default:quotation.maintenance_amount }} ج.م</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <div class="financial-card h-100" style="background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border-color: #bbf7d0;">
+                            <div class="d-flex justify-content-between py-2 border-bottom border-success border-opacity-25">
+                                <span class="text-success small fw-bold">المقدم التعاقدي ({{ quotation.down_payment_pct|floatformat:0 }}%):</span>
+                                <strong class="fs-5 text-success" dir="ltr">{{ quotation.down_payment_amount_fmt|default:quotation.down_payment_amount }} ج.م</strong>
+                            </div>
+                            <div class="d-flex justify-content-between py-2 border-bottom border-success border-opacity-25">
+                                <span class="text-success small fw-bold">قيمة القسط الدوري:</span>
+                                <strong class="fs-5 text-success" dir="ltr">{{ quotation.installment_amount_fmt|default:quotation.installment_amount }} ج.م</strong>
+                            </div>
+                            <div class="d-flex justify-content-between py-2">
+                                <span class="text-dark small">دورية وعدد الأقساط:</span>
+                                <strong class="text-dark small">{{ quotation.num_installments }} قسط — {{ quotation.interval_label }}</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Detailed Amortization Table -->
+            <div class="mb-4">
+                <div class="section-title">
+                    <i class="bi bi-calendar3 text-primary"></i>
+                    <span>جدول استحقاقات الأقساط والدفعات</span>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-bordered table-schedule align-middle text-center mb-0">
+                        <thead>
+                            <tr>
+                                <th style="width: 60px;">#</th>
+                                <th class="text-start">البيان / الدفعة</th>
+                                <th>تاريخ الاستحقاق</th>
+                                <th>قيمة الدفعة (ج.م)</th>
+                                <th>النسبة من الإجمالي</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in quotation.schedule %}
+                            <tr class="{% if item.type == 'down_payment' %}table-warning font-weight-bold{% elif item.type == 'delivery_payment' %}table-info{% endif %}">
+                                <td class="fw-bold">{{ item.number }}</td>
+                                <td class="text-start fw-bold text-dark">
+                                    {{ item.label }}
+                                    {% if item.type == 'down_payment' %}<span class="badge bg-warning text-dark ms-1">تعاقد فوري</span>{% endif %}
+                                </td>
+                                <td dir="ltr" class="text-muted small fw-bold">{{ item.due_date|date:"Y/m/d" }}</td>
+                                <td class="fw-bolder text-dark" dir="ltr">{{ item.amount_fmt|default:item.amount }}</td>
+                                <td class="text-muted small">{{ item.percentage }}%</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot class="bg-light fw-bold">
+                            <tr>
+                                <td colspan="3" class="text-start py-3">إجمالي قيمة السداد المجدول</td>
+                                <td class="py-3 fs-6 text-primary" dir="ltr">{{ quotation.net_price_fmt|default:quotation.net_price }} ج.م</td>
+                                <td class="py-3">100%</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Notes & Inclusions (if any) -->
+            {% if quotation.notes %}
+            <div class="mb-4 p-3 rounded-4 bg-light border">
+                <strong class="text-dark small d-block mb-1"><i class="bi bi-info-circle-fill text-primary me-1"></i>ملاحظات وشروط خاصة:</strong>
+                <p class="text-muted small mb-0">{{ quotation.notes|linebreaksbr }}</p>
+            </div>
+            {% endif %}
+
+            <!-- Terms -->
+            <div class="mt-4 pt-4 border-top">
+                <h6 class="fw-bold text-dark small mb-1">تعليمات وشروط الحجز:</h6>
+                <ul class="text-muted small mb-0 ps-3" style="font-size:0.75rem; line-height:1.6;">
+                    <li>الأسعار المعروضة أعلاه سارية لمدة {{ quotation.validity_days }} أيام عمل من تاريخ إصدار العرض.</li>
+                    <li>يتم تثبيت الوحدة والأسعار فور سداد دفعة جدية الحجز وتحرير استمارة الرغبة في الشراء.</li>
+                    <li>وديعة الصيانة تسدد وفقاً للموعد المحدد في العقد وقبل استلام الوحدة.</li>
+                </ul>
+            </div>
+
+            <!-- Bottom Print Action Button (Screen Only) -->
+            <div class="mt-4 pt-3 border-top text-center d-print-none">
+                <button type="button" class="btn btn-primary rounded-pill px-5 py-2 fw-bold shadow-sm" onclick="window.print()">
+                    <i class="bi bi-printer-fill me-2"></i>طباعة عرض السعر / حفظ كـ PDF
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+    function copyShareLink(btn, url) {
+        function showSuccess() {
+            const originalHtml = btn.innerHTML;
+            btn.classList.remove('btn-outline-secondary');
+            btn.classList.add('btn-success', 'text-white');
+            btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>تم نسخ الرابط!';
+            setTimeout(() => {
+                btn.classList.remove('btn-success', 'text-white');
+                btn.classList.add('btn-outline-secondary');
+                btn.innerHTML = originalHtml;
+            }, 2500);
+        }
+
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(url).then(showSuccess).catch(err => {
+                fallbackCopy(url);
+                showSuccess();
+            });
+        } else {
+            fallbackCopy(url);
+            showSuccess();
+        }
+
+        function fallbackCopy(text) {
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            textArea.style.position = "fixed";
+            textArea.style.left = "-999999px";
+            textArea.style.top = "-999999px";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            try {
+                document.execCommand('copy');
+            } catch (err) {
+                console.error('Fallback copy error', err);
+            }
+            textArea.remove();
+        }
+    }
+    </script>
+</body>
+</html>

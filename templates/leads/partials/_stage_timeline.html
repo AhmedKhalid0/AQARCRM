@@ -1,82 +1,94 @@
-<div class="card-header d-flex align-items-center justify-content-between">
-    <h5 class="card-header__title"><i class="bi bi-signpost-split me-2"></i>المرحلة الحالية</h5>
-</div>
-<div class="card-body">
-    <!-- Current Stage -->
-    <div class="d-flex align-items-center gap-2 mb-3">
-        <span style="width:14px;height:14px;border-radius:50%;background:{{ lead.current_stage.color }};display:inline-block;"></span>
-        <span class="fw-bold fs-5">{{ lead.current_stage.name_ar }}</span>
+<div class="card border-0 bg-light rounded-4 p-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div class="d-flex align-items-center gap-2">
+            <span class="text-muted small fw-bold">المرحلة الحالية:</span>
+            <span class="badge rounded-pill px-3 py-2 fw-bolder fs-6" style="background:{{ lead.current_stage.color }};color:#fff;box-shadow:0 2px 8px {{ lead.current_stage.color }}40;">
+                <i class="bi bi-check-circle-fill me-1"></i>{{ lead.current_stage.name_ar }}
+            </span>
+            {% if lead.current_stage.is_won %}
+            <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2 py-1 small fw-bold">
+                <i class="bi bi-trophy-fill me-1"></i>صفقة ناجحة
+            </span>
+            {% elif lead.current_stage.is_lost %}
+            <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-2 py-1 small fw-bold">
+                <i class="bi bi-x-circle-fill me-1"></i>صفقة خاسرة
+            </span>
+            {% endif %}
+        </div>
+        <span class="text-muted small"><i class="bi bi-cursor me-1"></i>انقر على أي مرحلة للنقل المباشر والسريع</span>
     </div>
 
+    <!-- Loss Reason Alert if Lost -->
     {% if lead.loss_reason and lead.current_stage.is_lost %}
-    <div class="mb-3 px-3 py-2 rounded-3" style="background:#fef2f2;border:1px solid #fecaca;">
-        <div style="font-size:var(--fs-xs);font-weight:600;color:var(--danger-600);margin-bottom:2px;">
-            <i class="bi bi-x-circle me-1"></i>سبب الخسارة
+    <div class="alert alert-danger border-0 rounded-3 p-3 mb-3 d-flex align-items-center gap-2" style="background:#fef2f2;color:#991b1b;">
+        <i class="bi bi-exclamation-triangle-fill fs-5 text-danger"></i>
+        <div>
+            <strong class="d-block" style="font-size:0.8rem;">سبب خسارة العميل:</strong>
+            <span>{{ lead.loss_reason }}</span>
         </div>
-        <div style="font-size:var(--fs-sm);color:var(--danger-700);">{{ lead.loss_reason }}</div>
     </div>
     {% endif %}
 
-    <!-- Change Stage Dropdown -->
-    <form method="post" action="{% url 'lead_change_stage' lead.pk %}"
-          hx-post="{% url 'lead_change_stage' lead.pk %}"
-          hx-target="#stageSection"
-          hx-swap="innerHTML">
-        {% csrf_token %}
-        <div class="mb-2">
-            <select name="stage_id" class="form-select form-select-sm" id="sidebarStageSelect">
-                {% for s in stages %}
-                <option value="{{ s.id }}" data-is-lost="{{ s.is_lost }}" {% if s == lead.current_stage %}selected{% endif %}>{{ s.name_ar }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        <div class="mb-2" id="sidebarNotesField">
-            <input type="text" name="notes" class="form-control form-control-sm" placeholder="سبب التغيير (اختياري)">
-        </div>
-        <!-- Loss reason field (shown only when lost stage selected) -->
-        <div class="mb-2" id="sidebarLossField" style="display:none;">
-            <textarea name="loss_reason" class="form-control form-control-sm" rows="2" placeholder="سبب خسارة العميل (مطلوب)"></textarea>
-        </div>
-        <button type="submit" class="btn btn-sm btn-primary-custom w-100">
-            <i class="bi bi-arrow-left-right me-1"></i>تغيير المرحلة
+    <!-- Interactive Horizontal Stage Pipeline Bar -->
+    <div class="d-flex flex-wrap gap-2 align-items-center bg-white p-3 rounded-4 shadow-sm mb-3">
+        {% for s in stages %}
+        <button type="button"
+                class="btn btn-sm rounded-pill px-3 py-2 fw-bold d-flex align-items-center gap-1 transition-all border-0 stage-pill-btn"
+                style="{% if lead.current_stage.id == s.id %}background:{{ s.color }};color:#fff;box-shadow:0 4px 12px {{ s.color }}40;cursor:default;{% else %}background:#f8fafc;color:#475569;border:1px solid #e2e8f0;cursor:pointer;{% endif %}"
+                {% if lead.current_stage.id != s.id %}
+                    {% if s.is_lost %}
+                    data-bs-toggle="modal" data-bs-target="#leadLossReasonModal" data-stage-id="{{ s.id }}" data-stage-name="{{ s.name_ar }}"
+                    {% else %}
+                    hx-post="{% url 'lead_change_stage' lead.pk %}"
+                    hx-vals='{"stage_id": "{{ s.id }}", "notes": "تحديث سريع للمرحلة"}'
+                    hx-target="#stageSection"
+                    hx-swap="innerHTML"
+                    {% endif %}
+                {% endif %}>
+            {% if lead.current_stage.id == s.id %}
+            <i class="bi bi-check-circle-fill"></i>
+            {% else %}
+            <span class="rounded-circle" style="width:9px;height:9px;background:{{ s.color }};display:inline-block;"></span>
+            {% endif %}
+            <span>{{ s.name_ar }}</span>
         </button>
-    </form>
-
-    <!-- History Timeline -->
-    {% if stage_history %}
-    <div class="mt-4">
-        <h6 class="text-muted mb-3" style="font-size:var(--fs-xs);font-weight:600;">سجل المراحل</h6>
-        {% for entry in stage_history %}
-        <div class="d-flex gap-2 mb-3" style="font-size:var(--fs-xs);">
-            <div style="width:8px;height:8px;border-radius:50%;background:{{ entry.to_stage.color }};margin-top:5px;flex-shrink:0;"></div>
-            <div>
-                <div class="fw-semibold">
-                    {% if entry.from_stage %}{{ entry.from_stage.name_ar }} &larr; {% endif %}{{ entry.to_stage.name_ar }}
-                </div>
-                <div class="text-muted">
-                    {{ entry.changed_by.get_full_name|default:"النظام" }} &bull; {{ entry.changed_at|timesince }} مضت
-                </div>
-                {% if entry.notes %}<div class="text-muted fst-italic">{{ entry.notes }}</div>{% endif %}
-                {% if entry.to_stage.is_lost and entry.notes %}
-                <div class="mt-1 px-2 py-1 rounded" style="background:#fef2f2;color:var(--danger-600);font-size:0.65rem;">
-                    <i class="bi bi-x-circle me-1"></i>{{ entry.notes }}
-                </div>
-                {% endif %}
-            </div>
-        </div>
+        {% if not forloop.last %}
+        <i class="bi bi-chevron-left text-muted opacity-40 small d-none d-lg-inline"></i>
+        {% endif %}
         {% endfor %}
     </div>
+
+    <!-- History Collapsible Toggle -->
+    {% if stage_history %}
+    <div class="d-flex justify-content-between align-items-center pt-2">
+        <a class="text-decoration-none text-muted small fw-bold d-flex align-items-center gap-1" data-bs-toggle="collapse" href="#stageHistoryCollapse" role="button">
+            <i class="bi bi-clock-history text-primary"></i>
+            <span>سجل التحولات السابقة بين المراحل ({{ stage_history|length }})</span>
+            <i class="bi bi-chevron-down small"></i>
+        </a>
+    </div>
+
+    <div class="collapse mt-3" id="stageHistoryCollapse">
+        <div class="p-3 bg-white rounded-3 border">
+            <div class="d-flex flex-column gap-2">
+                {% for entry in stage_history %}
+                <div class="d-flex align-items-center justify-content-between py-2 {% if not forloop.last %}border-bottom{% endif %}">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="rounded-circle" style="width:8px;height:8px;background:{{ entry.to_stage.color }};"></span>
+                        <span class="fw-bold small text-dark">
+                            {% if entry.from_stage %}{{ entry.from_stage.name_ar }} <i class="bi bi-arrow-left text-muted mx-1"></i>{% endif %}{{ entry.to_stage.name_ar }}
+                        </span>
+                        {% if entry.notes %}
+                        <span class="text-muted small ms-2">({{ entry.notes }})</span>
+                        {% endif %}
+                    </div>
+                    <div class="text-muted" style="font-size:0.75rem;">
+                        {{ entry.changed_by.get_full_name|default:"النظام" }} • {{ entry.changed_at|timesince }} مضت
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
     {% endif %}
 </div>
-
-<script>
-// Toggle loss reason field when lost stage selected
-const sidebarSelect = document.getElementById('sidebarStageSelect');
-if (sidebarSelect) {
-    sidebarSelect.addEventListener('change', function() {
-        const opt = this.options[this.selectedIndex];
-        const isLost = opt.dataset.isLost === 'True';
-        document.getElementById('sidebarLossField').style.display = isLost ? '' : 'none';
-    });
-}
-</script>

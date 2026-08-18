@@ -1,0 +1,53 @@
+<div class="mb-2">
+    <label class="form-label" for="id_project_{{ plan.pk }}">المشروع</label>
+    <select name="project" class="form-control searchable-select" id="id_project_{{ plan.pk }}" required>
+        <option value="">---------</option>
+        {% for choice in form.fields.project.queryset %}
+        <option value="{{ choice.pk }}" {% if plan.project_id == choice.pk %}selected{% endif %}>{{ choice.name }}</option>
+        {% endfor %}
+    </select>
+</div>
+<div class="mb-2">
+    <label class="form-label" for="id_name_ar_{{ plan.pk }}">الاسم بالعربية</label>
+    <input type="text" name="name_ar" class="form-control" id="id_name_ar_{{ plan.pk }}" value="{{ plan.name_ar }}" required>
+</div>
+<div class="mb-2">
+    <label class="form-label" for="id_name_{{ plan.pk }}">Name</label>
+    <input type="text" name="name" class="form-control" id="id_name_{{ plan.pk }}" value="{{ plan.name }}" required>
+</div>
+<div class="mb-2">
+    <label class="form-label" for="id_down_payment_type_{{ plan.pk }}">نوع المقدم</label>
+    <select name="down_payment_type" class="form-select" id="id_down_payment_type_{{ plan.pk }}" required>
+        <option value="percentage" {% if plan.down_payment_type == 'percentage' %}selected{% endif %}>نسبة مئوية</option>
+        <option value="fixed" {% if plan.down_payment_type == 'fixed' %}selected{% endif %}>مبلغ ثابت</option>
+    </select>
+</div>
+<div class="mb-2">
+    <label class="form-label" for="id_down_payment_value_{{ plan.pk }}">قيمة المقدم</label>
+    <input type="number" name="down_payment_value" class="form-control" id="id_down_payment_value_{{ plan.pk }}" value="{{ plan.down_payment_value }}" step="any" required>
+</div>
+<div class="mb-2">
+    <label class="form-label" for="id_num_installments_{{ plan.pk }}">عدد الأقساط</label>
+    <input type="number" name="num_installments" class="form-select" style="appearance: auto;" id="id_num_installments_{{ plan.pk }}" value="{{ plan.num_installments }}" required>
+</div>
+<div class="mb-2">
+    <label class="form-label" for="id_installment_interval_months_{{ plan.pk }}">الفترة بين الأقساط (بالأشهر)</label>
+    <input type="number" name="installment_interval_months" class="form-select" style="appearance: auto;" id="id_installment_interval_months_{{ plan.pk }}" value="{{ plan.installment_interval_months }}" required>
+</div>
+<div class="mb-2">
+    <label class="form-label" for="id_interest_type_{{ plan.pk }}">نوع الفائدة / الزيادة</label>
+    <select name="interest_type" class="form-select" id="id_interest_type_{{ plan.pk }}" required>
+        <option value="simple" {% if plan.interest_type == 'simple' %}selected{% endif %}>فائدة بسيطة سنوية (على المتبقي)</option>
+        <option value="flat" {% if plan.interest_type == 'flat' %}selected{% endif %}>زيادة مقطوعة (على إجمالي السعر)</option>
+        <option value="declining" {% if plan.interest_type == 'declining' %}selected{% endif %}>فائدة بنكية متناقصة (على الرصيد المتبقي)</option>
+    </select>
+</div>
+<div class="mb-2">
+    <label class="form-label" for="id_interest_rate_{{ plan.pk }}">نسبة الزيادة / الفائدة %</label>
+    <input type="number" name="interest_rate" class="form-select" style="appearance: auto;" id="id_interest_rate_{{ plan.pk }}" value="{{ plan.interest_rate }}" step="any" required>
+    <small class="text-muted d-block mt-1">مثال: 8 = إضافة 8% بناءً على نوع الزيادة المختار أعلاه.</small>
+</div>
+<div class="mb-2 form-check">
+    <input type="checkbox" name="is_active" class="form-check-input" id="id_is_active_{{ plan.pk }}" {% if plan.is_active %}checked{% endif %}>
+    <label class="form-check-label" for="id_is_active_{{ plan.pk }}">نشط</label>
+</div>

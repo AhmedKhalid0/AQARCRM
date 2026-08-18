@@ -5,95 +5,132 @@
 {% block breadcrumb %}<a href="{% url 'reports_dashboard' %}">التقارير</a> / التقرير المالي{% endblock %}
 
 {% block content %}
-<div class="report-header">
+<div class="row g-3 mb-4 d-flex flex-wrap justify-content-between align-items-center">
     <div>
-        <h1 class="report-header__title"><i class="bi bi-cash-stack me-2"></i>التقرير المالي</h1>
-        <p class="report-header__subtitle">تحليل التحصيل والأقساط والمتأخرات</p>
+        <h4 class="mb-1 fw-bold text-dark"><i class="bi bi-cash-stack me-2 text-accent"></i>التقرير المالي</h4>
+        <p class="text-muted mb-0 small">تحليل التحصيل والأقساط والمتأخرات</p>
     </div>
     <div class="d-flex gap-2">
-        <a href="{% url 'reports_export' %}" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-excel me-1"></i>تصدير Excel</a>
+        <a href="{% url 'reports_export' %}" class="btn btn-outline-success rounded-pill px-3 shadow-sm"><i class="bi bi-file-earmark-excel me-1"></i>تصدير Excel</a>
     </div>
 </div>
 
 {% include 'reports/partials/_report_filters.html' %}
+
 <!-- KPI Cards -->
-<div class="kpi-row mb-4">
-    <div class="kpi-card kpi-card--success">
-        <div class="kpi-card__icon"><i class="bi bi-check-circle-fill"></i></div>
-        <div>
-            <div class="kpi-card__value">{{ total_collected|floatformat:0 }}</div>
-            <div class="kpi-card__label">المحصّل (ج.م)</div>
+<div class="row g-4 mb-4">
+    <div class="col-md-6 col-lg-3">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-body p-4 d-flex align-items-center">
+                <div class="bg-success bg-opacity-10 text-success rounded-circle p-3 me-3">
+                    <i class="bi bi-check-circle-fill fs-3"></i>
+                </div>
+                <div>
+                    <h4 class="mb-0 fw-bold" dir="ltr">{{ total_collected|floatformat:0 }}</h4>
+                    <div class="text-muted small fw-bold">المحصّل (ج.م)</div>
+                </div>
+            </div>
         </div>
     </div>
-    <div class="kpi-card kpi-card--primary">
-        <div class="kpi-card__icon"><i class="bi bi-clock-fill"></i></div>
-        <div>
-            <div class="kpi-card__value">{{ future_amount|floatformat:0 }}</div>
-            <div class="kpi-card__label">المستقبلي (ج.م)</div>
+    <div class="col-md-6 col-lg-3">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-body p-4 d-flex align-items-center">
+                <div class="bg-primary bg-opacity-10 text-primary rounded-circle p-3 me-3">
+                    <i class="bi bi-clock-fill fs-3"></i>
+                </div>
+                <div>
+                    <h4 class="mb-0 fw-bold" dir="ltr">{{ future_amount|floatformat:0 }}</h4>
+                    <div class="text-muted small fw-bold">المستقبلي (ج.م)</div>
+                </div>
+            </div>
         </div>
     </div>
-    <div class="kpi-card kpi-card--warning">
-        <div class="kpi-card__icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
-        <div>
-            <div class="kpi-card__value">{{ overdue_amount|floatformat:0 }}</div>
-            <div class="kpi-card__label">المتأخرات (ج.م)</div>
+    <div class="col-md-6 col-lg-3">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-body p-4 d-flex align-items-center">
+                <div class="bg-warning bg-opacity-10 text-warning rounded-circle p-3 me-3">
+                    <i class="bi bi-exclamation-triangle-fill fs-3"></i>
+                </div>
+                <div>
+                    <h4 class="mb-0 fw-bold" dir="ltr">{{ overdue_amount|floatformat:0 }}</h4>
+                    <div class="text-muted small fw-bold">المتأخرات (ج.م)</div>
+                </div>
+            </div>
         </div>
     </div>
-    <div class="kpi-card kpi-card--danger">
-        <div class="kpi-card__icon"><i class="bi bi-person-x-fill"></i></div>
-        <div>
-            <div class="kpi-card__value">{{ defaulters|length }}</div>
-            <div class="kpi-card__label">المتعثرين (>30 يوم)</div>
+    <div class="col-md-6 col-lg-3">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-body p-4 d-flex align-items-center">
+                <div class="bg-danger bg-opacity-10 text-danger rounded-circle p-3 me-3">
+                    <i class="bi bi-person-x-fill fs-3"></i>
+                </div>
+                <div>
+                    <h4 class="mb-0 fw-bold" dir="ltr">{{ defaulters|length }}</h4>
+                    <div class="text-muted small fw-bold">المتعثرين (>30 يوم)</div>
+                </div>
+            </div>
         </div>
     </div>
 </div>
 
 <!-- Collection Rate Bar -->
-<div class="card mb-4">
-    <div class="card-body">
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-body p-4">
         <div class="d-flex justify-content-between mb-2">
-            <span>نسبة التحصيل</span>
+            <span class="fw-bold">نسبة التحصيل</span>
             <strong>{{ collection_rate }}%</strong>
         </div>
-        <div class="progress" style="height: 16px;">
-            <div class="progress-bar bg-success" style="width: {{ collection_rate }}%">{{ collection_rate }}%</div>
+        <div class="progress rounded-pill" style="height: 16px; background-color: var(--neutral-100);">
+            <div class="progress-bar bg-success rounded-pill" style="width: {{ collection_rate }}%">{{ collection_rate }}%</div>
         </div>
-        <div class="d-flex justify-content-between mt-2 small text-neutral-400">
-            <span>المحصّل: {{ total_collected|floatformat:0 }} ج.م</span>
-            <span>الإجمالي: {{ total_amount|floatformat:0 }} ج.م</span>
+        <div class="d-flex justify-content-between mt-2 small text-muted fw-bold">
+            <span dir="ltr">المحصّل: {{ total_collected|floatformat:0 }} ج.م</span>
+            <span dir="ltr">الإجمالي: {{ total_amount|floatformat:0 }} ج.م</span>
         </div>
     </div>
 </div>
 
 <div class="row g-4 mb-4">
     <!-- Monthly Collection Trend -->
-    <div class="col-lg-8">
-        <div class="card h-100">
-            <div class="card-header"><h6 class="mb-0"><i class="bi bi-graph-up me-2"></i>التحصيل الشهري</h6></div>
-            <div class="card-body">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-header bg-white border-bottom-0 pt-4 pb-0 px-4"><h5 class="fw-bold mb-0"><i class="bi bi-graph-up me-2 text-accent"></i>التحصيل الشهري</h5></div>
+            <div class="card-body p-4">
                 <canvas id="monthlyChart" height="250"></canvas>
             </div>
         </div>
     </div>
 
+    <!-- Cashflow Trend -->
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-header bg-white border-bottom-0 pt-4 pb-0 px-4"><h5 class="fw-bold mb-0"><i class="bi bi-graph-up-arrow me-2 text-primary"></i>التدفق النقدي المتوقع</h5></div>
+            <div class="card-body p-4">
+                <canvas id="cashflowChart" height="250"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
     <!-- Per-Project Breakdown -->
-    <div class="col-lg-4">
-        <div class="card h-100">
-            <div class="card-header"><h6 class="mb-0"><i class="bi bi-building me-2"></i>حسب المشروع</h6></div>
-            <div class="card-body">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-header bg-white border-bottom-0 pt-4 pb-0 px-4"><h5 class="fw-bold mb-0"><i class="bi bi-building me-2 text-accent"></i>حسب المشروع</h5></div>
+            <div class="card-body p-4">
                 {% for p in per_project %}
                 <div class="mb-3">
                     <div class="d-flex justify-content-between mb-1">
-                        <small>{{ p.unit__project__name }}</small>
-                        <small class="text-success">{{ p.paid|floatformat:0 }} / {{ p.total|floatformat:0 }}</small>
+                        <small class="fw-bold">{{ p.unit__project__name }}</small>
+                        <small class="text-success fw-bold" dir="ltr">{{ p.paid|floatformat:0 }} / {{ p.total|floatformat:0 }}</small>
                     </div>
                     {% widthratio p.paid p.total 100 as pct %}
-                    <div class="progress" style="height: 8px;">
-                        <div class="progress-bar bg-success" style="width: {{ pct }}%"></div>
+                    <div class="progress rounded-pill" style="height: 10px; background-color: var(--neutral-100);">
+                        <div class="progress-bar bg-success rounded-pill" style="width: {{ pct }}%"></div>
                     </div>
                 </div>
                 {% empty %}
-                <p class="text-center text-neutral-400">لا توجد بيانات</p>
+                <p class="text-center text-muted">لا توجد بيانات</p>
                 {% endfor %}
             </div>
         </div>
@@ -101,61 +138,65 @@
 </div>
 
 <!-- Overdue Installments -->
-<div class="card mb-4">
-    <div class="card-header d-flex justify-content-between">
-        <h6 class="mb-0"><i class="bi bi-exclamation-triangle me-2 text-warning"></i>الأقساط المتأخرة ({{ overdue_count }})</h6>
-        <a href="{% url 'installment_collection' %}?tab=overdue" class="btn btn-sm btn-outline-warning">عرض الكل</a>
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-header bg-white border-bottom-0 pt-4 pb-0 px-4 d-flex justify-content-between align-items-center">
+        <h5 class="fw-bold mb-0"><i class="bi bi-exclamation-triangle me-2 text-warning"></i>الأقساط المتأخرة ({{ overdue_count }})</h5>
+        <a href="{% url 'installment_collection' %}?tab=overdue" class="btn btn-sm btn-outline-warning rounded-pill px-3 shadow-sm">عرض الكل</a>
     </div>
-    {% if overdue_installments %}
-    <div class="table-responsive">
-        <table class="data-table">
-            <thead><tr><th>الفاتورة</th><th>العميل</th><th>القسط</th><th>المبلغ</th><th>المتبقي</th><th>تاريخ الاستحقاق</th></tr></thead>
-            <tbody>
-                {% for inst in overdue_installments %}
-                <tr>
-                    <td><a href="{% url 'invoice_detail' pk=inst.invoice.pk %}" class="text-accent">{{ inst.invoice.invoice_number }}</a></td>
-                    <td>{{ inst.invoice.lead.full_name }}</td>
-                    <td>{{ inst.label }}</td>
-                    <td dir="ltr" class="text-end">{{ inst.amount|floatformat:0 }}</td>
-                    <td dir="ltr" class="text-end text-danger fw-bold">{{ inst.remaining|floatformat:0 }}</td>
-                    <td>{{ inst.due_date|date:"Y/m/d" }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+    <div class="card-body p-0 mt-3">
+        {% if overdue_installments %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light"><tr><th class="py-3 px-4">الفاتورة</th><th class="py-3">العميل</th><th class="py-3">القسط</th><th class="py-3 text-end">المبلغ</th><th class="py-3 text-end">المتبقي</th><th class="py-3 px-4">تاريخ الاستحقاق</th></tr></thead>
+                <tbody>
+                    {% for inst in overdue_installments %}
+                    <tr>
+                        <td class="px-4"><a href="{% url 'invoice_detail' pk=inst.invoice.pk %}" class="fw-semibold text-decoration-none" style="color:var(--primary-700);">{{ inst.invoice.invoice_number }}</a></td>
+                        <td>{{ inst.invoice.lead.full_name }}</td>
+                        <td>{{ inst.label }}</td>
+                        <td dir="ltr" class="text-end fw-bold">{{ inst.amount|floatformat:0 }}</td>
+                        <td dir="ltr" class="text-end text-danger fw-bold">{{ inst.remaining|floatformat:0 }}</td>
+                        <td class="px-4">{{ inst.due_date|date:"Y/m/d" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-5">
+            <i class="bi bi-check-circle fs-1 text-success d-block mb-3"></i>
+            <p class="mb-0">لا توجد أقساط متأخرة</p>
+        </div>
+        {% endif %}
     </div>
-    {% else %}
-    <div class="card-body text-center text-neutral-400 py-4">
-        <i class="bi bi-check-circle fs-2 text-success d-block mb-2"></i>
-        لا توجد أقساط متأخرة
-    </div>
-    {% endif %}
 </div>
 
 <!-- Defaulters -->
 {% if defaulters %}
-<div class="card mb-4">
-    <div class="card-header"><h6 class="mb-0"><i class="bi bi-person-x me-2 text-danger"></i>المتعثرين (تأخير > 30 يوم)</h6></div>
-    <div class="table-responsive">
-        <table class="data-table">
-            <thead><tr><th>العميل</th><th>عدد الأقساط المتأخرة</th><th>إجمالي المبلغ المتأخر</th></tr></thead>
-            <tbody>
-                {% for d in defaulters %}
-                <tr>
-                    <td class="fw-bold">{{ d.invoice__lead__full_name }}</td>
-                    <td>{{ d.count }}</td>
-                    <td dir="ltr" class="text-end text-danger fw-bold">{{ d.total_overdue|floatformat:0 }} ج.م</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-header bg-white border-bottom-0 pt-4 pb-0 px-4"><h5 class="fw-bold mb-0"><i class="bi bi-person-x me-2 text-danger"></i>المتعثرين (تأخير > 30 يوم)</h5></div>
+    <div class="card-body p-0 mt-3">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light"><tr><th class="py-3 px-4">العميل</th><th class="py-3">عدد الأقساط المتأخرة</th><th class="py-3 px-4 text-end">إجمالي المبلغ المتأخر</th></tr></thead>
+                <tbody>
+                    {% for d in defaulters %}
+                    <tr>
+                        <td class="px-4 fw-bold">{{ d.invoice__lead__full_name }}</td>
+                        <td><span class="badge bg-danger rounded-pill">{{ d.count }}</span></td>
+                        <td class="px-4 text-end text-danger fw-bold" dir="ltr">{{ d.total_overdue|floatformat:0 }} ج.م</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 {% endif %}
 
 <!-- Export -->
-<div class="text-center">
-    <a href="{% url 'reports_export' %}" class="btn btn-outline-custom">
+<div class="text-center mb-5">
+    <a href="{% url 'reports_export' %}" class="btn btn-outline-primary rounded-pill px-4 shadow-sm">
         <i class="bi bi-file-earmark-excel me-1"></i> تصدير التقرير المالي (Excel)
     </a>
 </div>
@@ -192,7 +233,38 @@ document.addEventListener('DOMContentLoaded', function() {
             },
         });
     } else {
-        document.getElementById('monthlyChart').parentElement.innerHTML = '<p class="text-center text-neutral-400 py-4">لا توجد بيانات تحصيل بعد</p>';
+        document.getElementById('monthlyChart').parentElement.innerHTML = '<p class="text-center text-muted py-5"><i class="bi bi-inbox fs-2 d-block mb-2"></i>لا توجد بيانات تحصيل بعد</p>';
+    }
+
+    // Cashflow Chart
+    const cashflowLabels = {{ cashflow_labels|safe }};
+    const cashflowValues = {{ cashflow_values|safe }};
+
+    if (cashflowLabels.length > 0) {
+        new Chart(document.getElementById('cashflowChart'), {
+            type: 'line',
+            data: {
+                labels: cashflowLabels,
+                datasets: [{
+                    label: 'المتوقع',
+                    data: cashflowValues,
+                    backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                    borderColor: 'rgba(59, 130, 246, 1)',
+                    borderWidth: 2,
+                    tension: 0.3,
+                    fill: true
+                }],
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, ticks: { callback: v => v.toLocaleString() } },
+                },
+            },
+        });
+    } else {
+        document.getElementById('cashflowChart').parentElement.innerHTML = '<p class="text-center text-muted py-5"><i class="bi bi-inbox fs-2 d-block mb-2"></i>لا توجد دفعات مستقبلية</p>';
     }
 });
 </script>

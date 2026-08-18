@@ -1,0 +1,204 @@
+{% load arabic_pdf humanize %}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Official Quotation</title>
+    <style>
+        @page {
+            size: a4 portrait;
+            margin: 12mm 15mm;
+        }
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            color: #1e293b;
+            font-size: 10pt;
+            line-height: 1.4;
+            margin: 0;
+            padding: 0;
+        }
+        .header-box {
+            background-color: #0f172a;
+            color: #ffffff;
+            padding: 16px 20px;
+            margin-bottom: 20px;
+            border-bottom: 3px solid #d97706;
+        }
+        .header-title {
+            font-size: 15pt;
+            font-weight: bold;
+            color: #ffffff;
+            margin: 0 0 4px 0;
+        }
+        .header-sub {
+            font-size: 9pt;
+            color: #94a3b8;
+            margin: 0;
+        }
+        .ref-box {
+            text-align: right;
+            font-size: 9pt;
+            color: #fcd34d;
+            font-weight: bold;
+        }
+        .section-title {
+            font-size: 10.5pt;
+            font-weight: bold;
+            color: #0f172a;
+            border-bottom: 1px solid #cbd5e1;
+            padding-bottom: 4px;
+            margin: 14px 0 8px 0;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 12px;
+        }
+        th, td {
+            padding: 6px 8px;
+            border: 1px solid #e2e8f0;
+            font-size: 9pt;
+        }
+        th {
+            background-color: #f1f5f9;
+            color: #334155;
+            font-weight: bold;
+            text-align: left;
+        }
+        .text-center { text-align: center; }
+        .text-left { text-align: left; }
+        .text-right { text-align: right; }
+        .bg-gold { background-color: #fef3c7; }
+        .bg-light { background-color: #f8fafc; }
+        .fw-bold { font-weight: bold; }
+        .footer-terms {
+            font-size: 8pt;
+            color: #64748b;
+            margin-top: 18px;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 8px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <table class="header-box">
+        <tr>
+            <td style="border:none; background:transparent;">
+                <div class="header-title">AQAR REAL ESTATE CRM</div>
+                <div class="header-sub">Official Quotation & Payment Schedule | {{ 'عرض سعر وخطة سداد رسمية'|ar_pdf }}</div>
+            </td>
+            <td class="ref-box" style="border:none; background:transparent;">
+                <div>REF: {{ quotation.quotation_ref }}</div>
+                <div style="color:#ffffff; font-size:8pt; margin-top:3px;">Date: {{ quotation.issue_date|date:"Y-m-d" }}</div>
+                <div style="color:#94a3b8; font-size:8pt;">Valid: 7 Days</div>
+            </td>
+        </tr>
+    </table>
+
+    <!-- Client & Property Details -->
+    <div class="section-title">Client & Unit Overview | {{ 'بيانات العميل والوحدة'|ar_pdf }}</div>
+    <table>
+        <tr>
+            <th style="width: 25%;">Client Name</th>
+            <td style="width: 25%;">{{ lead.full_name|default:"Valued Client"|ar_pdf }}</td>
+            <th style="width: 25%;">Project</th>
+            <td style="width: 25%;">{{ unit.project.name|ar_pdf }}</td>
+        </tr>
+        <tr>
+            <th>Client Phone</th>
+            <td>{{ lead.phone|default:"—" }}</td>
+            <th>Unit Number</th>
+            <td><strong>{{ unit.unit_number }}</strong> ({{ unit.unit_type.name_ar|ar_pdf }})</td>
+        </tr>
+        <tr>
+            <th>Property Area</th>
+            <td>{{ unit.area|floatformat:0 }} m²</td>
+            <th>Floor / Bedrooms</th>
+            <td>Floor {{ unit.floor }} / {{ unit.bedrooms }} Beds</td>
+        </tr>
+    </table>
+
+    <!-- Financial Breakdown -->
+    <div class="section-title">Financial Summary & Terms | {{ 'الملخص المالي وخطة السداد'|ar_pdf }}</div>
+    <table>
+        <tr>
+            <th style="width: 25%;">Base Price</th>
+            <td style="width: 25%;">{{ quotation.base_price|floatformat:0|intcomma }} EGP</td>
+            <th style="width: 25%;">Down Payment ({{ quotation.down_payment_pct|floatformat:0 }}%)</th>
+            <td style="width: 25%;" class="bg-gold fw-bold">{{ quotation.down_payment_amount|floatformat:0|intcomma }} EGP</td>
+        </tr>
+        <tr>
+            <th>Discount</th>
+            <td>{{ quotation.discount_pct|floatformat:0 }}% ({{ quotation.discount_amount|floatformat:0|intcomma }} EGP)</td>
+            <th>Installment Plan</th>
+            <td>{{ quotation.installment_amount|floatformat:0|intcomma }} EGP ({{ quotation.interval_label|ar_pdf }})</td>
+        </tr>
+        <tr>
+            <th>Net Total Price</th>
+            <td class="fw-bold" style="color:#1e40af;">{{ quotation.net_price|floatformat:0|intcomma }} EGP</td>
+            <th>Maintenance ({{ quotation.maintenance_pct|floatformat:0 }}%)</th>
+            <td>{{ quotation.maintenance_amount|floatformat:0|intcomma }} EGP</td>
+        </tr>
+    </table>
+
+    <!-- Amortization Schedule Table -->
+    <div class="section-title">Payment Schedule (Amortization) | {{ 'جدول استحقاقات الأقساط'|ar_pdf }}</div>
+    <table>
+        <thead>
+            <tr>
+                <th class="text-center" style="width: 8%;">#</th>
+                <th>Payment Description</th>
+                <th class="text-center" style="width: 22%;">Due Date</th>
+                <th class="text-right" style="width: 28%;">Amount (EGP)</th>
+                <th class="text-center" style="width: 12%;">%</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in quotation.schedule %}
+            <tr class="{% if item.type == 'down_payment' %}bg-gold{% elif forloop.counter|divisibleby:2 %}bg-light{% endif %}">
+                <td class="text-center fw-bold">{{ item.number }}</td>
+                <td>{{ item.label|ar_pdf }}</td>
+                <td class="text-center">{{ item.due_date|date:"Y-m-d" }}</td>
+                <td class="text-right fw-bold">{{ item.amount|floatformat:0|intcomma }}</td>
+                <td class="text-center">{{ item.percentage }}%</td>
+            </tr>
+            {% endfor %}
+            <tr style="background-color: #f1f5f9; font-weight: bold;">
+                <td colspan="3" style="text-align:left; padding:8px;">Total Agreement Value</td>
+                <td class="text-right" style="color:#0f172a; padding:8px;">{{ quotation.net_price|floatformat:0|intcomma }} EGP</td>
+                <td class="text-center">100%</td>
+            </tr>
+        </tbody>
+    </table>
+
+    {% if quotation.notes %}
+    <div class="section-title">Notes & Inclusions | {{ 'ملاحظات وشروط'|ar_pdf }}</div>
+    <div style="background-color:#f8fafc; padding:8px; border:1px solid #e2e8f0; font-size:8.5pt;">
+        {{ quotation.notes|ar_pdf|linebreaksbr }}
+    </div>
+    {% endif %}
+
+    <!-- Footer Terms -->
+    <div class="footer-terms">
+        <table style="border:none; margin:0;">
+            <tr>
+                <td style="border:none; width:70%; vertical-align:top; padding:0;">
+                    <strong>Terms & Conditions:</strong><br>
+                    • Quotation is valid for 7 business days from date of issuance.<br>
+                    • Prices and unit availability are confirmed upon payment of the reservation deposit.<br>
+                    • Maintenance deposit is due upon unit handover as specified in agreement.
+                </td>
+                <td style="border:none; width:30%; text-align:center; vertical-align:top; padding:0;">
+                    <div style="border:1px solid #cbd5e1; padding:10px; background-color:#ffffff; font-size:8pt;">
+                        <strong>Sales Department</strong><br>
+                        Authorized Stamp
+                    </div>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+</body>
+</html>

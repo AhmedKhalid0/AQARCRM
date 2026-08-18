@@ -10,7 +10,7 @@ from django.template.loader import render_to_string
 from django.views.decorators.http import require_POST
 from django.utils import timezone
 
-from .models import Lead, LeadSource
+from .models import Lead, LeadSource, LeadAuditLog
 from .forms import LeadForm, LeadQuickForm
 from apps.pipeline.models import Stage, LeadStageHistory
 from apps.accounts.permissions import has_role
@@ -18,21 +18,45 @@ from apps.activities.models import Activity
 
 
 def _get_lead_queryset(user):
-    """Helper: Get leads filtered by user role."""
+    """Helper: Get leads filtered by user role.
+    Managers and Admins see all leads.
+    Sales agents see leads assigned to them or created by them.
+    """
     qs = Lead.objects.select_related(
         'assigned_to', 'current_stage', 'source',
         'preferred_project', 'preferred_unit_type', 'created_by',
     )
-    role = user.profile.role.name
-    if role in ('admin', 'sales_manager'):
+    if not hasattr(user, 'profile'):
+        return qs.filter(Q(assigned_to=user) | Q(created_by=user))
+    if user.profile.is_admin or user.profile.is_manager:
         return qs
-    return qs.filter(assigned_to=user)
+    return qs.filter(Q(assigned_to=user) | Q(created_by=user))
 
 
 @login_required
 def lead_list_view(request):
-    """قائمة العملاء مع بحث وفلترة"""
-    leads = _get_lead_queryset(request.user).filter(is_active=True)
+    """قائمة العملاء مع بحث وفلترة وتصنيف الجدية وتنبيهات الإهمال"""
+    from .services import get_stale_leads_queryset
+    from apps.settings_app.models import SystemSettings
+
+    base_leads = _get_lead_queryset(request.user).filter(is_active=True)
+    leads = base_leads
+
+    # Stale Leads calculations
+    settings = SystemSettings.get_settings()
+    stale_days = settings.stale_lead_days or 5
+    stale_qs = get_stale_leads_queryset(base_leads, days=stale_days)
+    stale_count = stale_qs.count()
+
+    # Stale Filter
+    is_stale_filter = request.GET.get('stale') == '1' or request.GET.get('filter') == 'stale'
+    if is_stale_filter:
+        leads = stale_qs
+
+    # Tier Filter
+    tier_filter = request.GET.get('tier', '')
+    if tier_filter in ('ready', 'interested', 'inquiry') and not is_stale_filter:
+        leads = leads.filter(score_tier=tier_filter)
 
     # Search
     search = request.GET.get('search', '').strip()
@@ -63,7 +87,12 @@ def lead_list_view(request):
     is_manager = request.user.profile.role.name in ['admin', 'sales_manager']
     agents = User.objects.filter(is_active=True).order_by('first_name') if is_manager else []
 
-    total_count = leads.count()
+    # Lead Tier KPI counts
+    total_count = base_leads.count()
+    ready_count = base_leads.filter(score_tier='ready').count()
+    interested_count = base_leads.filter(score_tier='interested').count()
+    inquiry_count = base_leads.filter(score_tier='inquiry').count()
+
     paginator = Paginator(leads, 25)
     page_obj = paginator.get_page(request.GET.get('page'))
 
@@ -76,7 +105,14 @@ def lead_list_view(request):
         'stage_filter': stage_filter,
         'source_filter': source_filter,
         'assigned_filter': assigned_filter,
+        'tier_filter': tier_filter,
+        'is_stale_filter': is_stale_filter,
+        'stale_count': stale_count,
+        'stale_days': stale_days,
         'total_count': total_count,
+        'ready_count': ready_count,
+        'interested_count': interested_count,
+        'inquiry_count': inquiry_count,
         'agents': agents,
         'is_manager': is_manager,
     }
@@ -93,6 +129,12 @@ def lead_create_view(request):
             lead.created_by = request.user
             lead.is_active = True
             lead.save()
+            
+            # Auto-assign if not assigned
+            if not lead.assigned_to:
+                from .distribution import auto_assign_lead
+                auto_assign_lead(lead)
+            
             # Record initial stage
             LeadStageHistory.objects.create(
                 lead=lead,
@@ -130,6 +172,22 @@ def lead_detail_view(request, pk):
     invoices = Invoice.objects.filter(lead=lead).select_related(
         'unit', 'unit__project', 'payment_plan'
     ).order_by('-created_at')
+    
+    audit_logs = lead.audit_logs.select_related('user').order_by('-created_at')[:30]
+
+    from django.contrib.auth.models import User
+    is_manager = has_role(request.user, ['admin', 'sales_manager'])
+    agents = User.objects.filter(is_active=True).order_by('first_name') if is_manager else []
+
+    from apps.activities.models import WhatsAppTemplate
+    from apps.activities.seed_templates import seed_default_whatsapp_templates
+    from apps.projects.models import Project, Unit
+    seed_default_whatsapp_templates()
+
+    whatsapp_templates = WhatsAppTemplate.objects.filter(is_active=True).order_by('order', 'title')
+    all_projects = Project.objects.filter(is_active=True).order_by('name')
+    all_units = Unit.objects.filter(is_active=True).select_related('project')[:100]
+    client_requests = lead.requests.select_related('status', 'preferred_unit_type', 'preferred_project', 'selected_unit').order_by('-created_at')
 
     context = {
         'lead': lead,
@@ -139,6 +197,13 @@ def lead_detail_view(request, pk):
         'suggestions': suggestions,
         'activity_types': activity_types,
         'invoices': invoices,
+        'client_requests': client_requests,
+        'audit_logs': audit_logs,
+        'agents': agents,
+        'is_manager': is_manager,
+        'whatsapp_templates': whatsapp_templates,
+        'all_projects': all_projects,
+        'all_units': all_units,
     }
     return render(request, 'leads/lead_detail.html', context)
 
@@ -148,11 +213,16 @@ def lead_update_view(request, pk):
     """تعديل بيانات العميل"""
     lead = get_object_or_404(_get_lead_queryset(request.user), pk=pk)
     old_stage = lead.current_stage
+    
+    # Store old values for audit
+    from django.forms.models import model_to_dict
+    old_values = model_to_dict(lead)
 
     if request.method == 'POST':
         form = LeadForm(request.POST, instance=lead)
         if form.is_valid():
             lead = form.save()
+            
             # Track stage change
             if lead.current_stage != old_stage:
                 LeadStageHistory.objects.create(
@@ -161,6 +231,24 @@ def lead_update_view(request, pk):
                     to_stage=lead.current_stage,
                     changed_by=request.user,
                 )
+                
+            # Track general changes
+            new_values = model_to_dict(lead)
+            changes = []
+            for field, new_val in new_values.items():
+                old_val = old_values.get(field)
+                if old_val != new_val and field not in ['updated_at', 'current_stage']:
+                    changes.append(f"{field}: '{old_val}' -> '{new_val}'")
+                    
+            if changes:
+                import json
+                LeadAuditLog.objects.create(
+                    lead=lead,
+                    user=request.user,
+                    action='تحديث بيانات العميل',
+                    changes=json.dumps(changes, ensure_ascii=False)
+                )
+
             messages.success(request, 'تم تحديث بيانات العميل بنجاح.')
             return redirect('lead_detail', pk=lead.pk)
     else:
@@ -200,10 +288,16 @@ def pipeline_view(request):
             Q(email__icontains=search_filter)
         )
 
+    # Overall KPIs for the pipeline
+    total_pipeline_leads = leads.count()
+    new_leads_count = leads.filter(current_stage__is_default=True).count()
+    active_negotiations_count = leads.filter(current_stage__is_won=False, current_stage__is_lost=False, current_stage__is_default=False).count()
+    won_deals_count = leads.filter(current_stage__is_won=True).count()
+
     # Build stage columns with lead counts
     pipeline_data = []
     for stage in stages:
-        stage_leads = leads.filter(current_stage=stage)
+        stage_leads = leads.filter(current_stage=stage).select_related('current_stage', 'source', 'assigned_to')
         pipeline_data.append({
             'stage': stage,
             'leads': stage_leads[:50],
@@ -219,7 +313,7 @@ def pipeline_view(request):
     agents = User.objects.filter(is_active=True).order_by('first_name') if is_manager else []
 
     # For list view — paginated all leads
-    all_leads_qs = leads.order_by('current_stage__order', '-created_at')
+    all_leads_qs = leads.select_related('current_stage', 'source', 'assigned_to').order_by('current_stage__order', '-created_at')
     paginator = Paginator(all_leads_qs, 50)
     page_obj = paginator.get_page(request.GET.get('page'))
 
@@ -240,6 +334,10 @@ def pipeline_view(request):
         'agent_filter': agent_filter,
         'source_filter': source_filter,
         'search_filter': search_filter,
+        'total_pipeline_leads': total_pipeline_leads,
+        'new_leads_count': new_leads_count,
+        'active_negotiations_count': active_negotiations_count,
+        'won_deals_count': won_deals_count,
     }
     return render(request, 'pipeline/kanban.html', context)
 
@@ -500,16 +598,37 @@ def assign_lead_view(request, pk):
     from django.contrib.auth.models import User
     agent_id = request.POST.get('agent_id')
 
+    old_agent_name = lead.assigned_to.get_full_name() if lead.assigned_to else "غير مُعيّن"
+
     if agent_id:
         agent = get_object_or_404(User, pk=agent_id, is_active=True)
         lead.assigned_to = agent
         lead.save(update_fields=['assigned_to', 'updated_at'])
+        
+        import json
+        LeadAuditLog.objects.create(
+            lead=lead,
+            user=request.user,
+            action='تغيير البائع المسؤول',
+            changes=json.dumps([f"البائع المسؤول: '{old_agent_name}' -> '{agent.get_full_name()}'"], ensure_ascii=False)
+        )
+        
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
             return JsonResponse({'status': 'ok', 'agent_name': agent.get_full_name()})
         messages.success(request, f'تم تعيين {lead.full_name} للبائع {agent.get_full_name()}.')
     else:
         lead.assigned_to = None
         lead.save(update_fields=['assigned_to', 'updated_at'])
+        
+        import json
+        if old_agent_name != "غير مُعيّن":
+            LeadAuditLog.objects.create(
+                lead=lead,
+                user=request.user,
+                action='إزالة تعيين البائع',
+                changes=json.dumps([f"إزالة البائع المسؤول: '{old_agent_name}' -> 'غير مُعيّن'"], ensure_ascii=False)
+            )
+
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
             return JsonResponse({'status': 'ok', 'agent_name': ''})
         messages.success(request, f'تم إزالة البائع من {lead.full_name}.')
@@ -522,10 +641,7 @@ def assign_lead_view(request, pk):
 @login_required
 def lead_detail_api(request, pk):
     """Return lead details as JSON for kanban popup."""
-    lead = get_object_or_404(Lead.objects.select_related(
-        'assigned_to', 'current_stage', 'source',
-        'preferred_project', 'preferred_unit_type',
-    ), pk=pk)
+    lead = get_object_or_404(_get_lead_queryset(request.user), pk=pk)
 
     activities = list(lead.activities.order_by('-scheduled_at')[:5].values(
         'id', 'title', 'activity_type', 'scheduled_at', 'is_completed',
@@ -558,7 +674,78 @@ def lead_detail_api(request, pk):
         'created_at': lead.created_at.strftime('%Y/%m/%d'),
         'activities': activities,
         'invoices': invoices,
+        'score': lead.score,
+        'score_tier': lead.score_tier,
+        'score_tier_ar': lead.score_tier_display_ar,
     }
     return JsonResponse(data)
+
+
+@login_required
+@require_POST
+def lead_recalculate_score_view(request, pk):
+    """AJAX / POST: Recalculate lead quality score."""
+    from .scoring import calculate_lead_score
+    lead = get_object_or_404(_get_lead_queryset(request.user), pk=pk)
+    score, tier, breakdown = calculate_lead_score(lead, save=True)
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return JsonResponse({
+            'status': 'ok',
+            'score': score,
+            'tier': tier,
+            'tier_ar': lead.score_tier_display_ar,
+            'badge_color': lead.score_badge_color,
+            'badge_icon': lead.score_badge_icon,
+            'breakdown': breakdown,
+        })
+    messages.success(request, f'تم تحديث تقييم العميل بنجاح ({lead.score_tier_display_ar} - {score} نقطة).')
+    return redirect('lead_detail', pk=pk)
+
+
+# ─── API: Fast Asynchronous Lead Search ───────────────────────────────────────
+
+@login_required
+def api_lead_search(request):
+    """
+    Fast asynchronous autocomplete API for searching leads.
+    Searches across full_name, phone, phone_alt, national_id, email.
+    Supports ?q=term&limit=15
+    """
+    q = request.GET.get('q', '').strip()
+    limit = min(int(request.GET.get('limit', 15)), 50)
+
+    qs = _get_lead_queryset(request.user).filter(is_active=True)
+
+    if q:
+        qs = qs.filter(
+            Q(full_name__icontains=q) |
+            Q(phone__icontains=q) |
+            Q(phone_alt__icontains=q) |
+            Q(national_id__icontains=q) |
+            Q(email__icontains=q)
+        )
+    else:
+        qs = qs.order_by('-created_at')
+
+    leads = qs[:limit]
+    results = []
+    for l in leads:
+        stage_name = l.current_stage.name_ar if l.current_stage else ''
+        stage_color = l.current_stage.color if l.current_stage else '#64748b'
+        phone_display = l.phone or l.phone_alt or ''
+        results.append({
+            'id': l.pk,
+            'full_name': l.full_name,
+            'phone': phone_display,
+            'email': l.email or '',
+            'national_id': l.national_id or '',
+            'stage': stage_name,
+            'stage_color': stage_color,
+            'score_tier': l.score_tier,
+            'text': f"{l.full_name} ({phone_display})" if phone_display else l.full_name,
+        })
+
+    return JsonResponse({'results': results, 'count': len(results)})
+
 
 

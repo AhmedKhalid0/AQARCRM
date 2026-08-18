@@ -12,67 +12,83 @@ from django.db.models import Q, Sum
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 from django.utils import timezone
+from django.urls import reverse
 
 from .models import (
     Invoice, Installment, InstallmentPayment, PaymentPlanTemplate,
-    Payment, PaymentStatus,
+    Payment, PaymentStatus, ContractAttachment, InvoiceLog,
 )
 from .forms import (
     InvoiceCreateForm, RecordPaymentForm, CashSettlementForm,
     TransferInvoiceForm, PaymentForm,
 )
+from .filters import InvoiceFilter
 from apps.projects.models import Unit, UnitStatus
 
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
 
 def _get_invoice_queryset(user):
+    """Helper: Get invoices/contracts filtered by user role.
+    Managers/Admins see all contracts.
+    Sales agents see contracts for their leads or created by them.
+    """
     qs = Invoice.objects.select_related(
         'lead', 'unit', 'unit__project', 'unit__unit_type', 'unit__status',
         'payment_plan', 'created_by', 'original_lead',
     )
+    if not hasattr(user, 'profile'):
+        return qs.filter(Q(lead__assigned_to=user) | Q(created_by=user))
     if getattr(user.profile, 'is_manager', False) or getattr(user.profile, 'is_admin', False):
         return qs
-    return qs.filter(lead__assigned_to=user)
+    return qs.filter(Q(lead__assigned_to=user) | Q(lead__created_by=user) | Q(created_by=user))
 
 
 # ─── Invoice List ─────────────────────────────────────────────────────────────
 
 @login_required
 def invoice_list_view(request):
-    invoices = _get_invoice_queryset(request.user)
+    base_qs = _get_invoice_queryset(request.user)
 
-    # Filters
-    status_filter = request.GET.get('status', '')
-    if status_filter:
-        invoices = invoices.filter(status=status_filter)
+    # Apply filters
+    invoice_filter = InvoiceFilter(request.GET, queryset=base_qs)
+    invoices = invoice_filter.qs
 
-    search = request.GET.get('search', '')
-    if search:
-        invoices = invoices.filter(
-            Q(lead__full_name__icontains=search) |
-            Q(invoice_number__icontains=search) |
-            Q(unit__unit_number__icontains=search)
-        )
-
-    # KPIs
-    all_invoices = _get_invoice_queryset(request.user).exclude(status='cancelled')
-    total_collected = all_invoices.aggregate(t=Sum('paid_amount'))['t'] or 0
-    total_remaining = (all_invoices.aggregate(t=Sum('total_amount'))['t'] or 0) - total_collected
+    # KPIs (Exclude cancelled/draft from KPIs to give real financial insight)
+    kpi_qs = invoices.exclude(status__in=['cancelled', 'draft'])
+    
+    total_value = kpi_qs.aggregate(t=Sum('total_amount'))['t'] or 0
+    total_collected = kpi_qs.aggregate(t=Sum('paid_amount'))['t'] or 0
+    total_remaining = total_value - total_collected
 
     today = timezone.now().date()
+    
+    # Overdue
     overdue_installments = Installment.objects.filter(
-        invoice__in=all_invoices.filter(status='active'),
+        invoice__in=kpi_qs.filter(status='active'),
         status__in=['pending', 'partial'],
         due_date__lt=today,
     )
-    total_overdue = overdue_installments.aggregate(
-        t=Sum('amount')
-    )['t'] or 0
-    total_overdue_paid = overdue_installments.aggregate(
-        t=Sum('paid_amount')
-    )['t'] or 0
+    total_overdue = overdue_installments.aggregate(t=Sum('amount'))['t'] or 0
+    total_overdue_paid = overdue_installments.aggregate(t=Sum('paid_amount'))['t'] or 0
     total_overdue = total_overdue - total_overdue_paid
+
+    # Expected this month
+    first_day_of_month = today.replace(day=1)
+    if today.month == 12:
+        last_day_of_month = today.replace(day=31)
+    else:
+        last_day_of_month = today.replace(month=today.month+1, day=1) - timedelta(days=1)
+
+    expected_installments = Installment.objects.filter(
+        invoice__in=kpi_qs.filter(status='active'),
+        status__in=['pending', 'partial'],
+        due_date__gte=first_day_of_month,
+        due_date__lte=last_day_of_month,
+    )
+    expected_amount = expected_installments.aggregate(t=Sum('amount'))['t'] or 0
+    expected_paid = expected_installments.aggregate(t=Sum('paid_amount'))['t'] or 0
+    expected_this_month = expected_amount - expected_paid
 
     paginator = Paginator(invoices, 25)
     page_obj = paginator.get_page(request.GET.get('page'))
@@ -80,12 +96,12 @@ def invoice_list_view(request):
     context = {
         'invoices': page_obj,
         'page_obj': page_obj,
-        'status_filter': status_filter,
-        'search': search,
+        'filter': invoice_filter,
+        'total_value': total_value,
         'total_collected': total_collected,
         'total_remaining': total_remaining,
         'total_overdue': total_overdue,
-        'status_choices': Invoice._meta.get_field('status').choices,
+        'expected_this_month': expected_this_month,
     }
     return render(request, 'payments/invoice_list.html', context)
 
@@ -97,17 +113,42 @@ def invoice_detail_view(request, pk):
     invoice = get_object_or_404(_get_invoice_queryset(request.user), pk=pk)
     installments = invoice.installments.all().prefetch_related('payment_records')
 
+    # Get payments history
+    payments = InstallmentPayment.objects.filter(installment__invoice=invoice).select_related(
+        'installment', 'created_by'
+    ).order_by('-payment_date', '-created_at')
+
     # Payment form for modal
     pay_form = RecordPaymentForm()
     transfer_form = TransferInvoiceForm()
     settlement_form = CashSettlementForm(initial={'payment_date': timezone.now().date()})
 
+    from django.core.signing import Signer
+    signer = Signer()
+    public_token = signer.sign(invoice.pk)
+
+    from apps.settings_app.models import SystemSettings
+    settings = SystemSettings.get_settings()
+    reminder_days = settings.installment_reminder_days
+    reminder_threshold = timezone.now().date() + timezone.timedelta(days=reminder_days)
+    
+    total_overdue = sum(inst.total_remaining for inst in installments if inst.is_overdue or inst.status == 'overdue')
+
     context = {
         'invoice': invoice,
         'installments': installments,
+        'payments': payments,
         'pay_form': pay_form,
         'transfer_form': transfer_form,
         'settlement_form': settlement_form,
+        'public_token': public_token,
+        'reminder_threshold': reminder_threshold,
+        'total_overdue': total_overdue,
+        'whatsapp_contract_message': settings.whatsapp_contract_message,
+        'whatsapp_reminder_message': settings.whatsapp_reminder_message,
+        'whatsapp_partial_payment_message': settings.whatsapp_partial_payment_message,
+        'whatsapp_installment_paid_message': settings.whatsapp_installment_paid_message,
+        'today': timezone.now().date(),
     }
     return render(request, 'payments/invoice_detail.html', context)
 
@@ -124,7 +165,7 @@ def invoice_create_view(request):
             invoice = form.save(commit=False)
             invoice.invoice_number = Invoice.generate_invoice_number()
             invoice.total_amount = form.cleaned_data['total_amount']
-            invoice.status = 'active'
+            invoice.status = form.cleaned_data.get('status', 'draft')
             invoice.created_by = request.user
 
             # Save markup & interest from POST (populated from calculator)
@@ -137,16 +178,37 @@ def invoice_create_view(request):
             # Generate installments
             if payment_method_choice == 'cash':
                 _create_cash_installment(invoice)
-            elif payment_method_choice == 'template' and invoice.payment_plan:
-                _create_template_installments(invoice)
-            else:
-                # Manual — installments added via separate form/AJAX
+            elif payment_method_choice in ['template', 'manual']:
                 _create_manual_installments(request, invoice)
+                # Auto-calculate interest based on sum of installments
+                total_installments = sum(Decimal(amt) for amt in request.POST.getlist('inst_amount[]') if amt)
+                if total_installments > invoice.total_amount:
+                    invoice.interest_amount = total_installments - invoice.total_amount
+                    invoice.save(update_fields=['interest_amount', 'updated_at'])
 
-            # Update unit status to Reserved/Sold
-            _mark_unit_sold(invoice.unit)
+            # Update unit status to Reserved/Sold only if not Draft
+            if invoice.status != 'draft':
+                _mark_unit_sold(invoice.unit)
 
-            messages.success(request, f'تم إنشاء الفاتورة {invoice.invoice_number} بنجاح.')
+            # Auto-link and close client request if converted from ClientRequest
+            client_request_id = request.POST.get('client_request_id')
+            if client_request_id:
+                from apps.client_requests.models import ClientRequest
+                from apps.client_requests.services import close_request_won
+                try:
+                    client_req = ClientRequest.objects.get(pk=client_request_id)
+                    close_request_won(client_req, invoice.unit, request.user, invoice=invoice, notes=f"تم إنشاء العقد رقم {invoice.invoice_number}")
+                except ClientRequest.DoesNotExist:
+                    pass
+
+            InvoiceLog.objects.create(
+                invoice=invoice,
+                action='creation',
+                description='تم إنشاء العقد وبناء جدول الأقساط.',
+                created_by=request.user
+            )
+
+            messages.success(request, f'تم إنشاء العقد {invoice.invoice_number} بنجاح.')
             return redirect('invoice_detail', pk=invoice.pk)
     else:
         initial = {}
@@ -168,7 +230,8 @@ def invoice_create_view(request):
         if plan_id:
             initial['payment_plan'] = plan_id
         if price:
-            initial['unit_price'] = price
+            # Remove commas from formatted price
+            initial['unit_price'] = price.replace(',', '')
         if discount:
             initial['discount_value'] = discount
         if discount_type:
@@ -181,11 +244,13 @@ def invoice_create_view(request):
         PaymentPlanTemplate.objects.filter(is_active=True).values(
             'id', 'project_id', 'name_ar', 'down_payment_type',
             'down_payment_value', 'num_installments', 'installment_interval_months',
+            'interest_type', 'interest_rate',
         )
     )
     # Convert Decimal to float for JSON
     for t in templates:
         t['down_payment_value'] = float(t['down_payment_value'])
+        t['interest_rate'] = float(t['interest_rate'] or 0)
 
     context = {
         'form': form,
@@ -211,8 +276,18 @@ def _create_template_installments(invoice):
     plan = invoice.payment_plan
     total = int(invoice.total_amount)
 
+    # Use the model's centralized calculation logic
+    # Temporarily override the rate if the invoice has a custom rate
+    plan.interest_rate = invoice.interest_rate or plan.interest_rate or Decimal('0')
+    calc = plan.calculate_with_interest(total)
+    
+    down_amount = calc['down_payment']
+    interest_amount = calc['interest_amount']
+    # calc['total_with_interest'] represents the total of all installments (remaining + interest)
+    total_with_interest = calc['total_with_interest'] 
+    installment_amount = calc['installment_amount']
+
     # Down payment
-    down_amount = int(plan.calculate_down_payment(total))
     Installment.objects.create(
         invoice=invoice,
         installment_number=0,
@@ -221,23 +296,9 @@ def _create_template_installments(invoice):
         due_date=timezone.now().date(),
     )
 
-    # Remaining after down payment
-    remaining = total - down_amount
-
-    # Calculate Simple Interest
-    interest_rate = invoice.interest_rate or plan.interest_rate or Decimal('0')
-    total_months = plan.num_installments * plan.installment_interval_months
-    interest_amount = int(
-        remaining * interest_rate / Decimal('100') * Decimal(total_months) / Decimal('12')
-    )
-    total_with_interest = remaining + interest_amount
-
     # Save interest on invoice
     invoice.interest_amount = interest_amount
     invoice.save(update_fields=['interest_amount', 'updated_at'])
-
-    # Installment amount
-    installment_amount = int(total_with_interest / plan.num_installments) if plan.num_installments > 0 else total_with_interest
 
     for i in range(1, plan.num_installments + 1):
         due = timezone.now().date() + relativedelta(months=plan.installment_interval_months * i)
@@ -314,6 +375,13 @@ def record_payment_view(request, installment_pk):
         # Recalculate invoice totals
         installment.invoice.recalculate_paid()
 
+        InvoiceLog.objects.create(
+            invoice=installment.invoice,
+            action='payment',
+            description=f'تم تحصيل دفعة بقيمة {payment.amount} ج.م للقسط "{installment.label}".',
+            created_by=request.user
+        )
+
         messages.success(request, f'تم تسجيل دفعة {payment.amount} بنجاح.')
     else:
         messages.error(request, 'خطأ في البيانات المدخلة.')
@@ -322,52 +390,84 @@ def record_payment_view(request, installment_pk):
 
 
 # ─── Cash Settlement ──────────────────────────────────────────────────────────
+from django.db import transaction
 
 @login_required
 @require_POST
+@transaction.atomic
 def cash_settlement_view(request, pk):
     invoice = get_object_or_404(_get_invoice_queryset(request.user), pk=pk)
     form = CashSettlementForm(request.POST)
 
     if form.is_valid():
         remaining_installments = invoice.installments.filter(status__in=['pending', 'partial', 'overdue'])
-        total_remaining = sum(inst.remaining for inst in remaining_installments)
+        total_remaining = sum(inst.total_remaining for inst in remaining_installments)
 
         # Apply discount
         discount_type = form.cleaned_data['discount_type']
         discount_value = form.cleaned_data['discount_value']
+        
         if discount_type == 'percentage':
-            settlement_amount = total_remaining * (1 - discount_value / Decimal('100'))
+            discount_amount = total_remaining * (discount_value / Decimal('100'))
         else:
-            settlement_amount = total_remaining - discount_value
+            discount_amount = discount_value
 
+        settlement_amount = total_remaining - discount_amount
         if settlement_amount < 0:
             settlement_amount = Decimal('0')
+            discount_amount = total_remaining
 
-        # Mark all remaining installments as paid
         payment_date = form.cleaned_data['payment_date']
         payment_method = form.cleaned_data['payment_method']
         receipt = form.cleaned_data.get('receipt_number', '')
         notes = form.cleaned_data.get('notes', '')
 
+        # 1. Cancel remaining installments
         for inst in remaining_installments:
-            pay_amount = inst.remaining
-            InstallmentPayment.objects.create(
-                installment=inst,
-                amount=pay_amount,
-                payment_method=payment_method,
-                payment_date=payment_date,
-                receipt_number=receipt,
-                notes=f'تسوية كاش — خصم {discount_value}{"%" if discount_type == "percentage" else " ج.م"}. {notes}',
-                created_by=request.user,
-            )
-            inst.paid_amount = inst.amount
-            inst.status = 'paid'
-            inst.paid_date = payment_date
-            inst.save()
+            inst.status = 'cancelled'
+            inst.save(update_fields=['status'])
 
+        # 2. Update Invoice totals with the discount
+        invoice.settlement_discount += discount_amount
+        invoice.total_amount -= discount_amount
+        invoice.save(update_fields=['settlement_discount', 'total_amount'])
+
+        # 3. Create a single new installment for the settlement and pay it
+        from .models import Installment, InstallmentPayment
+        settlement_inst = Installment.objects.create(
+            invoice=invoice,
+            installment_number=999,
+            label='تسوية مبكرة',
+            amount=settlement_amount,
+            due_date=payment_date,
+            status='paid',
+            paid_amount=settlement_amount,
+            paid_date=payment_date
+        )
+
+        InstallmentPayment.objects.create(
+            installment=settlement_inst,
+            amount=settlement_amount,
+            payment_method=payment_method,
+            payment_date=payment_date,
+            receipt_number=receipt,
+            notes=f'تسوية كاش — خصم {discount_value}{"%" if discount_type == "percentage" else " ج.م"}. {notes}',
+            created_by=request.user,
+        )
+
+        # 4. Recalculate invoice
         invoice.recalculate_paid()
+
+        InvoiceLog.objects.create(
+            invoice=invoice,
+            action='cash_settlement',
+            description=f'تم عمل تسوية نقدية شاملة وإلغاء الأقساط المتبقية. الخصم: {discount_value}{"%" if discount_type == "percentage" else " ج.م"}. مبلغ التسوية المدفوع: {settlement_amount} ج.م.',
+            created_by=request.user
+        )
+
         messages.success(request, f'تمت التسوية الكاش بنجاح. المبلغ المدفوع: {settlement_amount}')
+    else:
+        messages.error(request, 'بيانات التسوية الكاش غير صحيحة أو ناقصة. الرجاء التأكد من جميع الحقول.')
 
     return redirect('invoice_detail', pk=invoice.pk)
 
@@ -380,14 +480,6 @@ def cancel_invoice_view(request, pk):
     invoice = get_object_or_404(_get_invoice_queryset(request.user), pk=pk)
     reason = request.POST.get('cancellation_reason', '')
 
-    if not reason:
-        messages.error(request, 'يجب إدخال سبب الإلغاء.')
-        return redirect('invoice_detail', pk=invoice.pk)
-
-    if invoice.status == 'completed':
-        messages.error(request, 'لا يمكن إلغاء فاتورة مكتملة. يجب عمل استرداد أولاً.')
-        return redirect('invoice_detail', pk=invoice.pk)
-
     invoice.status = 'cancelled'
     invoice.cancellation_reason = reason
     invoice.save(update_fields=['status', 'cancellation_reason', 'updated_at'])
@@ -398,7 +490,7 @@ def cancel_invoice_view(request, pk):
         invoice.unit.status = available_status
         invoice.unit.save(update_fields=['status', 'updated_at'])
 
-    messages.success(request, f'تم إلغاء الفاتورة {invoice.invoice_number} وإرجاع الوحدة للبيع.')
+    messages.success(request, f'تم إلغاء العقد {invoice.invoice_number} وإرجاع الوحدة للبيع.')
     return redirect('invoice_list')
 
 
@@ -431,7 +523,7 @@ def transfer_invoice_view(request, pk):
             paid_amount=invoice.paid_amount,
             payment_plan=invoice.payment_plan,
             status='active',
-            notes=f'تنازل من الفاتورة {invoice.invoice_number}. {notes}',
+            notes=f'تنازل من العقد {invoice.invoice_number}. {notes}',
             created_by=request.user,
         )
 
@@ -450,8 +542,8 @@ def transfer_invoice_view(request, pk):
         new_invoice.recalculate_paid()
 
         messages.success(request,
-                         f'تم التنازل عن الفاتورة {invoice.invoice_number} '
-                         f'إلى {new_lead.full_name} (فاتورة جديدة: {new_invoice.invoice_number})')
+                         f'تم التنازل عن العقد {invoice.invoice_number} '
+                         f'إلى {new_lead.full_name} (عقد جديد: {new_invoice.invoice_number})')
         return redirect('invoice_detail', pk=new_invoice.pk)
 
     messages.error(request, 'خطأ في بيانات التنازل.')
@@ -462,44 +554,48 @@ def transfer_invoice_view(request, pk):
 
 @login_required
 def installment_collection_view(request):
+    from django.db.models import Sum, F
+    from decimal import Decimal
+    from .filters import InstallmentFilter
+    
     today = timezone.now().date()
+    week_end = today + timedelta(days=7)
+    
     base_qs = Installment.objects.filter(
         invoice__status='active',
-    ).select_related('invoice', 'invoice__lead', 'invoice__unit', 'invoice__unit__project')
+    ).exclude(status='cancelled').select_related('invoice', 'invoice__lead', 'invoice__unit', 'invoice__unit__project')
 
     if not (getattr(request.user.profile, 'is_manager', False) or getattr(request.user.profile, 'is_admin', False)):
         base_qs = base_qs.filter(invoice__lead__assigned_to=request.user)
 
-    # Tabs
-    tab = request.GET.get('tab', 'overdue')
-    if tab == 'overdue':
-        installments = base_qs.filter(
-            status__in=['pending', 'partial'], due_date__lt=today
-        ).order_by('due_date')
-    elif tab == 'today':
-        installments = base_qs.filter(
-            status__in=['pending', 'partial'], due_date=today
-        ).order_by('due_date')
-    elif tab == 'week':
-        week_end = today + timedelta(days=7)
-        installments = base_qs.filter(
-            status__in=['pending', 'partial'],
-            due_date__gte=today, due_date__lte=week_end
-        ).order_by('due_date')
-    elif tab == 'upcoming':
-        installments = base_qs.filter(
-            status__in=['pending', 'partial'], due_date__gt=today
-        ).order_by('due_date')
-    else:
-        installments = base_qs.filter(status__in=['pending', 'partial']).order_by('due_date')
+    # Apply Filters
+    filter_obj = InstallmentFilter(request.GET, queryset=base_qs)
+    kpi_qs = filter_obj.qs
 
-    # Counts for tabs
-    overdue_count = base_qs.filter(status__in=['pending', 'partial'], due_date__lt=today).count()
-    today_count = base_qs.filter(status__in=['pending', 'partial'], due_date=today).count()
-    week_count = base_qs.filter(
-        status__in=['pending', 'partial'],
-        due_date__gte=today, due_date__lte=today + timedelta(days=7)
-    ).count()
+    # Default sorting for UI if not filtered (unpaid first, then oldest due_date)
+    from django.db.models import Case, When, Value, BooleanField
+    installments = kpi_qs.annotate(
+        is_paid_status=Case(
+            When(status='paid', then=Value(1)),
+            default=Value(0),
+            output_field=BooleanField()
+        )
+    ).order_by('is_paid_status', 'due_date')
+
+    # KPIs Calculation
+    def get_sum(qs):
+        val = qs.aggregate(
+            total=Sum(F('amount') - F('paid_amount'))
+        )['total'] or Decimal('0')
+        return int(round(val))
+
+    total_expected = int(round(kpi_qs.aggregate(total=Sum('amount'))['total'] or 0))
+    total_paid = int(round(kpi_qs.aggregate(total=Sum('paid_amount'))['total'] or 0))
+    total_remaining = get_sum(kpi_qs.filter(status__in=['pending', 'partial']))
+    
+    overdue_amount = get_sum(kpi_qs.filter(status__in=['pending', 'partial'], due_date__lt=today))
+    due_today_amount = get_sum(kpi_qs.filter(status__in=['pending', 'partial'], due_date=today))
+    due_week_amount = get_sum(kpi_qs.filter(status__in=['pending', 'partial'], due_date__gt=today, due_date__lte=week_end))
 
     paginator = Paginator(installments, 25)
     page_obj = paginator.get_page(request.GET.get('page'))
@@ -507,13 +603,27 @@ def installment_collection_view(request):
     context = {
         'installments': page_obj,
         'page_obj': page_obj,
-        'tab': tab,
-        'overdue_count': overdue_count,
-        'today_count': today_count,
-        'week_count': week_count,
+        'filter': filter_obj,
+        'total_expected': total_expected,
+        'total_paid': total_paid,
+        'total_remaining': total_remaining,
+        'overdue_amount': overdue_amount,
+        'due_today_amount': due_today_amount,
+        'due_week_amount': due_week_amount,
         'pay_form': RecordPaymentForm(),
     }
     return render(request, 'payments/installment_collection.html', context)
+
+
+@login_required
+@require_POST
+def increment_whatsapp_reminder(request, pk):
+    """AJAX endpoint to increment whatsapp reminder count."""
+    installment = get_object_or_404(Installment, pk=pk)
+    installment.whatsapp_reminders_sent += 1
+    installment.last_reminder_date = timezone.now()
+    installment.save(update_fields=['whatsapp_reminders_sent', 'last_reminder_date'])
+    return JsonResponse({'status': 'ok', 'reminders_sent': installment.whatsapp_reminders_sent})
 
 
 # ─── API: Get payment plans for a project ─────────────────────────────────────
@@ -525,11 +635,12 @@ def api_project_plans(request, project_id):
         project_id=project_id, is_active=True
     ).values(
         'id', 'name_ar', 'down_payment_type', 'down_payment_value',
-        'num_installments', 'installment_interval_months',
+        'num_installments', 'installment_interval_months', 'interest_rate'
     )
     data = []
     for p in plans:
         p['down_payment_value'] = float(p['down_payment_value'])
+        p['interest_rate'] = float(p['interest_rate'] or 0)
         data.append(p)
     return JsonResponse({'plans': data})
 
@@ -546,10 +657,11 @@ def api_unit_info(request, unit_id):
         project=unit.project, is_active=True
     ).values(
         'id', 'name_ar', 'down_payment_type', 'down_payment_value',
-        'num_installments', 'installment_interval_months',
+        'num_installments', 'installment_interval_months', 'interest_rate'
     ))
     for p in plans:
         p['down_payment_value'] = float(p['down_payment_value'])
+        p['interest_rate'] = float(p['interest_rate'] or 0)
 
     return JsonResponse({
         'unit_price': float(unit.price),
@@ -639,10 +751,12 @@ def calculator_view(request):
         PaymentPlanTemplate.objects.filter(is_active=True).values(
             'id', 'project_id', 'name_ar', 'down_payment_type',
             'down_payment_value', 'num_installments', 'installment_interval_months',
+            'interest_rate',
         )
     )
     for t in templates:
         t['down_payment_value'] = float(t['down_payment_value'])
+        t['interest_rate'] = float(t['interest_rate'] or 0)
 
     context = {
         'projects_json': json.dumps(projects),
@@ -651,4 +765,328 @@ def calculator_view(request):
         'title': 'حاسبة الأسعار',
     }
     return render(request, 'payments/calculator.html', context)
+
+# ─── Attachments ──────────────────────────────────────────────────────────────
+
+from django.views.decorators.http import require_POST
+
+@login_required
+@require_POST
+def add_attachment_view(request, pk):
+    invoice = get_object_or_404(_get_invoice_queryset(request.user), pk=pk)
+    
+    title = request.POST.get('title')
+    file = request.FILES.get('file')
+    
+    if title and file:
+        ContractAttachment.objects.create(
+            invoice=invoice,
+            title=title,
+            file=file,
+            uploaded_by=request.user
+        )
+        messages.success(request, 'تم رفع المرفق بنجاح.')
+    else:
+        messages.error(request, 'يجب إدخال اسم المرفق واختيار ملف.')
+        
+    return redirect('invoice_detail', pk=invoice.pk)
+
+
+# ─── Public & Print Views ─────────────────────────────────────────────────────
+
+@login_required
+def invoice_print_view(request, pk):
+    invoice = get_object_or_404(_get_invoice_queryset(request.user), pk=pk)
+    installments = invoice.installments.all().order_by('due_date')
+    context = {'invoice': invoice, 'installments': installments}
+    return render(request, 'payments/invoice_print.html', context)
+
+def invoice_public_view(request, token):
+    from django.core.signing import Signer, BadSignature
+    signer = Signer()
+    try:
+        pk = signer.unsign(token)
+    except BadSignature:
+        return render(request, '404.html', {'error': 'رابط العقد غير صالح أو منتهي الصلاحية.'}, status=404)
+    
+    invoice = get_object_or_404(Invoice.objects.select_related(
+        'lead', 'unit', 'unit__project'
+    ), pk=pk)
+    installments = invoice.installments.all().order_by('due_date')
+    context = {'invoice': invoice, 'installments': installments}
+    return render(request, 'payments/invoice_public.html', context)
+
+# ─── Editing Views ────────────────────────────────────────────────────────────
+
+@login_required
+@require_POST
+def edit_invoice_status_view(request, pk):
+    invoice = get_object_or_404(_get_invoice_queryset(request.user), pk=pk)
+    from .forms import InvoiceEditStatusForm
+    form = InvoiceEditStatusForm(request.POST, instance=invoice)
+    if form.is_valid():
+        old_status = invoice.status
+        new_status = form.cleaned_data['status']
+        form.save()
+        
+        # If status changed from draft to active, reserve unit
+        if old_status == 'draft' and new_status == 'active':
+            _mark_unit_sold(invoice.unit)
+            
+        messages.success(request, 'تم تحديث حالة العقد بنجاح.')
+    else:
+        messages.error(request, 'فشل تحديث حالة العقد.')
+    return redirect('invoice_detail', pk=invoice.pk)
+
+
+@login_required
+def edit_installments_view(request, pk):
+    if not (getattr(request.user.profile, 'is_manager', False) or getattr(request.user.profile, 'is_admin', False)):
+        from django.http import HttpResponseForbidden
+        return HttpResponseForbidden("غير مصرح لك بتعديل جدول الأقساط.")
+
+    invoice = get_object_or_404(_get_invoice_queryset(request.user), pk=pk)
+    from .forms import InstallmentFormSet
+    
+    if request.method == 'POST':
+        formset = InstallmentFormSet(request.POST, queryset=invoice.installments.all())
+        if formset.is_valid():
+            instances = formset.save(commit=False)
+            for instance in instances:
+                instance.invoice = invoice
+                instance.save()
+            for obj in formset.deleted_objects:
+                obj.delete()
+                
+            invoice.recalculate_paid()
+            
+            InvoiceLog.objects.create(
+                invoice=invoice,
+                action='installment_edit',
+                description='تم تعديل جدول الأقساط يدوياً (تغيير تواريخ أو قيم أو حذف/إضافة أقساط).',
+                created_by=request.user
+            )
+            
+            messages.success(request, 'تم تحديث جدول الأقساط بنجاح.')
+            return redirect('invoice_detail', pk=invoice.pk)
+    else:
+        formset = InstallmentFormSet(queryset=invoice.installments.all())
+
+    context = {
+        'invoice': invoice,
+        'formset': formset,
+    }
+    return render(request, 'payments/edit_installments.html', context)
+
+
+# ─── Automated PDF Quotations & Smart Brochures ───────────────────────────────
+
+from apps.leads.models import Lead
+from django.http import HttpResponse
+from django.template.loader import render_to_string
+from .quotation_service import (
+    calculate_quotation_data,
+    generate_quotation_token,
+    decode_quotation_token,
+    render_html_to_pdf,
+    generate_native_quotation_pdf,
+    generate_exact_html_pdf,
+)
+
+
+@login_required
+def unit_quotation_builder_view(request, unit_id):
+    """Interactive Quotation Builder: Select parameters, calculate plan, preview & export."""
+    unit = get_object_or_404(
+        Unit.objects.select_related('project', 'unit_type', 'status'),
+        pk=unit_id
+    )
+
+    lead_id = request.GET.get('lead')
+    selected_lead = None
+    if lead_id:
+        selected_lead = Lead.objects.filter(pk=lead_id).first()
+
+    payment_plans = PaymentPlanTemplate.objects.filter(project=unit.project, is_active=True)
+
+    # Initial default calculation
+    default_down_payment_pct = 10
+    default_years = 5
+    default_interval = 3
+
+    if payment_plans.exists():
+        first_plan = payment_plans.first()
+        if first_plan.down_payment_type == 'percentage':
+            default_down_payment_pct = float(first_plan.down_payment_value)
+        default_years = (first_plan.num_installments * first_plan.installment_interval_months) // 12 or 5
+        default_interval = first_plan.installment_interval_months
+
+    context = {
+        'unit': unit,
+        'selected_lead': selected_lead,
+        'payment_plans': payment_plans,
+        'default_down_payment_pct': default_down_payment_pct,
+        'default_years': default_years,
+        'default_interval': default_interval,
+        'title': f'تخصيص عرض سعر - وحدة {unit.unit_number}',
+    }
+    return render(request, 'payments/quotation_builder.html', context)
+
+
+@login_required
+def unit_quotation_sheet_view(request, unit_id):
+    """Full luxury A4 printable quotation sheet and smart brochure."""
+    unit = get_object_or_404(
+        Unit.objects.select_related('project', 'unit_type', 'status'),
+        pk=unit_id
+    )
+
+    lead_id = request.GET.get('lead')
+    lead = Lead.objects.filter(pk=lead_id).first() if lead_id else None
+
+    down_payment_pct = request.GET.get('down_payment_pct', 10)
+    years = request.GET.get('years', 5)
+    interval_months = request.GET.get('interval_months', 3)
+    discount_pct = request.GET.get('discount_pct', 0)
+    maintenance_pct = request.GET.get('maintenance_pct', 8)
+    delivery_payment_pct = request.GET.get('delivery_payment_pct', 0)
+    start_date = request.GET.get('start_date')
+    notes = request.GET.get('notes', '')
+
+    quotation = calculate_quotation_data(
+        unit=unit,
+        lead=lead,
+        down_payment_pct=down_payment_pct,
+        years=years,
+        interval_months=interval_months,
+        discount_pct=discount_pct,
+        maintenance_pct=maintenance_pct,
+        delivery_payment_pct=delivery_payment_pct,
+        start_date=start_date,
+        notes=notes,
+    )
+
+    # Generate public token
+    params = {
+        'dp': float(quotation['down_payment_pct']),
+        'y': int(quotation['years']),
+        'im': int(quotation['interval_months']),
+        'dc': float(quotation['discount_pct']),
+        'm': float(quotation['maintenance_pct']),
+        'del': float(quotation['delivery_payment_pct']),
+        'n': notes,
+    }
+    token = generate_quotation_token(unit.pk, lead.pk if lead else None, params)
+    share_url = request.build_absolute_uri(reverse('unit_quotation_public', kwargs={'token': token}))
+
+    # Prefilled WhatsApp message
+    lead_name = lead.full_name if lead else 'عزيزي العميل'
+    unit_info = f"الوحدة {unit.unit_number} بمشروع {unit.project.name}"
+    wa_msg = (
+        f"مرحباً {lead_name}، يسعدنا مشاركة عرض السعر والبروشور الخاص بـ {unit_info}:\n\n"
+        f"💰 إجمالي السعر: {int(quotation['net_price']):,} ج.م\n"
+        f"💵 المقدم ({int(quotation['down_payment_pct'])}%): {int(quotation['down_payment_amount']):,} ج.م\n"
+        f"📅 القسط ({quotation['interval_label']}): {int(quotation['installment_amount']):,} ج.م لمدة {quotation['years']} سنوات\n\n"
+        f"📄 تفاصيل وجدول السداد الكامل عبر الرابط:\n{share_url}"
+    )
+
+    context = {
+        'quotation': quotation,
+        'unit': unit,
+        'lead': lead,
+        'share_url': share_url,
+        'whatsapp_message': wa_msg,
+        'is_public': False,
+        'agent': request.user,
+    }
+    return render(request, 'payments/quotation_sheet.html', context)
+
+
+@login_required
+def unit_quotation_pdf_download_view(request, unit_id):
+    """Generates and downloads binary PDF of the quotation sheet."""
+    unit = get_object_or_404(
+        Unit.objects.select_related('project', 'unit_type', 'status'),
+        pk=unit_id
+    )
+
+    lead_id = request.GET.get('lead')
+    lead = Lead.objects.filter(pk=lead_id).first() if lead_id else None
+
+    down_payment_pct = request.GET.get('down_payment_pct', 10)
+    years = request.GET.get('years', 5)
+    interval_months = request.GET.get('interval_months', 3)
+    discount_pct = request.GET.get('discount_pct', 0)
+    maintenance_pct = request.GET.get('maintenance_pct', 8)
+    delivery_payment_pct = request.GET.get('delivery_payment_pct', 0)
+    start_date = request.GET.get('start_date')
+    notes = request.GET.get('notes', '')
+
+    quotation = calculate_quotation_data(
+        unit=unit,
+        lead=lead,
+        down_payment_pct=down_payment_pct,
+        years=years,
+        interval_months=interval_months,
+        discount_pct=discount_pct,
+        maintenance_pct=maintenance_pct,
+        delivery_payment_pct=delivery_payment_pct,
+        start_date=start_date,
+        notes=notes,
+    )
+
+    try:
+        pdf_bytes = generate_exact_html_pdf(quotation, unit, lead=lead, agent=request.user, request=request)
+    except Exception:
+        pdf_bytes = generate_native_quotation_pdf(quotation, lead=lead, agent=request.user)
+
+    if not pdf_bytes:
+        # Fallback: redirect to printable HTML view
+        messages.warning(request, 'يمكنك استخدام خيار الطباعة المباشرة من المتصفح لحفظ الملف كـ PDF.')
+        return redirect(f'/payments/quotations/{unit.pk}/sheet/?' + request.GET.urlencode())
+
+    response = HttpResponse(pdf_bytes, content_type='application/pdf')
+    filename = f"Quotation-{unit.project.name}-{unit.unit_number}.pdf".replace(' ', '_')
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
+
+
+def unit_quotation_public_view(request, token):
+    """Public tokenized view for clients & external brokers without login."""
+    data = decode_quotation_token(token)
+    if not data:
+        return render(request, '404.html', {'error': 'رابط عرض السعر غير صالح أو منتهي الصلاحية.'}, status=404)
+
+    unit = get_object_or_404(
+        Unit.objects.select_related('project', 'unit_type', 'status'),
+        pk=data.get('u')
+    )
+
+    lead_id = data.get('l')
+    lead = Lead.objects.filter(pk=lead_id).first() if lead_id else None
+    params = data.get('p', {})
+
+    quotation = calculate_quotation_data(
+        unit=unit,
+        lead=lead,
+        down_payment_pct=params.get('dp', 10),
+        years=params.get('y', 5),
+        interval_months=params.get('im', 3),
+        discount_pct=params.get('dc', 0),
+        maintenance_pct=params.get('m', 8),
+        delivery_payment_pct=params.get('del', 0),
+        notes=params.get('n', ''),
+    )
+
+    context = {
+        'quotation': quotation,
+        'unit': unit,
+        'lead': lead,
+        'agent': None,
+        'is_public': True,
+        'share_url': request.build_absolute_uri(),
+        'whatsapp_message': '',
+    }
+    return render(request, 'payments/quotation_sheet.html', context)
+
 

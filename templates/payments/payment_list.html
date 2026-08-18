@@ -27,6 +27,9 @@
                 <option value="overdue" {% if status_filter == 'overdue' %}selected{% endif %}>متأخر</option>
                 <option value="cancelled" {% if status_filter == 'cancelled' %}selected{% endif %}>ملغي</option>
             </select>
+            {% if request.GET %}
+            <a href="?" class="btn btn-sm btn-light border" title="إلغاء الفلاتر"><i class="bi bi-x-lg text-danger"></i></a>
+            {% endif %}
         </form>
     </div>
     <div class="card-body p-0">

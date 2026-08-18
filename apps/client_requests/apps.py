@@ -7,5 +7,6 @@ class ClientRequestsConfig(AppConfig):
 
     def ready(self):
         from auditlog.registry import auditlog
-        from .models import ClientRequest
+        from .models import ClientRequest, RequestUnitProposal
         auditlog.register(ClientRequest)
+        auditlog.register(RequestUnitProposal)

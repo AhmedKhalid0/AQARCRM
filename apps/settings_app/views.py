@@ -9,10 +9,12 @@ from .models import SystemSettings, DynamicChoice, DynamicChoiceOption
 from .forms import (
     SystemSettingsForm, StageForm, UnitTypeForm, UnitStatusForm,
     LeadSourceForm, PaymentPlanTemplateForm, RequestStatusForm,
+    WhatsAppSettingsForm, LeadDistributionSettingsForm
 )
 from apps.pipeline.models import Stage
 from apps.projects.models import UnitType, UnitStatus
-from apps.leads.models import LeadSource
+from apps.leads.models import Lead, LeadSource
+from apps.leads.distribution import distribute_unassigned_leads
 from apps.payments.models import PaymentPlanTemplate, PaymentStatus, PaymentType
 from apps.client_requests.models import RequestStatus
 from .backup import create_backup, restore_backup, get_backup_list, delete_backup
@@ -35,10 +37,16 @@ def _admin_required(view_func):
 def settings_dashboard_view(request):
     sys_settings = SystemSettings.get_settings()
     settings_form = SystemSettingsForm(instance=sys_settings)
+    distribution_form = LeadDistributionSettingsForm(instance=sys_settings)
+    whatsapp_form = WhatsAppSettingsForm(instance=sys_settings)
+    unassigned_leads_count = Lead.objects.filter(is_active=True, assigned_to__isnull=True).count()
 
     context = {
         'sys_settings': sys_settings,
         'settings_form': settings_form,
+        'distribution_form': distribution_form,
+        'whatsapp_form': whatsapp_form,
+        'unassigned_leads_count': unassigned_leads_count,
         'stages': Stage.objects.all().order_by('order'),
         'unit_types': UnitType.objects.all().order_by('id'),
         'unit_statuses': UnitStatus.objects.all().order_by('order'),
@@ -71,6 +79,49 @@ def save_system_settings_view(request):
         messages.success(request, 'تم حفظ إعدادات النظام بنجاح.')
     else:
         messages.error(request, 'خطأ في حفظ الإعدادات.')
+    return redirect('settings_dashboard')
+
+
+@_admin_required
+def save_distribution_settings_view(request):
+    """Save automated lead distribution rules & strategy."""
+    if request.method != 'POST':
+        return redirect('settings_dashboard')
+
+    sys_settings = SystemSettings.get_settings()
+    form = LeadDistributionSettingsForm(request.POST, instance=sys_settings)
+    if form.is_valid():
+        form.save()
+        messages.success(request, 'تم حفظ قواعد واستراتيجية توزيع العملاء بنجاح.')
+    else:
+        messages.error(request, 'خطأ في حفظ إعدادات التوزيع.')
+    return redirect('settings_dashboard')
+
+
+@_admin_required
+@require_POST
+def distribute_unassigned_leads_view(request):
+    """Trigger 1-click automated distribution of all unassigned leads."""
+    count = distribute_unassigned_leads()
+    if count > 0:
+        messages.success(request, f'تم توزيع {count} عميل غير مُعيّن آلياً على البائعين بنجاح.')
+    else:
+        messages.info(request, 'لا يوجد عملاء غير مُعيّنين لتوزيعهم حالياً.')
+    return redirect('settings_dashboard')
+
+
+@_admin_required
+def save_whatsapp_settings_view(request):
+    if request.method != 'POST':
+        return redirect('settings_dashboard')
+
+    sys_settings = SystemSettings.get_settings()
+    form = WhatsAppSettingsForm(request.POST, instance=sys_settings)
+    if form.is_valid():
+        form.save()
+        messages.success(request, 'تم حفظ رسائل الواتساب بنجاح.')
+    else:
+        messages.error(request, 'خطأ في حفظ رسائل الواتساب.')
     return redirect('settings_dashboard')
 
 

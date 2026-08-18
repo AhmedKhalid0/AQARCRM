@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block title %}استيراد الوحدات العقارية من Excel{% endblock %}
+{% block breadcrumb %}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'project_list' %}">المشاريع</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'unit_list' %}">الوحدات العقارية</a></li>
+        <li class="breadcrumb-item active" aria-current="page">استيراد من Excel</li>
+    </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        
+        <!-- Header Actions Card -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom">
+            <div>
+                <h2 class="fw-bolder mb-1 text-dark d-flex align-items-center gap-2">
+                    <span class="p-2 rounded-3 bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center" style="width:44px;height:44px;">
+                        <i class="bi bi-file-earmark-spreadsheet-fill fs-4"></i>
+                    </span>
+                    استيراد مخزون الوحدات من Excel
+                </h2>
+                <p class="text-muted mb-0">رفع كشوفات وقوائم أسعار الوحدات العقارية من ملفات Excel (.xlsx) أو CSV وإدراجها بالمخزون آلياً</p>
+            </div>
+            <div>
+                <a href="{% url 'unit_download_import_template' %}" class="btn btn-success rounded-pill px-4 py-2 shadow-sm fw-bold d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-file-earmark-arrow-down-fill fs-5"></i>
+                    <span>تحميل نموذج Excel الجاهز للاستيراد (.xlsx)</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- Features Info Grid -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-3 col-6">
+                <div class="p-3 rounded-4 bg-white border shadow-sm h-100 text-center">
+                    <div class="rounded-circle p-2 d-inline-flex align-items-center justify-content-center mb-2" style="background:#eff6ff; color:#3b82f6; width:44px; height:44px;">
+                        <i class="bi bi-buildings-fill fs-5"></i>
+                    </div>
+                    <div class="fw-bold text-dark small">مطابقة المشاريع آلياً</div>
+                    <div class="text-muted" style="font-size:0.75rem;">ربط تلقائي مع المشاريع أو إنشاؤها في حال عدم وجودها مسبقاً</div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="p-3 rounded-4 bg-white border shadow-sm h-100 text-center">
+                    <div class="rounded-circle p-2 d-inline-flex align-items-center justify-content-center mb-2" style="background:#ecfdf5; color:#10b981; width:44px; height:44px;">
+                        <i class="bi bi-arrow-repeat fs-5"></i>
+                    </div>
+                    <div class="fw-bold text-dark small">دعم المطور والريسيل</div>
+                    <div class="text-muted" style="font-size:0.75rem;">استيراد وحدات البيع الأولي أو وحدات الريسيل مع تفاصيل الأوفر والأقساط</div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="p-3 rounded-4 bg-white border shadow-sm h-100 text-center">
+                    <div class="rounded-circle p-2 d-inline-flex align-items-center justify-content-center mb-2" style="background:#fef3c7; color:#d97706; width:44px; height:44px;">
+                        <i class="bi bi-pencil-square fs-5"></i>
+                    </div>
+                    <div class="fw-bold text-dark small">تحديث المخزون القائم</div>
+                    <div class="text-muted" style="font-size:0.75rem;">إمكانية تحديث الأسعار والحالات للوحدات المسجلة مسبقاً فورياً</div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="p-3 rounded-4 bg-white border shadow-sm h-100 text-center">
+                    <div class="rounded-circle p-2 d-inline-flex align-items-center justify-content-center mb-2" style="background:#fce7f3; color:#db2777; width:44px; height:44px;">
+                        <i class="bi bi-shield-check fs-5"></i>
+                    </div>
+                    <div class="fw-bold text-dark small">تنقية الأرقام الذكية</div>
+                    <div class="text-muted" style="font-size:0.75rem;">معالجة فواصل الآلاف وصيغ الأرقام والأسعار تلقائياً بدون أخطاء</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Upload Form Card -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
+            <div class="card-header bg-white py-3 border-bottom">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-cloud-arrow-up fs-5 text-primary"></i>
+                    <h6 class="mb-0 fw-bold">رفع كشف الوحدات وبدء الاستيراد</h6>
+                </div>
+            </div>
+            <div class="card-body p-4">
+                
+                <form method="POST" enctype="multipart/form-data" id="unitImportForm">
+                    {% csrf_token %}
+                    
+                    <div class="border-2 border-dashed rounded-4 p-5 text-center mb-4 bg-light" style="border: 2px dashed #93c5fd;">
+                        <div class="mb-3">
+                            <i class="bi bi-file-earmark-excel fs-1 text-success"></i>
+                        </div>
+                        <h6 class="fw-bold text-dark mb-2">اختر ملف Excel أو CSV لرفعه إلى النظام</h6>
+                        <p class="text-muted small mb-3">الصيغ المدعومة: <code>.xlsx</code>، <code>.xls</code>، <code>.csv</code> (تأكد من مطابقة أسماء الأعمدة للنموذج)</p>
+                        
+                        <div class="d-inline-block col-md-6 col-12 mb-3">
+                            <input type="file" name="file" class="form-control form-control-lg rounded-pill shadow-sm" accept=".xlsx,.xls,.csv" required id="unitFileInput">
+                        </div>
+
+                        <div class="form-check form-switch d-inline-flex align-items-center gap-2 text-start">
+                            <input class="form-check-input" type="checkbox" name="update_existing" value="1" id="updateExisting" checked>
+                            <label class="form-check-label fw-semibold text-secondary small" for="updateExisting">
+                                تحديث بيانات الوحدات الموجودة مسبقاً إذا تطابق رقم الوحدة مع نفس المشروع
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Column Mapping Reference Guide -->
+                    <div class="mb-4">
+                        <h6 class="fw-bold text-dark mb-3"><i class="bi bi-table me-2 text-primary"></i>دليل الأعمدة المدعومة في الملف:</h6>
+                        <div class="table-responsive rounded-3 border">
+                            <table class="table table-hover table-sm mb-0 align-middle">
+                                <thead class="bg-light">
+                                    <tr class="small text-muted">
+                                        <th class="py-2 px-3">العمود</th>
+                                        <th class="py-2">الحالة</th>
+                                        <th class="py-2">أمثلة على العناوين المدعومة</th>
+                                        <th class="py-2 px-3">الوصف والملاحظات</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="small">
+                                    <tr>
+                                        <td class="px-3 fw-bold text-primary">المشروع</td>
+                                        <td><span class="badge bg-danger-subtle text-danger">مطلوب *</span></td>
+                                        <td><code>المشروع</code>، <code>اسم المشروع</code>، <code>Project</code></td>
+                                        <td class="text-muted">اسم المشروع العقاري التابعة له الوحدة</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-3 fw-bold text-primary">رقم الوحدة</td>
+                                        <td><span class="badge bg-danger-subtle text-danger">مطلوب *</span></td>
+                                        <td><code>رقم الوحدة</code>، <code>كود الوحدة</code>، <code>Unit Number</code></td>
+                                        <td class="text-muted">رقم أو كود الوحدة الفريد (مثل: A-102، Villa-12)</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-3 fw-bold">نوع الوحدة</td>
+                                        <td><span class="badge bg-danger-subtle text-danger">مطلوب *</span></td>
+                                        <td><code>نوع الوحدة</code>، <code>النوع</code>، <code>Unit Type</code></td>
+                                        <td class="text-muted">شقة، فيلا، تاون هاوس، دوبلكس، بنتهاوس، مكتب، محل تجاري</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-3 fw-bold">السعر الإجمالي</td>
+                                        <td><span class="badge bg-danger-subtle text-danger">مطلوب *</span></td>
+                                        <td><code>السعر الإجمالي</code>، <code>السعر</code>، <code>Price</code></td>
+                                        <td class="text-muted">السعر الإجمالي للوحدة بالجنيه (أرقام فقط)</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-3 fw-bold">المساحة</td>
+                                        <td><span class="badge bg-danger-subtle text-danger">مطلوب *</span></td>
+                                        <td><code>المساحة</code>، <code>المساحة م²</code>، <code>Area</code></td>
+                                        <td class="text-muted">المساحة الإجمالية بالمتر المربع (أرقام فقط)</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-3 fw-bold">الحالة</td>
+                                        <td><span class="badge bg-secondary-subtle text-secondary">اختياري</span></td>
+                                        <td><code>الحالة</code>، <code>حالة الوحدة</code>، <code>Status</code></td>
+                                        <td class="text-muted">متاح، محجوز، مباع (الافتراضي: متاح)</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-3 fw-bold">العمارة / البلوك</td>
+                                        <td><span class="badge bg-secondary-subtle text-secondary">اختياري</span></td>
+                                        <td><code>العمارة</code>، <code>البلوك</code>، <code>Building</code></td>
+                                        <td class="text-muted">رقم أو اسم العمارة أو المرحلة</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-3 fw-bold">غرف النوم والحمامات</td>
+                                        <td><span class="badge bg-secondary-subtle text-secondary">اختياري</span></td>
+                                        <td><code>غرف النوم</code>، <code>الحمامات</code>، <code>Bedrooms</code></td>
+                                        <td class="text-muted">أعداد الغرف والحمامات بالأرقام</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-3 fw-bold">الطابق والإطلالة</td>
+                                        <td><span class="badge bg-secondary-subtle text-secondary">اختياري</span></td>
+                                        <td><code>الطابق</code>، <code>الدور</code>، <code>الإطلالة</code>، <code>View</code></td>
+                                        <td class="text-muted">رقم الطابق ووصف الإطلالة (لاندسكيب، بحيرات)</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-3 fw-bold">بيانات الريسيل</td>
+                                        <td><span class="badge bg-info-subtle text-info">خاص بالريسيل</span></td>
+                                        <td><code>نوع البيع</code>، <code>المدفوع للمطور</code>، <code>الأوفر المطلوب</code>، <code>مالك الوحدة</code></td>
+                                        <td class="text-muted">تفاصيل المبالغ والمالك في حال طرح الوحدة لإعادة البيع</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="d-flex align-items-center justify-content-between pt-3 border-top">
+                        <a href="{% url 'unit_list' %}" class="btn btn-light rounded-pill px-4">
+                            <i class="bi bi-arrow-right me-1"></i> العودة لقائمة الوحدات
+                        </a>
+                        <button type="submit" class="btn btn-primary rounded-pill px-5 fw-bold shadow-sm d-inline-flex align-items-center gap-2" id="submitBtn">
+                            <i class="bi bi-cloud-arrow-up-fill fs-5"></i>
+                            <span>بدء استيراد الوحدات الآن</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('unitImportForm').addEventListener('submit', function() {
+    const btn = document.getElementById('submitBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> جاري معالجة الكشف واستيراد الوحدات...';
+});
+</script>
+{% endblock %}

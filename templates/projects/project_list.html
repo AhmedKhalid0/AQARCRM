@@ -1,331 +1,648 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block title %}المشاريع{% endblock %}
-{% block breadcrumb %}المشاريع{% endblock %}
+{% load humanize %}
+
+{% block title %}المشاريع العقارية | عقاري{% endblock %}
+{% block breadcrumb %}المشاريع العقارية{% endblock %}
 
 {% block extra_css %}
 <style>
-    /* ── Dashboard Stats ── */
-    .dash-stat {
-        background: var(--card-bg);
-        border: 1px solid var(--card-border);
-        border-radius: var(--radius-lg);
-        padding: 1.25rem 1.5rem;
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-        transition: all var(--transition-fast);
-    }
-    .dash-stat:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.08); }
-    .dash-stat__icon {
-        width: 48px; height: 48px;
-        border-radius: var(--radius-md);
-        display: flex; align-items: center; justify-content: center;
-        font-size: 1.3rem; color: #fff;
-    }
-    .dash-stat__value { font-size: 1.5rem; font-weight: 800; line-height: 1; }
-    .dash-stat__label { font-size: var(--fs-xs); color: var(--neutral-500); margin-top: 2px; }
+/* ── Global Styles & KPI Cards ── */
+.kpi-card {
+    background: #ffffff;
+    border: 0;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+    border-radius: 1.25rem;
+    padding: 1.25rem 1.5rem;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    overflow: hidden;
+    height: 100%;
+}
+.kpi-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.09);
+}
+.kpi-card__icon-wrapper {
+    width: 52px;
+    height: 52px;
+    border-radius: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    flex-shrink: 0;
+}
 
-    /* ── Project Cards ── */
-    .project-card {
-        background: var(--card-bg);
-        border: 1px solid var(--card-border);
-        border-radius: var(--radius-lg);
-        overflow: hidden;
-        transition: all 0.3s cubic-bezier(.25,.8,.25,1);
-        height: 100%;
-        display: flex;
-        flex-direction: column;
-    }
-    .project-card:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 12px 40px rgba(99,102,241,0.12);
-        border-color: var(--primary-300);
-    }
-    .project-card__cover {
-        height: 180px;
-        background: linear-gradient(135deg, var(--primary-600), var(--accent-500));
-        position: relative;
-        overflow: hidden;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-    .project-card__cover img {
-        width: 100%; height: 100%;
-        object-fit: cover;
-    }
-    .project-card__cover-placeholder {
-        font-size: 3rem;
-        color: rgba(255,255,255,0.3);
-    }
-    .project-card__badge {
-        position: absolute;
-        top: 12px;
-        left: 12px;
-        background: rgba(0,0,0,0.5);
-        backdrop-filter: blur(8px);
-        color: #fff;
-        padding: 4px 10px;
-        border-radius: 50px;
-        font-size: 0.7rem;
-        font-weight: 600;
-    }
-    .project-card__files-badge {
-        position: absolute;
-        bottom: 12px;
-        right: 12px;
-        background: rgba(0,0,0,0.5);
-        backdrop-filter: blur(8px);
-        color: #fff;
-        padding: 4px 10px;
-        border-radius: 50px;
-        font-size: 0.7rem;
-    }
-    .project-card__body {
-        padding: 1.25rem;
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-    }
-    .project-card__title {
-        font-size: 1.05rem;
-        font-weight: 700;
-        color: var(--neutral-800);
-        margin-bottom: 4px;
-        text-decoration: none;
-    }
-    .project-card__title:hover { color: var(--primary-600); }
-    .project-card__location {
-        font-size: var(--fs-xs);
-        color: var(--neutral-500);
-        margin-bottom: 0.75rem;
-    }
-    .project-card__developer {
-        font-size: var(--fs-xs);
-        color: var(--neutral-400);
-        margin-bottom: 1rem;
-    }
-    .project-card__stats {
-        display: flex;
-        gap: 0;
-        margin-top: auto;
-        border-top: 1px solid var(--neutral-200);
-        padding-top: 0.75rem;
-    }
-    .project-card__stat {
-        flex: 1;
-        text-align: center;
-        padding: 0 0.25rem;
-    }
-    .project-card__stat + .project-card__stat {
-        border-right: 1px solid var(--neutral-200);
-    }
-    .project-card__stat-value {
-        font-size: 1.1rem;
-        font-weight: 800;
-    }
-    .project-card__stat-label {
-        font-size: 0.65rem;
-        color: var(--neutral-500);
-        margin-top: 2px;
-    }
-    .project-card__progress {
-        height: 4px;
-        background: var(--neutral-200);
-        border-radius: 2px;
-        margin-top: 0.75rem;
-        overflow: hidden;
-    }
-    .project-card__progress-bar {
-        height: 100%;
-        border-radius: 2px;
-        transition: width 0.6s ease;
-    }
+/* ── Project Cards Grid ── */
+.project-card {
+    background: #ffffff;
+    border: 1px solid rgba(226, 232, 240, 0.8);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+    border-radius: 1.25rem;
+    overflow: hidden;
+    transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+.project-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.1);
+    border-color: #cbd5e1;
+}
 
-    /* ── Filter Chips ── */
-    .filter-chip {
-        display: inline-flex; align-items: center; gap: 4px;
-        padding: 6px 14px;
-        border-radius: 50px;
-        font-size: var(--fs-xs);
-        font-weight: 600;
-        border: 1px solid var(--neutral-300);
-        background: var(--card-bg);
-        color: var(--neutral-600);
-        text-decoration: none;
-        transition: all var(--transition-fast);
-    }
-    .filter-chip:hover, .filter-chip.active {
-        background: var(--primary-500);
-        color: #fff;
-        border-color: var(--primary-500);
-    }
+.project-card__cover {
+    height: 190px;
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(135deg, #1e293b, #334155);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.project-card__cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.6s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+.project-card:hover .project-card__cover img {
+    transform: scale(1.06);
+}
+
+.project-cover-gradient {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%);
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+}
+.project-cover-pattern {
+    position: absolute;
+    inset: 0;
+    opacity: 0.12;
+    background-image: radial-gradient(#fff 1px, transparent 1px);
+    background-size: 16px 16px;
+}
+
+.project-glass-badge {
+    position: absolute;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: #fff;
+    padding: 5px 12px;
+    border-radius: 50px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    z-index: 2;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+.project-glass-badge--top-right {
+    top: 12px;
+    right: 12px;
+}
+.project-glass-badge--top-left {
+    top: 12px;
+    left: 12px;
+}
+.project-glass-badge--bottom-right {
+    bottom: 12px;
+    right: 12px;
+}
+
+.project-card__body {
+    padding: 1.25rem 1.25rem 0.75rem 1.25rem;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.project-card__title {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #1e293b;
+    margin-bottom: 4px;
+    text-decoration: none;
+    line-height: 1.3;
+    transition: color 0.2s;
+}
+.project-card__title:hover {
+    color: #2563eb;
+}
+
+.project-card__meta-item {
+    font-size: 0.8rem;
+    color: #64748b;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+/* Micro Stats Strip */
+.project-stat-box {
+    background: #f8fafc;
+    border: 1px solid #f1f5f9;
+    border-radius: 0.75rem;
+    padding: 0.6rem 0.4rem;
+    text-align: center;
+}
+.project-stat-box__val {
+    font-size: 1.05rem;
+    font-weight: 800;
+    line-height: 1.1;
+}
+.project-stat-box__lbl {
+    font-size: 0.65rem;
+    font-weight: 600;
+    color: #64748b;
+    margin-top: 2px;
+}
+
+/* Filter Chips & Toolbar */
+.filter-pill-btn {
+    border-radius: 50px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 6px 16px;
+    transition: all 0.2s;
+}
+
+/* Table View custom styles */
+.projects-table th {
+    background: #f8fafc;
+    color: #475569;
+    font-weight: 700;
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 2px solid #e2e8f0;
+}
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <h1 class="page-header__title">المشاريع</h1>
-        <p class="page-header__subtitle">لوحة إدارة المشاريع العقارية</p>
-    </div>
-    <div class="page-header__actions d-flex gap-2">
-        {% if request.user.profile.is_manager %}
-        <a href="{% url 'project_create' %}" class="btn btn-primary-custom">
-            <i class="bi bi-plus-lg me-1"></i> مشروع جديد
-        </a>
-        {% endif %}
-    </div>
-</div>
-
-<!-- ── Global Stats ── -->
-<div class="row g-3 mb-4">
-    <div class="col-6 col-lg-3">
-        <div class="dash-stat">
-            <div class="dash-stat__icon" style="background: linear-gradient(135deg, var(--primary-500), var(--primary-700));">
-                <i class="bi bi-building"></i>
-            </div>
-            <div>
-                <div class="dash-stat__value">{{ total_projects }}</div>
-                <div class="dash-stat__label">إجمالي المشاريع</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-lg-3">
-        <div class="dash-stat">
-            <div class="dash-stat__icon" style="background: linear-gradient(135deg, var(--accent-500), var(--accent-600));">
-                <i class="bi bi-houses"></i>
-            </div>
-            <div>
-                <div class="dash-stat__value">{{ total_all_units }}</div>
-                <div class="dash-stat__label">إجمالي الوحدات</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-lg-3">
-        <div class="dash-stat">
-            <div class="dash-stat__icon" style="background: linear-gradient(135deg, var(--success-500), var(--success-600));">
-                <i class="bi bi-check-circle"></i>
-            </div>
-            <div>
-                <div class="dash-stat__value text-success">{{ total_available }}</div>
-                <div class="dash-stat__label">وحدات متاحة</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-lg-3">
-        <div class="dash-stat">
-            <div class="dash-stat__icon" style="background: linear-gradient(135deg, var(--danger-500), var(--danger-600));">
-                <i class="bi bi-bag-check"></i>
-            </div>
-            <div>
-                <div class="dash-stat__value text-danger">{{ total_sold }}</div>
-                <div class="dash-stat__label">وحدات مباعة</div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- ── Search & Filter ── -->
-<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4">
-    <form method="get" class="d-flex gap-2 align-items-center flex-wrap">
-        <div class="input-group" style="width: 280px;">
-            <span class="input-group-text"><i class="bi bi-search"></i></span>
-            <input type="text" name="search" value="{{ search }}" class="form-control" placeholder="بحث بالاسم أو الموقع...">
-        </div>
-        <a href="?ownership=" class="filter-chip {% if not ownership %}active{% endif %}">الكل</a>
-        <a href="?ownership=own{% if search %}&search={{ search }}{% endif %}" class="filter-chip {% if ownership == 'own' %}active{% endif %}">
-            <i class="bi bi-star-fill"></i> مشاريعنا
-        </a>
-        <a href="?ownership=external{% if search %}&search={{ search }}{% endif %}" class="filter-chip {% if ownership == 'external' %}active{% endif %}">
-            <i class="bi bi-share"></i> خارجية
-        </a>
-    </form>
-</div>
-
-<!-- ── Project Cards Grid ── -->
-{% if projects %}
-<div class="row g-4">
-    {% for project in projects %}
-    <div class="col-sm-6 col-lg-4 col-xl-3">
-        <div class="project-card">
-            <!-- Cover Image -->
-            <div class="project-card__cover">
-                {% with primary_img=project.images.all|first %}
-                {% if project.logo %}
-                    <img src="{{ project.logo.url }}" alt="{{ project.name }}">
-                {% elif primary_img %}
-                    <img src="{{ primary_img.image.url }}" alt="{{ project.name }}">
-                {% else %}
-                    <i class="bi bi-building project-card__cover-placeholder"></i>
-                {% endif %}
-                {% endwith %}
-                {% if project.is_own_project %}
-                <span class="project-card__badge"><i class="bi bi-star-fill me-1"></i>شركتنا</span>
-                {% endif %}
-                {% if project.files.count > 0 %}
-                <span class="project-card__files-badge">
-                    <i class="bi bi-paperclip me-1"></i>{{ project.files.count }} ملف
+<!-- ═══ HEADER ═══ -->
+<div class="row g-3 mb-4 align-items-center">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <h3 class="mb-0 fw-bold text-dark">
+                    <i class="bi bi-buildings text-primary me-2"></i>المشاريع العقارية
+                </h3>
+                <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-3 py-2 fs-6 fw-bold">
+                    {{ total_projects }} مشاريع
                 </span>
+            </div>
+            <p class="text-muted small mb-0">لوحة التحكم ومتابعة مخزون الوحدات والمبيعات ومشاريع التطوير العقاري.</p>
+        </div>
+        <div class="d-flex gap-2 flex-wrap align-items-center">
+            <a href="{% url 'unit_list' %}" class="btn btn-light border rounded-pill px-3 py-2 shadow-sm text-dark fw-bold">
+                <i class="bi bi-grid-3x3-gap-fill text-primary me-1"></i>كافة الوحدات
+            </a>
+            {% if request.user.profile.is_manager %}
+            <a href="{% url 'project_create' %}" class="btn btn-primary rounded-pill px-4 py-2 shadow-sm fw-bold">
+                <i class="bi bi-plus-lg me-1"></i>مشروع جديد
+            </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- ═══ GLOBAL KPI ANALYTICS ═══ -->
+<div class="row g-3 mb-4">
+    <!-- Total Projects -->
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card">
+            <div class="d-flex align-items-center gap-3">
+                <div class="kpi-card__icon-wrapper" style="background: rgba(37, 99, 235, 0.1); color: #2563eb;">
+                    <i class="bi bi-buildings-fill"></i>
+                </div>
+                <div>
+                    <h3 class="mb-0 fw-bold text-dark">{{ total_projects }}</h3>
+                    <div class="text-muted small fw-semibold">إجمالي المشاريع</div>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2 mt-3 pt-2 border-top text-muted small" style="font-size: 0.75rem;">
+                <span class="text-primary fw-bold">{{ total_own_projects }} شركتنا</span>
+                <span>•</span>
+                <span>{{ total_external_projects }} مطور خارجي</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Total Units -->
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card">
+            <div class="d-flex align-items-center gap-3">
+                <div class="kpi-card__icon-wrapper" style="background: rgba(99, 102, 241, 0.1); color: #6366f1;">
+                    <i class="bi bi-houses-fill"></i>
+                </div>
+                <div>
+                    <h3 class="mb-0 fw-bold text-dark">{{ total_all_units }}</h3>
+                    <div class="text-muted small fw-semibold">إجمالي الوحدات</div>
+                </div>
+            </div>
+            <div class="d-flex align-items-center justify-content-between mt-3 pt-2 border-top text-muted small" style="font-size: 0.75rem;">
+                <span class="text-success fw-bold">{{ total_available }} متاحة</span>
+                <span>•</span>
+                <span class="text-warning fw-bold">{{ total_reserved }} محجوزة</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sales Progress -->
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card">
+            <div class="d-flex align-items-center gap-3">
+                <div class="kpi-card__icon-wrapper" style="background: rgba(16, 185, 129, 0.1); color: #10b981;">
+                    <i class="bi bi-graph-up-arrow"></i>
+                </div>
+                <div>
+                    <h3 class="mb-0 fw-bold text-success">{{ sales_completion_rate }}%</h3>
+                    <div class="text-muted small fw-semibold">معدل الإنجاز والمبيعات</div>
+                </div>
+            </div>
+            <div class="mt-3 pt-2 border-top">
+                <div class="d-flex justify-content-between text-muted small mb-1" style="font-size: 0.75rem;">
+                    <span>المباع: <strong>{{ total_sold }}</strong> وحدة</span>
+                    <span>المتبقي: <strong>{{ total_available }}</strong></span>
+                </div>
+                <div class="progress rounded-pill" style="height: 5px; background: #e2e8f0;">
+                    <div class="progress-bar rounded-pill bg-success" style="width: {{ sales_completion_rate }}%;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Active Resale -->
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card">
+            <div class="d-flex align-items-center gap-3">
+                <div class="kpi-card__icon-wrapper" style="background: rgba(245, 158, 11, 0.1); color: #f59e0b;">
+                    <i class="bi bi-arrow-repeat"></i>
+                </div>
+                <div>
+                    <h3 class="mb-0 fw-bold text-dark">{{ total_resale }}</h3>
+                    <div class="text-muted small fw-semibold">فرص ريسيل معروضة</div>
+                </div>
+            </div>
+            <div class="d-flex align-items-center justify-content-between mt-3 pt-2 border-top text-muted small" style="font-size: 0.75rem;">
+                <span class="text-warning fw-bold"><i class="bi bi-lightning-charge me-1"></i>تسليم وإعادة بيع</span>
+                <a href="{% url 'unit_list' %}?is_resale=1" class="text-primary text-decoration-none fw-bold">عرض الكل &larr;</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ FILTER & CONTROLS TOOLBAR ═══ -->
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-body p-3">
+        <form method="GET" id="projectsFilterForm" class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <!-- Left: Search & Ownership Filters -->
+            <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1">
+                <!-- Search Input -->
+                <div class="input-group" style="max-width: 320px;">
+                    <span class="input-group-text bg-light border-0 text-muted ps-3"><i class="bi bi-search"></i></span>
+                    <input type="text" name="search" value="{{ search }}" class="form-control bg-light border-0 rounded-end-3 py-2" placeholder="ابحث باسم المشروع، المطور أو الموقع..." onchange="this.form.submit()">
+                    {% if search %}
+                    <a href="?{% if ownership %}ownership={{ ownership }}&{% endif %}{% if developer_filter %}developer={{ developer_filter }}&{% endif %}view={{ view_mode }}" class="input-group-text bg-light border-0 text-danger" title="مسح البحث">
+                        <i class="bi bi-x-circle-fill"></i>
+                    </a>
+                    {% endif %}
+                </div>
+
+                <!-- Ownership Tabs -->
+                <div class="d-flex gap-1 bg-light p-1 rounded-pill">
+                    <a href="?ownership=&search={{ search }}&developer={{ developer_filter }}&sort={{ sort }}&view={{ view_mode }}" class="btn btn-sm filter-pill-btn {% if not ownership %}btn-white bg-white text-primary shadow-sm{% else %}text-muted{% endif %}">
+                        الكل ({{ total_projects }})
+                    </a>
+                    <a href="?ownership=own&search={{ search }}&developer={{ developer_filter }}&sort={{ sort }}&view={{ view_mode }}" class="btn btn-sm filter-pill-btn {% if ownership == 'own' %}btn-white bg-white text-primary shadow-sm{% else %}text-muted{% endif %}">
+                        <i class="bi bi-star-fill text-warning me-1"></i>شركتنا
+                    </a>
+                    <a href="?ownership=external&search={{ search }}&developer={{ developer_filter }}&sort={{ sort }}&view={{ view_mode }}" class="btn btn-sm filter-pill-btn {% if ownership == 'external' %}btn-white bg-white text-primary shadow-sm{% else %}text-muted{% endif %}">
+                        <i class="bi bi-share me-1"></i>مطور خارجي
+                    </a>
+                </div>
+
+                <!-- Developer Dropdown (if multiple developers exist) -->
+                {% if developers %}
+                <select name="developer" class="form-select form-select-sm rounded-pill border bg-light text-dark fw-semibold" style="width: auto; max-width: 200px;" onchange="this.form.submit()">
+                    <option value="">-- كل المطورين --</option>
+                    {% for dev in developers %}
+                    <option value="{{ dev }}" {% if developer_filter == dev %}selected{% endif %}>{{ dev }}</option>
+                    {% endfor %}
+                </select>
+                {% endif %}
+
+                <!-- Sort Dropdown -->
+                <select name="sort" class="form-select form-select-sm rounded-pill border bg-light text-dark fw-semibold" style="width: auto;" onchange="this.form.submit()">
+                    <option value="-created_at" {% if sort == '-created_at' %}selected{% endif %}>الأحدث إضافة</option>
+                    <option value="name" {% if sort == 'name' %}selected{% endif %}>الاسم (أ - ي)</option>
+                    <option value="units_desc" {% if sort == 'units_desc' %}selected{% endif %}>الأكثر وحدات</option>
+                    <option value="oldest" {% if sort == 'oldest' %}selected{% endif %}>الأقدم</option>
+                </select>
+
+                {% if search or ownership or developer_filter %}
+                <a href="?view={{ view_mode }}" class="btn btn-sm btn-outline-danger rounded-pill px-3" title="إلغاء جميع الفلاتر">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>إلغاء الفلاتر
+                </a>
                 {% endif %}
             </div>
 
-            <!-- Body -->
-            <div class="project-card__body">
-                <a href="{% url 'project_detail' project.pk %}" class="project-card__title">
-                    {{ project.name }}
+            <!-- Right: View Mode Toggle (Grid vs Table) -->
+            <div class="d-flex gap-1 bg-light p-1 rounded-pill">
+                <input type="hidden" name="view" id="viewModeInput" value="{{ view_mode }}">
+                <button type="button" class="btn btn-sm rounded-pill px-3 {% if view_mode == 'grid' %}bg-white text-primary shadow-sm fw-bold{% else %}text-muted border-0{% endif %}" onclick="setViewMode('grid')">
+                    <i class="bi bi-grid-fill me-1"></i>بطاقات
+                </button>
+                <button type="button" class="btn btn-sm rounded-pill px-3 {% if view_mode == 'table' %}bg-white text-primary shadow-sm fw-bold{% else %}text-muted border-0{% endif %}" onclick="setViewMode('table')">
+                    <i class="bi bi-table me-1"></i>جدول
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ═══ PROJECTS DISPLAY SECTION ═══ -->
+{% if projects %}
+
+    {% if view_mode == 'table' %}
+    <!-- ── TABLE VIEW ── -->
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 projects-table">
+                <thead>
+                    <tr>
+                        <th class="ps-4 py-3">المشروع</th>
+                        <th class="py-3">المطور العقاري</th>
+                        <th class="py-3">الموقع</th>
+                        <th class="py-3 text-center">إجمالي الوحدات</th>
+                        <th class="py-3 text-center">المتاح</th>
+                        <th class="py-3 text-center">المحجوز</th>
+                        <th class="py-3 text-center">المباع</th>
+                        <th class="py-3 text-center">الريسيل</th>
+                        <th class="py-3 text-center" style="min-width: 140px;">نسبة الإنجاز</th>
+                        <th class="pe-4 py-3 text-end">الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for project in projects %}
+                    <tr>
+                        <td class="ps-4">
+                            <div class="d-flex align-items-center gap-3">
+                                <div style="width: 48px; height: 48px; border-radius: 12px; overflow: hidden; background: #0f172a; flex-shrink: 0;" class="shadow-sm">
+                                    {% if project.logo %}
+                                    <img src="{{ project.logo.url }}" alt="{{ project.name }}" style="width:100%;height:100%;object-fit:cover;">
+                                    {% elif project.images.all %}
+                                    <img src="{{ project.images.all.0.image.url }}" alt="{{ project.name }}" style="width:100%;height:100%;object-fit:cover;">
+                                    {% else %}
+                                    <div class="w-100 h-100 d-flex align-items-center justify-content-center text-white-50"><i class="bi bi-building"></i></div>
+                                    {% endif %}
+                                </div>
+                                <div>
+                                    <a href="{% url 'project_detail' project.pk %}" class="fw-bold text-dark text-decoration-none d-block">
+                                        {{ project.name }}
+                                    </a>
+                                    {% if project.is_own_project %}
+                                    <span class="badge rounded-pill bg-warning bg-opacity-15 text-dark" style="font-size:0.7rem;">
+                                        <i class="bi bi-star-fill text-warning me-1"></i>مشروع الشركة
+                                    </span>
+                                    {% else %}
+                                    <span class="badge rounded-pill bg-light text-muted border" style="font-size:0.7rem;">
+                                        مطور خارجي
+                                    </span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            {% if project.developer %}
+                            <span class="text-dark fw-semibold small"><i class="bi bi-person-workspace text-muted me-1"></i>{{ project.developer }}</span>
+                            {% else %}
+                            <span class="text-muted small">--</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="text-muted small"><i class="bi bi-geo-alt text-primary me-1"></i>{{ project.location }}</span>
+                        </td>
+                        <td class="text-center">
+                            <span class="fw-bold text-dark fs-6">{{ project.total_units }}</span>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2 py-1 fw-bold fs-6">
+                                {{ project.available_units }}
+                            </span>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge bg-warning bg-opacity-15 text-dark rounded-pill px-2 py-1 fw-bold">
+                                {{ project.reserved_units }}
+                            </span>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-2 py-1 fw-bold">
+                                {{ project.sold_units }}
+                            </span>
+                        </td>
+                        <td class="text-center">
+                            {% if project.resale_units > 0 %}
+                            <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-2 py-1 fw-bold">
+                                {{ project.resale_units }}
+                            </span>
+                            {% else %}
+                            <span class="text-muted small">0</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="progress flex-grow-1 rounded-pill" style="height: 6px; background: #e2e8f0;">
+                                    <div class="progress-bar rounded-pill bg-success" style="width: {{ project.sold_percentage }}%;"></div>
+                                </div>
+                                <span class="small fw-bold text-muted">{{ project.sold_percentage }}%</span>
+                            </div>
+                        </td>
+                        <td class="pe-4 text-end">
+                            <div class="d-flex gap-1 justify-content-end">
+                                <a href="{% url 'project_detail' project.pk %}#tab-matrix" class="btn btn-sm btn-outline-success rounded-pill px-3" title="خريطة وعرض الوحدات">
+                                    <i class="bi bi-grid-3x3 me-1"></i>خريطة الوحدات
+                                </a>
+                                <a href="{% url 'project_detail' project.pk %}" class="btn btn-sm btn-primary rounded-pill px-3" title="عرض التفاصيل">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                {% if request.user.profile.is_manager %}
+                                <a href="{% url 'project_update' project.pk %}" class="btn btn-sm btn-light border rounded-pill px-2" title="تعديل المشروع">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% else %}
+    <!-- ── GRID VIEW (CARDS) ── -->
+    <div class="row g-4 mb-4">
+        {% for project in projects %}
+        <div class="col-sm-6 col-lg-4 col-xl-3">
+            <div class="project-card">
+                <!-- Cover Image / Aesthetic Header -->
+                <div class="project-card__cover">
+                    {% with primary_img=project.images.all|first %}
+                    {% if project.logo %}
+                        <img src="{{ project.logo.url }}" alt="{{ project.name }}">
+                    {% elif primary_img %}
+                        <img src="{{ primary_img.image.url }}" alt="{{ project.name }}">
+                    {% else %}
+                        <div class="project-cover-gradient">
+                            <div class="project-cover-pattern"></div>
+                            <i class="bi bi-building text-white" style="font-size: 3.5rem; opacity: 0.25;"></i>
+                            <span class="text-white-50 small mt-1 fw-bold">{{ project.name }}</span>
+                        </div>
+                    {% endif %}
+                    {% endwith %}
+
+                    <!-- Ownership Top-Right Glass Badge -->
+                    <div class="project-glass-badge project-glass-badge--top-right" style="background: {% if project.is_own_project %}rgba(15, 23, 42, 0.75){% else %}rgba(30, 41, 59, 0.65){% endif %};">
+                        {% if project.is_own_project %}
+                        <i class="bi bi-star-fill text-warning me-1"></i>شركتنا
+                        {% else %}
+                        <i class="bi bi-share me-1"></i>مطور خارجي
+                        {% endif %}
+                    </div>
+
+                    <!-- Available Units Top-Left Glass Badge -->
+                    <div class="project-glass-badge project-glass-badge--top-left" style="background: rgba(16, 185, 129, 0.85);">
+                        <i class="bi bi-check-circle-fill me-1"></i>{{ project.available_units }} متاح
+                    </div>
+
+                    <!-- Resale Badge if applicable -->
+                    {% if project.resale_units > 0 %}
+                    <div class="project-glass-badge project-glass-badge--bottom-right" style="background: rgba(37, 99, 235, 0.85);">
+                        <i class="bi bi-arrow-repeat me-1"></i>{{ project.resale_units }} ريسيل
+                    </div>
+                    {% elif project.files.count > 0 %}
+                    <div class="project-glass-badge project-glass-badge--bottom-right" style="background: rgba(15, 23, 42, 0.6);">
+                        <i class="bi bi-paperclip me-1"></i>{{ project.files.count }} ملف
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Card Body -->
+                <div class="project-card__body">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <a href="{% url 'project_detail' project.pk %}" class="project-card__title">
+                            {{ project.name }}
+                        </a>
+                    </div>
+
+                    <!-- Meta: Location & Developer -->
+                    <div class="d-flex flex-column gap-1 mb-3">
+                        <div class="project-card__meta-item">
+                            <i class="bi bi-geo-alt-fill text-primary"></i>
+                            <span class="text-truncate">{{ project.location }}</span>
+                        </div>
+                        {% if project.developer %}
+                        <div class="project-card__meta-item">
+                            <i class="bi bi-person-workspace text-muted"></i>
+                            <span class="text-truncate">{{ project.developer }}</span>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Sales Progress Indicator -->
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center text-muted small mb-1" style="font-size: 0.75rem;">
+                            <span>نسبة المبيعات</span>
+                            <span class="fw-bold text-dark">{{ project.sold_percentage }}%</span>
+                        </div>
+                        <div class="progress rounded-pill" style="height: 6px; background: #f1f5f9;">
+                            <div class="progress-bar rounded-pill bg-success" style="width: {{ project.sold_percentage }}%;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Micro 4-Column Stat Matrix -->
+                    <div class="row g-2 mb-3 mt-auto">
+                        <div class="col-3">
+                            <div class="project-stat-box">
+                                <div class="project-stat-box__val text-primary">{{ project.total_units }}</div>
+                                <div class="project-stat-box__lbl">الوحدات</div>
+                            </div>
+                        </div>
+                        <div class="col-3">
+                            <div class="project-stat-box">
+                                <div class="project-stat-box__val text-success">{{ project.available_units }}</div>
+                                <div class="project-stat-box__lbl">متاحة</div>
+                            </div>
+                        </div>
+                        <div class="col-3">
+                            <div class="project-stat-box">
+                                <div class="project-stat-box__val text-warning">{{ project.reserved_units }}</div>
+                                <div class="project-stat-box__lbl">محجوزة</div>
+                            </div>
+                        </div>
+                        <div class="col-3">
+                            <div class="project-stat-box">
+                                <div class="project-stat-box__val text-danger">{{ project.sold_units }}</div>
+                                <div class="project-stat-box__lbl">مباعة</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card Footer Actions -->
+                <div class="p-3 bg-light bg-opacity-50 border-top d-flex gap-2 justify-content-between align-items-center">
+                    <a href="{% url 'project_detail' project.pk %}#tab-matrix" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-bold flex-grow-1" title="خريطة وعرض الوحدات">
+                        <i class="bi bi-grid-3x3 me-1"></i>خريطة الوحدات
+                    </a>
+                    <a href="{% url 'project_detail' project.pk %}" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold flex-grow-1">
+                        <i class="bi bi-eye me-1"></i>التفاصيل
+                    </a>
+                    {% if request.user.profile.is_manager %}
+                    <a href="{% url 'project_update' project.pk %}" class="btn btn-sm btn-outline-secondary rounded-pill px-2" title="تعديل المشروع">
+                        <i class="bi bi-pencil"></i>
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+{% else %}
+    <!-- ═══ EMPTY STATE ═══ -->
+    <div class="card border-0 shadow-sm rounded-4 text-center py-5 my-4">
+        <div class="card-body">
+            <div class="mb-3">
+                <i class="bi bi-buildings text-muted" style="font-size: 3.5rem;"></i>
+            </div>
+            <h4 class="fw-bold text-dark mb-1">لا توجد مشاريع عقارية مطابقة</h4>
+            <p class="text-muted small mb-4">لم نتمكن من العثور على أي نتائج تتطابق مع معايير البحث والفلترة الحالية.</p>
+            <div class="d-flex justify-content-center gap-2">
+                <a href="{% url 'project_list' %}" class="btn btn-outline-secondary rounded-pill px-4">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>إعادة تعيين الفلاتر
                 </a>
-                <div class="project-card__location">
-                    <i class="bi bi-geo-alt me-1"></i>{{ project.location }}
-                </div>
-                {% if project.developer %}
-                <div class="project-card__developer">
-                    <i class="bi bi-person-workspace me-1"></i>{{ project.developer }}
-                </div>
-                {% endif %}
-
-                <!-- Unit Stats -->
-                <div class="project-card__stats">
-                    <div class="project-card__stat">
-                        <div class="project-card__stat-value text-primary">{{ project.total_units }}</div>
-                        <div class="project-card__stat-label">الوحدات</div>
-                    </div>
-                    <div class="project-card__stat">
-                        <div class="project-card__stat-value text-success">{{ project.available_units }}</div>
-                        <div class="project-card__stat-label">متاحة</div>
-                    </div>
-                    <div class="project-card__stat">
-                        <div class="project-card__stat-value text-danger">{{ project.sold_units }}</div>
-                        <div class="project-card__stat-label">مباعة</div>
-                    </div>
-                </div>
-
-                <!-- Sold Progress -->
-                {% if project.total_units > 0 %}
-                <div class="project-card__progress">
-                    {% widthratio project.sold_units project.total_units 100 as sold_pct %}
-                    {% widthratio project.available_units project.total_units 100 as avail_pct %}
-                    <div class="project-card__progress-bar" style="width: {{ sold_pct }}%; background: linear-gradient(90deg, var(--danger-500), var(--warning-500));"></div>
-                </div>
+                {% if request.user.profile.is_manager %}
+                <a href="{% url 'project_create' %}" class="btn btn-primary rounded-pill px-4 fw-bold">
+                    <i class="bi bi-plus-lg me-1"></i>إضافة مشروع جديد
+                </a>
                 {% endif %}
             </div>
         </div>
     </div>
-    {% endfor %}
-</div>
-{% else %}
-<div class="card">
-    <div class="card-body text-center py-5">
-        <div style="font-size:3rem;color:var(--neutral-300);margin-bottom:1rem;"><i class="bi bi-building"></i></div>
-        <h5 class="text-neutral-500">لا يوجد مشاريع</h5>
-        <p class="text-neutral-400">ابدأ بإضافة مشروعك الأول</p>
-        {% if request.user.profile.is_manager %}
-        <a href="{% url 'project_create' %}" class="btn btn-primary-custom mt-2">
-            <i class="bi bi-plus-lg me-1"></i> إضافة مشروع
-        </a>
-        {% endif %}
-    </div>
-</div>
 {% endif %}
+
+<script>
+function setViewMode(mode) {
+    document.getElementById('viewModeInput').value = mode;
+    document.getElementById('projectsFilterForm').submit();
+}
+</script>
 {% endblock %}

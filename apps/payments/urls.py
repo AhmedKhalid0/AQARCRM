@@ -9,9 +9,15 @@ urlpatterns = [
     path('<int:pk>/cancel/', views.cancel_invoice_view, name='invoice_cancel'),
     path('<int:pk>/transfer/', views.transfer_invoice_view, name='invoice_transfer'),
     path('<int:pk>/settlement/', views.cash_settlement_view, name='invoice_settlement'),
+    path('<int:pk>/attachment/', views.add_attachment_view, name='invoice_add_attachment'),
+    path('<int:pk>/print/', views.invoice_print_view, name='invoice_print'),
+    path('<int:pk>/edit-status/', views.edit_invoice_status_view, name='invoice_edit_status'),
+    path('<int:pk>/edit-installments/', views.edit_installments_view, name='invoice_edit_installments'),
+    path('public/contract/<str:token>/', views.invoice_public_view, name='invoice_public'),
 
     # Installment collection
     path('collection/', views.installment_collection_view, name='installment_collection'),
+    path('collection/increment-whatsapp/<int:pk>/', views.increment_whatsapp_reminder, name='increment_whatsapp_reminder'),
 
     # Record payment on installment
     path('installment/<int:installment_pk>/pay/', views.record_payment_view, name='record_payment'),
@@ -25,4 +31,10 @@ urlpatterns = [
 
     # Price Calculator
     path('calculator/', views.calculator_view, name='calculator'),
+
+    # Automated PDF Quotations & Smart Brochures
+    path('quotations/<int:unit_id>/builder/', views.unit_quotation_builder_view, name='unit_quotation_builder'),
+    path('quotations/<int:unit_id>/sheet/', views.unit_quotation_sheet_view, name='unit_quotation_sheet'),
+    path('quotations/<int:unit_id>/pdf/', views.unit_quotation_pdf_download_view, name='unit_quotation_pdf'),
+    path('quotations/share/<str:token>/', views.unit_quotation_public_view, name='unit_quotation_public'),
 ]

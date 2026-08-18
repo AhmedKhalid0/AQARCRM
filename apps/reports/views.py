@@ -70,6 +70,21 @@ def _get_agents():
 def _base_context(request):
     """Shared context for all report views."""
     period, date_from, date_to = _parse_period(request)
+    agent_id = request.GET.get('agent', '')
+    project_id = request.GET.get('project', '')
+    
+    agent_name = None
+    if agent_id:
+        agent_profile = UserProfile.objects.filter(user_id=agent_id).select_related('user').first()
+        if agent_profile:
+            agent_name = agent_profile.user.get_full_name()
+            
+    project_name = None
+    if project_id:
+        proj = Project.objects.filter(id=project_id).first()
+        if proj:
+            project_name = proj.name
+
     return {
         'period': period,
         'date_from': date_from,
@@ -78,8 +93,10 @@ def _base_context(request):
         'show_project_filter': True,
         'agents': _get_agents(),
         'projects_list': Project.objects.filter(is_active=True),
-        'selected_agent': request.GET.get('agent', ''),
-        'selected_project': request.GET.get('project', ''),
+        'selected_agent': agent_id,
+        'selected_project': project_id,
+        'filtered_agent_name': agent_name,
+        'filtered_project_name': project_name,
     }
 
 
@@ -240,6 +257,24 @@ def sales_performance_view(request):
         if date_from:
             activities_count = activities_count.filter(created_at__date__gte=date_from, created_at__date__lte=date_to)
 
+        # SLA Calculation (Time to First Action)
+        lead_activities = Activity.objects.filter(lead__in=leads_qs, assigned_to=agent.user).values('lead_id', 'created_at').order_by('created_at')
+        first_act_map = {}
+        for act in lead_activities:
+            if act['lead_id'] not in first_act_map:
+                first_act_map[act['lead_id']] = act['created_at']
+        
+        sla_durations = []
+        lead_creation_times = dict(leads_qs.values_list('id', 'created_at'))
+        for lead_id, act_time in first_act_map.items():
+            lead_created = lead_creation_times.get(lead_id)
+            if lead_created and act_time >= lead_created:
+                delta_minutes = (act_time - lead_created).total_seconds() / 60
+                sla_durations.append(delta_minutes)
+        
+        avg_sla = sum(sla_durations) / len(sla_durations) if sla_durations else 0
+        avg_sla_hours = round(avg_sla / 60, 1)
+
         leaderboard.append({
             'agent': agent,
             'total_leads': total,
@@ -248,7 +283,9 @@ def sales_performance_view(request):
             'conversion_rate': rate,
             'revenue': revenue,
             'activities': activities_count.count(),
+            'avg_sla_hours': avg_sla_hours,
         })
+
 
     leaderboard.sort(key=lambda x: (-x['won'], -x['conversion_rate']))
 
@@ -332,15 +369,34 @@ def pipeline_analytics_view(request):
         stale_qs = stale_qs.filter(assigned_to_id=agent_id)
     stale_leads = stale_qs.select_related('assigned_to', 'current_stage').order_by('updated_at')[:20]
 
+    # Loss Reasons Analysis (أسباب الخسارة)
+    lost_leads_qs = Lead.objects.filter(current_stage__is_lost=True).exclude(loss_reason='')
+    if agent_id:
+        lost_leads_qs = lost_leads_qs.filter(assigned_to_id=agent_id)
+    if ctx['date_from']:
+        lost_leads_qs = lost_leads_qs.filter(updated_at__date__gte=ctx['date_from'], updated_at__date__lte=ctx['date_to'])
+        
+    loss_reasons = list(
+        lost_leads_qs.values('loss_reason')
+        .annotate(count=Count('id'))
+        .order_by('-count')[:10]
+    )
+    
+    loss_reasons_labels = json.dumps([lr['loss_reason'] for lr in loss_reasons])
+    loss_reasons_values = json.dumps([lr['count'] for lr in loss_reasons])
+
     ctx.update({
         'funnel': funnel,
         'stage_durations': stage_durations,
         'stale_leads': stale_leads,
+        'loss_reasons': loss_reasons,
         'funnel_labels': json.dumps([f['stage'].name_ar for f in funnel]),
         'funnel_values': json.dumps([f['count'] for f in funnel]),
         'funnel_colors': json.dumps([f['stage'].color for f in funnel]),
         'duration_labels': json.dumps([d['stage'].name_ar for d in stage_durations]),
         'duration_values': json.dumps([d['days'] for d in stage_durations]),
+        'loss_reasons_labels': loss_reasons_labels,
+        'loss_reasons_values': loss_reasons_values,
     })
     return render(request, 'reports/pipeline_analytics.html', ctx)
 
@@ -504,6 +560,146 @@ def activity_report_view(request):
         'agent_pending': json.dumps([a['pending'] for a in agent_data]),
     })
     return render(request, 'reports/activity_report.html', ctx)
+
+
+# ─── New Report: Marketing ROI & Sources ──────────────────────────────────────
+
+@login_required
+def marketing_report_view(request):
+    """Marketing ROI and Sources Analysis."""
+    if not has_role(request.user, 'admin', 'sales_manager', 'marketing'):
+        return render(request, 'reports/unauthorized.html')
+
+    ctx = _base_context(request)
+    period, date_from, date_to = ctx['period'], ctx['date_from'], ctx['date_to']
+    agent_id = ctx['selected_agent']
+    project_id = ctx['selected_project']
+    
+    leads_qs = Lead.objects.filter(is_active=True)
+    if date_from:
+        leads_qs = leads_qs.filter(created_at__date__gte=date_from, created_at__date__lte=date_to)
+    if agent_id:
+        leads_qs = leads_qs.filter(assigned_to_id=agent_id)
+    if project_id:
+        leads_qs = leads_qs.filter(preferred_project_id=project_id)
+        
+    total_leads_period = leads_qs.count()
+
+    sources_data = []
+    sources = LeadSource.objects.all()
+    won_stage = Stage.objects.filter(is_won=True).first()
+    
+    total_revenue_all = 0
+    total_won_all = 0
+    
+    for source in sources:
+        source_leads = leads_qs.filter(source=source)
+        total = source_leads.count()
+        if total == 0:
+            continue
+            
+        won = source_leads.filter(current_stage=won_stage).count() if won_stage else 0
+        conversion = round((won / total) * 100, 1)
+        
+        # Calculate Revenue generated from this source
+        try:
+            from apps.payments.models import Invoice
+            revenue = Invoice.objects.filter(lead__in=source_leads, status__in=['active', 'completed']).aggregate(t=Sum('total_amount'))['t'] or 0
+        except Exception:
+            revenue = 0
+            
+        sources_data.append({
+            'source': source.name_ar,
+            'total': total,
+            'won': won,
+            'conversion': conversion,
+            'revenue': revenue
+        })
+        
+        total_revenue_all += revenue
+        total_won_all += won
+        
+    sources_data.sort(key=lambda x: -x['total'])
+    
+    ctx.update({
+        'sources_data': sources_data,
+        'total_leads_period': total_leads_period,
+        'total_won_all': total_won_all,
+        'total_revenue_all': total_revenue_all,
+        'source_labels': json.dumps([s['source'] for s in sources_data]),
+        'source_totals': json.dumps([s['total'] for s in sources_data]),
+        'source_revenues': json.dumps([float(s['revenue']) for s in sources_data]),
+    })
+    
+    return render(request, 'reports/marketing_report.html', ctx)
+
+
+# ─── New Report: Inventory Velocity & Aging ───────────────────────────────────
+
+@login_required
+def inventory_report_view(request):
+    """Inventory Velocity and Aging Analysis."""
+    if not has_role(request.user, 'admin', 'sales_manager'):
+        return render(request, 'reports/unauthorized.html')
+
+    ctx = _base_context(request)
+    
+    from apps.projects.models import Unit
+    units_qs = Unit.objects.filter(is_active=True).select_related('project')
+    
+    project_filter = request.GET.get('project')
+    if project_filter:
+        units_qs = units_qs.filter(project_id=project_filter)
+        
+    total_units = units_qs.count()
+    available_units = units_qs.filter(status__name='Available').count()
+    sold_units = units_qs.filter(status__name='Sold').count()
+    reserved_units = units_qs.filter(status__name='Reserved').count()
+    
+    # Velocity: Units sold in last 30, 90 days
+    thirty_days_ago = timezone.now() - timedelta(days=30)
+    ninety_days_ago = timezone.now() - timedelta(days=90)
+    
+    sold_last_30 = units_qs.filter(status__name='Sold', updated_at__gte=thirty_days_ago).count()
+    sold_last_90 = units_qs.filter(status__name='Sold', updated_at__gte=ninety_days_ago).count()
+    
+    # Aging: Available units by time on market (from created_at)
+    available_qs = units_qs.filter(status__name='Available')
+    aging_0_30 = available_qs.filter(created_at__gte=thirty_days_ago).count()
+    aging_31_90 = available_qs.filter(created_at__gte=ninety_days_ago, created_at__lt=thirty_days_ago).count()
+    aging_90_plus = available_qs.filter(created_at__lt=ninety_days_ago).count()
+    
+    # Inventory by Project
+    inventory_by_project = list(units_qs.values('project__name').annotate(
+        total=Count('id'),
+        available=Count('id', filter=Q(status__name='Available')),
+        sold=Count('id', filter=Q(status__name='Sold')),
+    ).order_by('-total'))
+    
+    # Top 10 Oldest Available Units
+    oldest_units = available_qs.order_by('created_at')[:10]
+
+    ctx.update({
+        'total_units': total_units,
+        'available_units': available_units,
+        'sold_units': sold_units,
+        'reserved_units': reserved_units,
+        'sold_last_30': sold_last_30,
+        'sold_last_90': sold_last_90,
+        'aging_data': {
+            '0_30': aging_0_30,
+            '31_90': aging_31_90,
+            '90_plus': aging_90_plus
+        },
+        'inventory_by_project': inventory_by_project,
+        'oldest_units': oldest_units,
+        'aging_labels': json.dumps(['0 - 30 يوم', '31 - 90 يوم', 'أكثر من 90 يوم']),
+        'aging_values': json.dumps([aging_0_30, aging_31_90, aging_90_plus]),
+        'status_labels': json.dumps(['متاح', 'مباع', 'محجوز']),
+        'status_values': json.dumps([available_units, sold_units, reserved_units]),
+    })
+    
+    return render(request, 'reports/inventory_report.html', ctx)
 
 
 # ─── Excel Exports ────────────────────────────────────────────────────────────
@@ -727,14 +923,40 @@ def financial_report_view(request):
     overdue_amount = (overdue_agg['total'] or 0) - (overdue_agg['paid'] or 0)
     overdue_count = overdue_installments.count()
 
-    # Defaulters (>30 days)
+    # Aging Report (المتأخرات وأعمار الديون)
     thirty_days_ago = today - timedelta(days=30)
+    sixty_days_ago = today - timedelta(days=60)
+    ninety_days_ago = today - timedelta(days=90)
+    
+    aging_data = {
+        '0_30': overdue_installments.filter(due_date__gte=thirty_days_ago).aggregate(
+            t=Sum(F('amount') - F('paid_amount')))['t'] or 0,
+        '31_60': overdue_installments.filter(due_date__lt=thirty_days_ago, due_date__gte=sixty_days_ago).aggregate(
+            t=Sum(F('amount') - F('paid_amount')))['t'] or 0,
+        '61_90': overdue_installments.filter(due_date__lt=sixty_days_ago, due_date__gte=ninety_days_ago).aggregate(
+            t=Sum(F('amount') - F('paid_amount')))['t'] or 0,
+        '90_plus': overdue_installments.filter(due_date__lt=ninety_days_ago).aggregate(
+            t=Sum(F('amount') - F('paid_amount')))['t'] or 0,
+    }
+
+    # Defaulters (>30 days)
     defaulter_installments = all_installments.filter(
         status__in=['pending', 'partial'], due_date__lt=thirty_days_ago,
     ).values('invoice__lead__full_name', 'invoice__lead_id').annotate(
         total_overdue=Sum(F('amount') - F('paid_amount')),
         count=Count('id'),
     ).order_by('-total_overdue')
+
+    # Cash Flow Projection (التدفق النقدي المتوقع - 6 أشهر القادمة)
+    six_months_ahead = today + timedelta(days=180)
+    cash_flow_qs = future_installments.filter(due_date__lte=six_months_ahead).annotate(
+        month=TruncMonth('due_date')
+    ).values('month').annotate(
+        expected=Sum(F('amount') - F('paid_amount'))
+    ).order_by('month')
+    
+    cashflow_labels = json.dumps([d['month'].strftime('%Y/%m') for d in cash_flow_qs] if cash_flow_qs else [])
+    cashflow_values = json.dumps([float(d['expected']) for d in cash_flow_qs] if cash_flow_qs else [])
 
     # Per-project breakdown
     per_project = active_invoices.values('unit__project__name').annotate(
@@ -773,6 +995,9 @@ def financial_report_view(request):
         'monthly_values': monthly_values,
         'collection_rate': round(total_collected / total_amount * 100, 1) if total_amount > 0 else 0,
         'overdue_installments': overdue_installments[:20],
+        'aging_data': aging_data,
+        'cashflow_labels': cashflow_labels,
+        'cashflow_values': cashflow_values,
     })
     return render(request, 'reports/financial_report.html', ctx)
 

@@ -111,3 +111,37 @@ def get_affordable_installments(lead, unit):
     # Sort affordable first, then by monthly installment
     affordable.sort(key=lambda x: (not x['is_affordable'], x['monthly_installment']))
     return affordable
+
+
+def get_stale_leads_queryset(base_qs, days=None):
+    """
+    Filter leads in open pipeline stages that have had no activities
+    or whose latest activity/creation was more than `days` ago.
+    """
+    from datetime import timedelta
+    from django.utils import timezone
+    from django.db.models import Max, Q
+    from apps.settings_app.models import SystemSettings
+
+    if days is None:
+        settings = SystemSettings.get_settings()
+        days = settings.stale_lead_days or 5
+
+    now = timezone.now()
+    cutoff_date = now - timedelta(days=days)
+
+    # Only open stages (not won and not lost)
+    open_leads = base_qs.filter(
+        is_active=True,
+        current_stage__is_won=False,
+        current_stage__is_lost=False,
+    ).annotate(
+        last_activity_date=Max('activities__scheduled_at')
+    )
+
+    stale_leads = open_leads.filter(
+        Q(last_activity_date__lt=cutoff_date) |
+        (Q(last_activity_date__isnull=True) & Q(created_at__lt=cutoff_date))
+    ).order_by('last_activity_date', 'created_at')
+
+    return stale_leads

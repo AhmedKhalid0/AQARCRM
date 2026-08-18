@@ -11,13 +11,13 @@
     </div>
     <div class="page-header__actions">
         {% if request.user.profile.is_manager %}
-        <button class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#priceIncreaseModal">
+        <button class="btn btn-warning rounded-pill shadow-sm" data-bs-toggle="modal" data-bs-target="#priceIncreaseModal">
             <i class="bi bi-graph-up-arrow me-1"></i> رفع الأسعار
         </button>
-        <a href="{% url 'unit_create' project.pk %}" class="btn btn-primary-custom">
+        <a href="{% url 'unit_create' project.pk %}" class="btn btn-primary rounded-pill px-4 shadow-sm">
             <i class="bi bi-plus-lg me-1"></i> إضافة وحدة
         </a>
-        <a href="{% url 'project_update' project.pk %}" class="btn btn-outline-custom">
+        <a href="{% url 'project_update' project.pk %}" class="btn btn-outline-primary rounded-pill px-4">
             <i class="bi bi-pencil me-1"></i> تعديل
         </a>
         {% endif %}
@@ -95,8 +95,8 @@
 
             <!-- Unit Type Breakdown -->
             <div class="col-12">
-                <div class="card">
-                    <div class="card-header"><h6 class="card-header__title mb-0"><i class="bi bi-grid me-2"></i>أنواع الوحدات</h6></div>
+                <div class="card border-0 shadow-sm rounded-4">
+                    <div class="card-header bg-white border-bottom pt-3 pb-0 px-4"><h6 class="card-header__title mb-3"><i class="bi bi-grid me-2 text-accent"></i>أنواع الوحدات</h6></div>
                     <div class="card-body py-2">
                         <div class="d-flex flex-wrap gap-2">
                             {% for t in type_data %}
@@ -113,7 +113,7 @@
 </div>
 
 <!-- Occupancy Bar -->
-<div class="card mb-4">
+<div class="card border-0 shadow-sm rounded-4 mb-4">
     <div class="card-body py-3">
         <div class="d-flex justify-content-between align-items-center mb-2">
             <span class="fw-semibold" style="font-size:var(--fs-sm);">نسبة الإشغال والتوافر</span>
@@ -128,14 +128,14 @@
 </div>
 
 <!-- Project Files & Documents -->
-<div class="card mb-4">
-    <div class="card-header d-flex justify-content-between align-items-center">
-        <h6 class="mb-0"><i class="bi bi-folder2-open me-2"></i>ملفات ومستندات المشروع</h6>
-        <div class="d-flex gap-2">
-            <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#uploadProjectImageModal">
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-header bg-white border-bottom pt-3 pb-0 px-4 d-flex justify-content-between align-items-center">
+        <h6 class="mb-3"><i class="bi bi-folder2-open me-2 text-accent"></i>ملفات ومستندات المشروع</h6>
+        <div class="d-flex gap-2 mb-3">
+            <button class="btn btn-sm btn-outline-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#uploadProjectImageModal">
                 <i class="bi bi-image me-1"></i>رفع صور
             </button>
-            <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#uploadProjectFileModal">
+            <button class="btn btn-sm btn-primary rounded-pill px-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#uploadProjectFileModal">
                 <i class="bi bi-cloud-upload me-1"></i>رفع ملفات
             </button>
         </div>
@@ -253,19 +253,44 @@
     </div>
 </div>
 
-<!-- Units Table -->
-<div class="card">
-    <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
-        <h5 class="card-header__title"><i class="bi bi-grid-fill me-2"></i>الوحدات</h5>
-        <div class="d-flex gap-2">
+<!-- Units Section with Matrix & Table Tabs -->
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-header bg-white py-3 border-0 d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <div class="d-flex align-items-center gap-3">
+            <h5 class="mb-0 fw-bold"><i class="bi bi-grid-3x3-gap-fill me-2 text-primary"></i>خريطة ووحدات المشروع</h5>
+            <!-- View Switcher Pills -->
+            <ul class="nav nav-pills p-1 bg-light rounded-pill border" id="unitViewTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active rounded-pill py-1 px-3 fw-bold small" id="matrix-tab" data-bs-toggle="pill" data-bs-target="#tab-matrix" type="button" role="tab">
+                        <i class="bi bi-grid-3x3-gap-fill me-1"></i>خريطة الوحدات
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link rounded-pill py-1 px-3 fw-bold small" id="table-tab" data-bs-toggle="pill" data-bs-target="#tab-table" type="button" role="tab">
+                        <i class="bi bi-table me-1"></i>الجدول التفصيلي
+                    </button>
+                </li>
+            </ul>
+        </div>
+
+        <!-- Filters -->
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <!-- Legend Indicators -->
+            <div class="d-flex align-items-center gap-2 me-2 small fw-bold">
+                <span class="badge rounded-pill" style="background:#ecfdf5; color:#059669; border:1px solid #a7f3d0;"><i class="bi bi-circle-fill me-1" style="font-size:0.6rem;"></i>متاح ({{ stats.available }})</span>
+                <span class="badge rounded-pill" style="background:#fffbeb; color:#d97706; border:1px solid #fde68a;"><i class="bi bi-circle-fill me-1" style="font-size:0.6rem;"></i>محجوز ({{ stats.reserved }})</span>
+                <span class="badge rounded-pill" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca;"><i class="bi bi-circle-fill me-1" style="font-size:0.6rem;"></i>مباع ({{ stats.sold }})</span>
+                <span class="badge rounded-pill" style="background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe;"><i class="bi bi-arrow-repeat me-1"></i>ريسيل ({{ stats.resale }})</span>
+            </div>
+
             <form method="get" class="d-flex gap-2">
-                <select name="unit_type" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                <select name="unit_type" class="form-select form-select-sm rounded-pill" style="width:auto;" onchange="this.form.submit()">
                     <option value="">كل الأنواع</option>
                     {% for ut in unit_types %}
                     <option value="{{ ut.id }}" {% if unit_type_filter == ut.id|stringformat:"s" %}selected{% endif %}>{{ ut.name_ar }}</option>
                     {% endfor %}
                 </select>
-                <select name="status" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                <select name="status" class="form-select form-select-sm rounded-pill" style="width:auto;" onchange="this.form.submit()">
                     <option value="">كل الحالات</option>
                     {% for s in unit_statuses %}
                     <option value="{{ s.id }}" {% if status_filter == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name_ar }}</option>
@@ -274,44 +299,442 @@
             </form>
         </div>
     </div>
-    <div class="card-body p-0">
-        {% if units %}
-        <table class="data-table">
-            <thead><tr><th>رقم الوحدة</th><th>النوع</th><th>المساحة</th><th>الغرف</th><th>السعر</th><th>الحالة</th><th></th></tr></thead>
-            <tbody>
-                {% for unit in units %}
-                <tr>
-                    <td class="fw-semibold">
-                        <a href="{% url 'unit_detail' unit.pk %}" class="text-accent">{{ unit.unit_number }}</a>
-                    </td>
-                    <td>{{ unit.unit_type.name_ar }}</td>
-                    <td>{{ unit.area }} م²</td>
-                    <td>{{ unit.bedrooms|default:"—" }}</td>
-                    <td dir="ltr" class="fw-bold">{{ unit.price|floatformat:0 }} {{ sys_currency_symbol }}</td>
-                    <td>
-                        <span class="status-badge" style="background-color: {{ unit.status.color }}15; color: {{ unit.status.color }};">
-                            {{ unit.status.name_ar }}
-                        </span>
-                    </td>
-                    <td>
-                        <a href="{% url 'unit_detail' unit.pk %}" class="btn btn-sm btn-outline-custom me-1"><i class="bi bi-eye"></i></a>
-                        {% if request.user.profile.is_manager %}
-                        <a href="{% url 'unit_update' unit.pk %}" class="btn btn-sm btn-outline-custom"><i class="bi bi-pencil"></i></a>
-                        {% endif %}
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-        {% else %}
-        <div class="empty-state">
-            <div class="empty-state__icon"><i class="bi bi-house-door"></i></div>
-            <div class="empty-state__title">لا يوجد وحدات</div>
-            <div class="empty-state__text">أضف وحدات لهذا المشروع</div>
+
+    <div class="card-body p-4">
+        <div class="tab-content" id="unitViewTabsContent">
+            
+            <!-- ─── 1. INTERACTIVE VISUAL MATRIX TAB ────────────────────── -->
+            <div class="tab-pane fade show active" id="tab-matrix" role="tabpanel">
+                {% if buildings_matrix %}
+                    {% for building_name, floors in buildings_matrix.items %}
+                    <div class="building-section mb-4 p-4 rounded-4 border bg-light bg-opacity-50">
+                        <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-2">
+                            <h6 class="fw-bold mb-0 text-dark">
+                                <i class="bi bi-building me-2 text-primary"></i>{{ building_name }}
+                            </h6>
+                            <span class="text-muted small">عمارة / بلوك</span>
+                        </div>
+
+                        <div class="d-flex flex-column gap-3">
+                            {% for floor_name, floor_units in floors.items %}
+                            <div class="floor-row d-flex flex-wrap align-items-center gap-3 p-2 rounded-3 bg-white border">
+                                <div class="floor-label fw-bold text-muted small px-2 py-1 rounded bg-light border text-center" style="min-width: 90px;">
+                                    <i class="bi bi-layers me-1"></i>{{ floor_name }}
+                                </div>
+
+                                <div class="units-grid d-flex flex-wrap gap-2 flex-grow-1">
+                                    {% for unit in floor_units %}
+                                    <!-- Unit Card Item -->
+                                    <div class="unit-matrix-card p-3 rounded-4 transition shadow-sm position-relative d-flex flex-column justify-content-between"
+                                         style="min-width: 170px; max-width: 190px; flex: 1 1 170px;
+                                                {% if unit.is_resale %}
+                                                    background: #f0f7ff; border: 2px solid #3b82f6;
+                                                {% elif unit.status.name == 'Available' or unit.status.name_ar == 'متاح' %}
+                                                    background: #f0fdf4; border: 2px solid #10b981;
+                                                {% elif unit.status.name == 'Reserved' or unit.status.name_ar == 'محجوز' %}
+                                                    background: #fffbeb; border: 2px solid #f59e0b;
+                                                {% else %}
+                                                    background: #fef2f2; border: 2px solid #f87171;
+                                                {% endif %}"
+                                         data-unit-id="{{ unit.pk }}"
+                                         data-unit-number="{{ unit.unit_number }}"
+                                         data-unit-price="{{ unit.price|floatformat:0 }}"
+                                         data-unit-area="{{ unit.area }}">
+                                        
+                                        <div>
+                                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                                <span class="fw-bolder fs-5" style="color:var(--neutral-800);">#{{ unit.unit_number }}</span>
+                                                {% if unit.is_resale %}
+                                                    <span class="badge rounded-pill bg-primary text-white" style="font-size:0.7rem;"><i class="bi bi-arrow-repeat me-1"></i>ريسيل</span>
+                                                {% else %}
+                                                    <span class="badge rounded-pill" style="background:{{ unit.status.color }}20; color:{{ unit.status.color }}; border: 1px solid {{ unit.status.color }}40; font-size:0.7rem;">
+                                                        {{ unit.status.name_ar }}
+                                                    </span>
+                                                {% endif %}
+                                            </div>
+
+                                            <div class="text-muted small mb-2" style="font-size:0.75rem;">
+                                                <span>{{ unit.unit_type.name_ar }}</span> • <span>{{ unit.area }} م²</span>
+                                                {% if unit.bedrooms %} • <span>{{ unit.bedrooms }} غرف</span>{% endif %}
+                                            </div>
+
+                                            <div class="fw-bold mb-2" style="font-size:0.9rem; color:var(--neutral-900);" dir="ltr">
+                                                {{ unit.price|floatformat:0 }} {{ sys_currency_symbol }}
+                                            </div>
+
+                                            {% if unit.is_resale and unit.over_price %}
+                                             <div class="small text-primary fw-bold mb-2 p-1 rounded bg-primary bg-opacity-10" style="font-size:0.7rem;">
+                                                الأوفر: {{ unit.over_price|floatformat:0 }} ج.م
+                                            </div>
+                                            {% endif %}
+
+                                            {% if unit.status.name == 'Reserved' and unit.client %}
+                                            <div class="small text-warning fw-bold mb-2" style="font-size:0.7rem;">
+                                                <i class="bi bi-person-fill"></i> {{ unit.client.full_name|truncatechars:14 }}
+                                            </div>
+                                            {% endif %}
+                                        </div>
+
+                                        <!-- Card Quick Actions -->
+                                        <div class="d-flex gap-1 pt-2 border-top mt-2">
+                                            <a href="{% url 'unit_detail' unit.pk %}" class="btn btn-sm btn-light border rounded-pill px-2 py-0 flex-grow-1 text-center" style="font-size:0.75rem;" title="تفاصيل كاملة">
+                                                <i class="bi bi-eye"></i> التفاصيل
+                                            </a>
+                                            
+                                            {% if unit.status.name == 'Available' or unit.status.name_ar == 'متاح' %}
+                                            <button type="button" class="btn btn-sm btn-success rounded-pill px-2 py-0" style="font-size:0.75rem;"
+                                                    data-bs-toggle="modal" data-bs-target="#quickReserveModal"
+                                                    data-unit-id="{{ unit.pk }}"
+                                                    data-unit-number="{{ unit.unit_number }}"
+                                                    data-unit-price="{{ unit.price|floatformat:0 }}"
+                                                    title="حجز فوري">
+                                                <i class="bi bi-bookmark-plus"></i> حجز
+                                            </button>
+                                            {% if unit.is_resale %}
+                                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2 py-0" style="font-size:0.75rem;"
+                                                    data-bs-toggle="modal" data-bs-target="#resaleModal"
+                                                    data-unit-id="{{ unit.pk }}"
+                                                    data-unit-number="{{ unit.unit_number }}"
+                                                    data-orig-price="{{ unit.original_contract_price|default:unit.price|floatformat:0|cut:',' }}"
+                                                    data-client-name="{{ unit.resale_owner_name }}"
+                                                    data-client-phone="{{ unit.resale_owner_phone }}"
+                                                    data-paid-amount="{{ unit.paid_amount_to_developer|floatformat:0|cut:',' }}"
+                                                    data-over-price="{{ unit.over_price|default:''|floatformat:0|cut:',' }}"
+                                                    data-remaining-amount="{{ unit.remaining_installments_amount|floatformat:0|cut:',' }}"
+                                                    title="تعديل شروط وسعر الريسيل">
+                                                <i class="bi bi-pencil-square"></i> ريسيل
+                                            </button>
+                                            {% endif %}
+                                            {% elif unit.status.name == 'Reserved' or unit.status.name_ar == 'محجوز' %}
+                                            <form method="POST" action="{% url 'unit_cancel_reservation' unit.pk %}" onsubmit="return confirm('هل تريد إلغاء حجز الوحدة #{{ unit.unit_number }} وإعادتها لقائمة المتاح؟')">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-2 py-0" style="font-size:0.75rem;" title="إلغاء الحجز">
+                                                    <i class="bi bi-x-circle"></i>
+                                                </button>
+                                            </form>
+                                            {% elif unit.status.name == 'Sold' or unit.status.name_ar == 'مباع' %}
+                                                {% if not unit.is_resale %}
+                                                <button type="button" class="btn btn-sm btn-primary rounded-pill px-2 py-0" style="font-size:0.75rem;"
+                                                        data-bs-toggle="modal" data-bs-target="#resaleModal"
+                                                        data-unit-id="{{ unit.pk }}"
+                                                        data-unit-number="{{ unit.unit_number }}"
+                                                        data-orig-price="{{ unit.auto_resale_data.orig_price|floatformat:0|cut:',' }}"
+                                                        data-client-name="{{ unit.auto_resale_data.owner_name }}"
+                                                        data-client-phone="{{ unit.auto_resale_data.owner_phone }}"
+                                                        data-paid-amount="{{ unit.auto_resale_data.paid|floatformat:0|cut:',' }}"
+                                                        data-over-price=""
+                                                        data-remaining-amount="{{ unit.auto_resale_data.remaining|floatformat:0|cut:',' }}"
+                                                        title="طرح لإعادة البيع">
+                                                    <i class="bi bi-arrow-repeat"></i> ريسيل
+                                                </button>
+                                                {% endif %}
+                                            {% endif %}
+                                        </div>
+
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                <div class="empty-state py-5 text-center">
+                    <div class="empty-state__icon fs-1 text-muted mb-2"><i class="bi bi-grid-3x3"></i></div>
+                    <div class="empty-state__title fw-bold fs-5">لا توجد وحدات مطابقة للفلتر</div>
+                    <div class="empty-state__text text-muted">قم بتغيير خيارات الفلترة أو أضف وحدات جديدة للمشروع</div>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- ─── 2. DETAILED TABLE TAB ──────────────────────────────── -->
+            <div class="tab-pane fade" id="tab-table" role="tabpanel">
+                {% if units %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="bg-light">
+                            <tr>
+                                <th>رقم الوحدة</th>
+                                <th>العمارة / البلوك</th>
+                                <th>النوع</th>
+                                <th>المساحة</th>
+                                <th>الغرف</th>
+                                <th>السعر</th>
+                                <th>نوع البيع</th>
+                                <th>الحالة</th>
+                                <th>إجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for unit in units %}
+                            <tr>
+                                <td class="fw-bold">
+                                    <a href="{% url 'unit_detail' unit.pk %}" class="text-primary text-decoration-none">#{{ unit.unit_number }}</a>
+                                </td>
+                                <td>{{ unit.building|default:"—" }}</td>
+                                <td>{{ unit.unit_type.name_ar }}</td>
+                                <td>{{ unit.area }} م²</td>
+                                <td>{{ unit.bedrooms|default:"—" }}</td>
+                                <td dir="ltr" class="fw-bold">{{ unit.price|floatformat:0 }} {{ sys_currency_symbol }}</td>
+                                <td>
+                                    {% if unit.is_resale %}
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2">إعادة بيع (ريسيل)</span>
+                                    {% else %}
+                                    <span class="badge bg-light text-muted border rounded-pill px-2">بيع مطور (أولي)</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="status-badge rounded-pill px-3 py-1" style="background-color: {{ unit.status.color }}15; color: {{ unit.status.color }}; border: 1px solid {{ unit.status.color }}40;">
+                                        {{ unit.status.name_ar }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <a href="{% url 'unit_detail' unit.pk %}" class="btn btn-sm btn-light border rounded-circle" title="عرض"><i class="bi bi-eye text-primary"></i></a>
+                                    {% if request.user.profile.is_manager %}
+                                    <a href="{% url 'unit_update' unit.pk %}" class="btn btn-sm btn-light border rounded-circle" title="تعديل"><i class="bi bi-pencil text-muted"></i></a>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="empty-state py-5 text-center">
+                    <div class="empty-state__icon fs-1 text-muted"><i class="bi bi-house-door"></i></div>
+                    <div class="empty-state__title fw-bold fs-5">لا توجد وحدات</div>
+                    <div class="empty-state__text text-muted">أضف وحدات لهذا المشروع</div>
+                </div>
+                {% endif %}
+            </div>
+
         </div>
-        {% endif %}
     </div>
 </div>
+
+<!-- Quick Reservation Modal -->
+<div class="modal fade" id="quickReserveModal" tabindex="-1" aria-labelledby="quickReserveModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="POST" id="quickReserveForm" action="">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <div class="modal-content rounded-4 border-0 shadow">
+                <div class="modal-header bg-success text-white py-3 border-0">
+                    <h6 class="modal-title fw-bold" id="quickReserveModalLabel">
+                        <i class="bi bi-bookmark-check-fill me-2"></i>حجز فوري للوحدة <span id="reserveModalUnitNum" class="badge bg-white text-success ms-1"></span>
+                    </h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">العميل المراد الحجز له *</label>
+                        {{ quick_reservation_form.client }}
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">مبلغ جدية الحجز (ج.م)</label>
+                            {{ quick_reservation_form.reservation_deposit }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">مدة الحجز (بالأيام)</label>
+                            {{ quick_reservation_form.reservation_days }}
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label fw-bold">ملاحظات الحجز</label>
+                        {{ quick_reservation_form.notes }}
+                    </div>
+                </div>
+                <div class="modal-footer border-0 bg-light p-3">
+                    <button type="button" class="btn btn-light rounded-pill px-3" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-success rounded-pill px-4 fw-bold shadow-sm">
+                        <i class="bi bi-check-lg me-1"></i>تأكيد حجز الوحدة
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Resale Listing Modal -->
+<div class="modal fade" id="resaleModal" tabindex="-1" aria-labelledby="resaleModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <form method="POST" id="resaleForm" action="">
+            {% csrf_token %}
+            <div class="modal-content rounded-4 border-0 shadow">
+                <div class="modal-header bg-primary text-white py-3 border-0">
+                    <h6 class="modal-title fw-bold" id="resaleModalLabel">
+                        <i class="bi bi-arrow-repeat me-2"></i>طرح الوحدة <span id="resaleModalUnitNum" class="badge bg-white text-primary ms-1"></span> لإعادة البيع (Resale)
+                    </h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="alert alert-info border-0 rounded-3 mb-4 small">
+                        <i class="bi bi-info-circle-fill me-1"></i> سيتم تحويل الوحدة لحالة "متاح" في السوق وإتاحة حجزها للمشترين الجدد مع إبراز بيانات المالك والأوفر المطلوب.
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">اسم المالك الحالي *</label>
+                            <input type="text" name="resale_owner_name" id="resaleOwnerName" class="form-control" placeholder="اسم مالك الوحدة" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">هاتف المالك *</label>
+                            <input type="text" name="resale_owner_phone" id="resaleOwnerPhone" class="form-control" dir="ltr" placeholder="01xxxxxxxxx" required>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">سعر الشراء الأصلي في العقد</label>
+                            <input type="text" inputmode="numeric" name="original_contract_price" id="resaleOrigPrice" class="form-control numeric-format" dir="ltr" placeholder="سعر الشراء">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">المدفوع للمطور حتى الآن *</label>
+                            <input type="text" inputmode="numeric" name="paid_amount_to_developer" id="resalePaidDev" class="form-control numeric-format" dir="ltr" placeholder="المبلغ المدفوع للمطور" required>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">قيمة الأوفر المطلوب (المكسب) *</label>
+                            <input type="text" inputmode="numeric" name="over_price" id="resaleOverPrice" class="form-control numeric-format" dir="ltr" placeholder="المكسب المطلوب" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">المتبقي من أقساط للشركة المطورة</label>
+                            <input type="text" inputmode="numeric" name="remaining_installments_amount" id="resaleRemInst" class="form-control numeric-format" dir="ltr" placeholder="إجمالي الأقساط المتبقية">
+                        </div>
+                    </div>
+
+                    <div class="p-3 rounded-3 mb-3 bg-light border d-flex justify-content-around text-center">
+                        <div>
+                            <div class="text-muted small">الكاش المطلوب من المشتري (المدفوع + الأوفر)</div>
+                            <div class="fw-bold fs-5 text-primary" id="resaleLiveCashReq">0 ج.م</div>
+                        </div>
+                        <div class="vr"></div>
+                        <div>
+                            <div class="text-muted small">إجمالي سعر بيع الوحدة بالريسيل</div>
+                            <div class="fw-bold fs-5 text-dark" id="resaleLiveTotalPrice">0 ج.م</div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">موقف وديعة الصيانة</label>
+                            <select name="maintenance_deposit_status" class="form-select">
+                                <option value="paid">مدفوعة بالكامل</option>
+                                <option value="unpaid">غير مدفوعة</option>
+                                <option value="included">مضمنة بالسعر المطلوب</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">عمولة الشركة المقررة (ج.م)</label>
+                            <input type="text" inputmode="numeric" name="commission_amount" id="resaleCommission" class="form-control numeric-format" dir="ltr" placeholder="قيمة العمولة">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 bg-light p-3">
+                    <button type="button" class="btn btn-light rounded-pill px-3" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold shadow-sm">
+                        <i class="bi bi-check-lg me-1"></i>طرح الوحدة في الريسيل الآن
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    function formatWithCommas(val) {
+        if (val === null || val === undefined || val === '') return '';
+        const numStr = val.toString().replace(/[^0-9.]/g, '');
+        if (!numStr) return '';
+        const parts = numStr.split('.');
+        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        return parts.join('.');
+    }
+
+    function parseNumeric(val) {
+        if (!val) return 0;
+        return parseFloat(val.toString().replace(/,/g, '')) || 0;
+    }
+
+    // Attach real-time formatting to all numeric-format inputs
+    document.querySelectorAll('.numeric-format').forEach(function(input) {
+        input.addEventListener('input', function() {
+            const rawVal = this.value.replace(/[^0-9.]/g, '');
+            this.value = formatWithCommas(rawVal);
+        });
+    });
+
+    // Quick Reserve Modal Handling
+    const reserveModal = document.getElementById('quickReserveModal');
+    if (reserveModal) {
+        reserveModal.addEventListener('show.bs.modal', function(event) {
+            const button = event.relatedTarget;
+            const unitId = button.getAttribute('data-unit-id');
+            const unitNum = button.getAttribute('data-unit-number');
+            document.getElementById('reserveModalUnitNum').textContent = '#' + unitNum;
+            document.getElementById('quickReserveForm').action = '/projects/units/' + unitId + '/quick-reserve/';
+        });
+    }
+
+    // Resale Modal Handling & Smart Autofill from Contract
+    const resaleModal = document.getElementById('resaleModal');
+    if (resaleModal) {
+        const origPriceInput = document.getElementById('resaleOrigPrice');
+        const ownerNameInput = document.getElementById('resaleOwnerName');
+        const ownerPhoneInput = document.getElementById('resaleOwnerPhone');
+        const paidInput = document.getElementById('resalePaidDev');
+        const overInput = document.getElementById('resaleOverPrice');
+        const remInput = document.getElementById('resaleRemInst');
+
+        function updateResaleLiveCalc() {
+            const paid = parseNumeric(paidInput.value);
+            const over = parseNumeric(overInput.value);
+            const rem = parseNumeric(remInput.value);
+            const cashReq = paid + over;
+            const totalResale = cashReq + rem;
+
+            const cashEl = document.getElementById('resaleLiveCashReq');
+            const totalEl = document.getElementById('resaleLiveTotalPrice');
+            if (cashEl) cashEl.textContent = formatWithCommas(cashReq) + ' ج.م';
+            if (totalEl) totalEl.textContent = formatWithCommas(totalResale) + ' ج.م';
+        }
+
+        resaleModal.addEventListener('show.bs.modal', function(event) {
+            const button = event.relatedTarget;
+            const unitId = button.getAttribute('data-unit-id');
+            const unitNum = button.getAttribute('data-unit-number');
+            const origPrice = button.getAttribute('data-orig-price') || '';
+            const clientName = button.getAttribute('data-client-name') || '';
+            const clientPhone = button.getAttribute('data-client-phone') || '';
+            const paidAmount = button.getAttribute('data-paid-amount') || '';
+            const overPrice = button.getAttribute('data-over-price') || '';
+            const remAmount = button.getAttribute('data-remaining-amount') || '';
+
+            document.getElementById('resaleModalUnitNum').textContent = '#' + unitNum;
+            document.getElementById('resaleForm').action = '/projects/units/' + unitId + '/resale/';
+            if (origPriceInput) origPriceInput.value = formatWithCommas(origPrice);
+            if (ownerNameInput) ownerNameInput.value = clientName;
+            if (ownerPhoneInput) ownerPhoneInput.value = clientPhone;
+            if (paidInput) paidInput.value = formatWithCommas(paidAmount);
+            if (overInput) overInput.value = formatWithCommas(overPrice);
+            if (remInput) remInput.value = formatWithCommas(remAmount);
+            updateResaleLiveCalc();
+        });
+
+        [paidInput, overInput, remInput].forEach(el => {
+            if (el) {
+                el.addEventListener('input', updateResaleLiveCalc);
+            }
+        });
+    }
+});
+</script>
 
 <!-- Payment Plans Section -->
 {% if payment_plans %}

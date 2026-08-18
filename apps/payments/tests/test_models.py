@@ -95,7 +95,7 @@ class TestInvoice:
 
     def test_invoice_creation(self):
         inv = self._create_invoice()
-        assert inv.invoice_number.startswith('INV-')
+        assert inv.invoice_number.startswith('CON-')
         assert inv.status == 'active'
         assert inv.total_amount == Decimal('1000000')
 
@@ -141,8 +141,8 @@ class TestInvoice:
         num1 = inv1.invoice_number
         num2 = Invoice.generate_invoice_number()
         # Should be sequential
-        n1 = int(num1.replace('INV-', ''))
-        n2 = int(num2.replace('INV-', ''))
+        n1 = int(num1.replace('CON-', ''))
+        n2 = int(num2.replace('CON-', ''))
         assert n2 == n1 + 1
 
     def test_recalculate_paid_from_installments(self):

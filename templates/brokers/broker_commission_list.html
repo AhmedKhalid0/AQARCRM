@@ -1,0 +1,281 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}سجل عمولات شركات البروكرز | AQAR CRM{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard' %}" class="text-decoration-none">لوحة التحكم</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'broker_list' %}" class="text-decoration-none">شركات البروكرز</a></li>
+        <li class="breadcrumb-item active" aria-current="page">سجل عمولات البروكرز</li>
+    </ol>
+</nav>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .bcomm-table th {
+        background: #f8fafc;
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: #475569;
+        padding: 14px 16px;
+        border-bottom: 2px solid #e2e8f0;
+    }
+    .bcomm-table td {
+        padding: 14px 16px;
+        vertical-align: middle;
+        border-bottom: 1px solid #f1f5f9;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0 py-2">
+    <!-- Header -->
+    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+        <div class="d-flex align-items-center gap-3">
+            <span class="p-2 rounded-3 bg-success-subtle text-success d-inline-flex align-items-center justify-content-center shadow-sm" style="width:48px;height:48px;">
+                <i class="bi bi-receipt fs-3"></i>
+            </span>
+            <div>
+                <h1 class="h3 fw-bold mb-1 text-dark">سجل عمولات شركات البروكرز والتسويق</h1>
+                <p class="text-muted small mb-0">متابعة استحقاق، مراجعة، اعتماد، وصرف العمولات الخارجية للوسطاء</p>
+            </div>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'broker_list' %}" class="btn btn-light border rounded-pill px-3 py-2 fw-semibold text-secondary">
+                <i class="bi bi-diagram-3 me-1"></i>دليل البروكرز
+            </a>
+        </div>
+    </div>
+
+    <!-- Messages -->
+    {% if messages %}
+    {% for msg in messages %}
+    <div class="alert alert-{{ msg.tags }} alert-dismissible fade show rounded-4 shadow-sm mb-4" role="alert">
+        <i class="bi bi-info-circle-fill me-2"></i>{{ msg }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    <!-- Filter Strip -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-3">
+            <form method="get" class="row g-2 align-items-center">
+                <!-- Search -->
+                <div class="col-lg-4 col-md-6 col-12">
+                    <div class="input-group rounded-pill border bg-light">
+                        <span class="input-group-text bg-transparent border-0 text-muted ps-3"><i class="bi bi-search"></i></span>
+                        <input type="text" name="search" value="{{ search }}" class="form-control bg-transparent border-0" placeholder="بحث باسم البروكر، رقم العقد، أو العميل...">
+                        {% if search %}
+                        <a href="?{% if status_filter %}status={{ status_filter }}{% endif %}" class="btn btn-sm btn-link text-muted pe-3 text-decoration-none"><i class="bi bi-x-circle-fill"></i></a>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Status Filter -->
+                <div class="col-lg-3 col-md-6 col-12">
+                    <select name="status" class="form-select rounded-pill" onchange="this.form.submit()">
+                        <option value="">كل حالات العمولات</option>
+                        <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>⏳ قيد المراجعة والاعتماد</option>
+                        <option value="approved" {% if status_filter == 'approved' %}selected{% endif %}>✅ معتمدة جاهزة للصرف</option>
+                        <option value="paid" {% if status_filter == 'paid' %}selected{% endif %}>💳 تم الصرف</option>
+                        <option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>❌ ملغاة</option>
+                    </select>
+                </div>
+
+                <!-- Broker Filter -->
+                <div class="col-lg-3 col-md-6 col-12">
+                    <select name="broker" class="form-select rounded-pill" onchange="this.form.submit()">
+                        <option value="">كل شركات البروكرز</option>
+                        {% for b in brokers %}
+                        <option value="{{ b.id }}" {% if broker_filter == b.id|stringformat:"s" %}selected{% endif %}>
+                            {{ b.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Submit -->
+                <div class="col-lg-2 col-12 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold shadow-sm flex-fill">
+                        <i class="bi bi-funnel-fill me-1"></i>تصفية
+                    </button>
+                    {% if search or status_filter or broker_filter %}
+                    <a href="{% url 'broker_commission_list' %}" class="btn btn-light border rounded-pill px-3">
+                        <i class="bi bi-arrow-clockwise"></i>
+                    </a>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Commissions Table Card -->
+    <div class="card border-0 rounded-4 shadow-sm overflow-hidden mb-4">
+        <div class="card-header bg-white py-3 px-4 d-flex justify-content-between align-items-center border-bottom">
+            <div class="d-flex align-items-center gap-2">
+                <span class="p-2 rounded-3 bg-success-subtle text-success d-inline-flex align-items-center justify-content-center" style="width:34px;height:34px;">
+                    <i class="bi bi-cash-stack"></i>
+                </span>
+                <h6 class="mb-0 fw-bold text-dark">جدول استحقاقات عمولات البروكرز</h6>
+            </div>
+            <div class="d-flex gap-3 text-muted small">
+                <span>إجمالي مبيعات الفلتر: <strong class="text-primary" dir="ltr">{{ total_deal_amount|floatformat:0|intcomma }} ج.م</strong></span>
+                <span>•</span>
+                <span>إجمالي العمولات: <strong class="text-success" dir="ltr">{{ total_comm_amount|floatformat:0|intcomma }} ج.م</strong></span>
+            </div>
+        </div>
+
+        <div class="card-body p-0">
+            {% if commissions %}
+            <div class="table-responsive">
+                <table class="table bcomm-table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">شركة البروكر</th>
+                            <th>رقم العقد والعميل</th>
+                            <th>الوحدة والمشروع</th>
+                            <th>قيمة الصفقة</th>
+                            <th>نسبة العمولة</th>
+                            <th>مبلغ العمولة المستحقة</th>
+                            <th class="text-center">الحالة</th>
+                            <th class="text-end pe-4">الإجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for comm in commissions %}
+                        <tr>
+                            <!-- Broker -->
+                            <td class="ps-4">
+                                <a href="{% url 'broker_detail' comm.broker.pk %}" class="fw-bold text-dark text-decoration-none">
+                                    {{ comm.broker.name }}
+                                </a>
+                                <div class="text-muted small">{{ comm.broker.contact_person }} ({{ comm.broker.phone }})</div>
+                            </td>
+
+                            <!-- Contract & Client -->
+                            <td>
+                                <a href="{% url 'invoice_detail' comm.invoice.pk %}" class="fw-bold text-primary text-decoration-none">
+                                    #{{ comm.invoice.invoice_number }}
+                                </a>
+                                <div class="fw-semibold text-dark small mt-1">{{ comm.invoice.lead.full_name }}</div>
+                            </td>
+
+                            <!-- Unit -->
+                            <td>
+                                <div class="fw-bold text-dark">{{ comm.invoice.unit.unit_number }}</div>
+                                <div class="text-muted small">{{ comm.invoice.unit.project.name }}</div>
+                            </td>
+
+                            <!-- Deal Amount -->
+                            <td>
+                                <div class="fw-bold text-dark" dir="ltr">{{ comm.deal_amount|floatformat:0|intcomma }} ج.م</div>
+                            </td>
+
+                            <!-- Rate -->
+                            <td>
+                                <span class="badge bg-light text-dark border px-2 py-1 rounded-pill fw-bold">{{ comm.commission_rate }}%</span>
+                            </td>
+
+                            <!-- Amount -->
+                            <td>
+                                <div class="fw-bolder text-success fs-6" dir="ltr">{{ comm.commission_amount|floatformat:0|intcomma }} ج.م</div>
+                            </td>
+
+                            <!-- Status -->
+                            <td class="text-center">
+                                {% if comm.status == 'pending' %}
+                                <span class="badge bg-warning-subtle text-warning px-3 py-1 rounded-pill fw-bold">قيد المراجعة</span>
+                                {% elif comm.status == 'approved' %}
+                                <span class="badge bg-primary-subtle text-primary px-3 py-1 rounded-pill fw-bold">معتمدة للصرف</span>
+                                {% elif comm.status == 'paid' %}
+                                <span class="badge bg-success-subtle text-success px-3 py-1 rounded-pill fw-bold">تم الصرف</span>
+                                {% if comm.payment_reference %}
+                                <div class="text-muted" style="font-size:0.7rem;" dir="ltr">سند: #{{ comm.payment_reference }}</div>
+                                {% endif %}
+                                {% else %}
+                                <span class="badge bg-danger-subtle text-danger px-3 py-1 rounded-pill fw-bold">ملغاة</span>
+                                {% endif %}
+                            </td>
+
+                            <!-- Actions -->
+                            <td class="text-end pe-4">
+                                <div class="d-flex justify-content-end gap-1">
+                                    {% if comm.status == 'pending' %}
+                                    <form method="POST" action="{% url 'approve_broker_commission' comm.pk %}" style="display:inline;">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" title="اعتماد العمولة">
+                                            <i class="bi bi-check-lg me-1"></i>اعتماد
+                                        </button>
+                                    </form>
+                                    {% elif comm.status == 'approved' %}
+                                    <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#payModal{{ comm.pk }}">
+                                        <i class="bi bi-cash me-1"></i>تسجيل الصرف
+                                    </button>
+                                    {% endif %}
+                                    <a href="{% url 'invoice_detail' comm.invoice.pk %}" class="btn btn-sm btn-light border rounded-pill px-2 text-muted" title="تفاصيل العقد">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                </div>
+
+                                <!-- Modal: Pay Commission -->
+                                {% if comm.status == 'approved' %}
+                                <div class="modal fade" id="payModal{{ comm.pk }}" tabindex="-1" aria-hidden="true">
+                                    <div class="modal-dialog modal-dialog-centered modal-sm">
+                                        <form method="POST" action="{% url 'pay_broker_commission' comm.pk %}">
+                                            {% csrf_token %}
+                                            <div class="modal-content rounded-4 border-0 shadow-lg text-start">
+                                                <div class="modal-header bg-success text-white border-0 py-3 px-4">
+                                                    <h5 class="modal-title fw-bold d-flex align-items-center gap-2">
+                                                        <i class="bi bi-cash-coin"></i>
+                                                        <span>تأكيد صرف عمولة البروكر</span>
+                                                    </h5>
+                                                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                                </div>
+                                                <div class="modal-body p-4">
+                                                    <p class="small text-muted mb-3">
+                                                        صرف عمولة عقد <strong>#{{ comm.invoice.invoice_number }}</strong> لشركة <strong>{{ comm.broker.name }}</strong> بقيمة:
+                                                        <span class="d-block fs-5 fw-bold text-success text-center my-2" dir="ltr">{{ comm.commission_amount|floatformat:0|intcomma }} ج.م</span>
+                                                    </p>
+                                                    <div class="mb-3">
+                                                        <label class="form-label small fw-bold text-secondary mb-1">رقم سند / شيك / إيصال الصرف <span class="text-danger">*</span></label>
+                                                        <input type="text" name="payment_reference" class="form-control rounded-3" placeholder="مثال: REC-BRK-901" required>
+                                                    </div>
+                                                    <div class="mb-2">
+                                                        <label class="form-label small fw-bold text-secondary mb-1">ملاحظات الصرف</label>
+                                                        <textarea name="notes" class="form-control rounded-3" rows="2" placeholder="ملاحظات اختيارية..."></textarea>
+                                                    </div>
+                                                </div>
+                                                <div class="modal-footer border-0 p-3 px-4 pt-0">
+                                                    <button type="button" class="btn btn-light rounded-pill px-3" data-bs-dismiss="modal">إلغاء</button>
+                                                    <button type="submit" class="btn btn-success rounded-pill px-4 fw-bold shadow-sm">تأكيد الصرف</button>
+                                                </div>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="p-5 text-center text-muted">
+                <i class="bi bi-receipt fs-1 text-success d-block mb-2 opacity-50"></i>
+                <h6 class="fw-bold text-dark">لا توجد سجلات عمولات لشركات البروكرز</h6>
+                <p class="small text-muted">يتم تسجيل عمولات البروكرز تلقائياً عند إبرام عقود بيع لعملاء قادمين عبر شركات البروكرز.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Pagination Navigation -->
+    {% include 'components/_pagination.html' %}
+</div>
+{% endblock %}

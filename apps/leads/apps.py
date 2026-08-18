@@ -6,6 +6,7 @@ class LeadsConfig(AppConfig):
     verbose_name = 'إدارة العملاء'
 
     def ready(self):
+        import apps.leads.signals
         from auditlog.registry import auditlog
         from .models import Lead, LeadSource
         auditlog.register(Lead)

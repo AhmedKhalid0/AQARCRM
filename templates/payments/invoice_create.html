@@ -1,138 +1,381 @@
 {% extends "base.html" %}
-{% block title %}إنشاء فاتورة | AQAR CRM{% endblock %}
+{% block title %}إنشاء عقد جديد | AQAR CRM{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Wizard Steps Styling */
+    .wizard-card {
+        background: #ffffff;
+        border-radius: 16px;
+        padding: 24px;
+        margin-bottom: 24px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.02);
+        border: 1px solid #e2e8f0;
+        position: relative;
+        transition: all 0.2s ease;
+    }
+    .wizard-card:hover {
+        border-color: #cbd5e1;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+    }
+    .wizard-header {
+        display: flex;
+        align-items: center;
+        margin-bottom: 20px;
+        padding-bottom: 15px;
+        border-bottom: 1px solid #f1f5f9;
+    }
+    .wizard-icon {
+        width: 38px;
+        height: 38px;
+        background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+        color: #ffffff;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        font-size: 1rem;
+        margin-left: 12px;
+        box-shadow: 0 4px 10px rgba(59, 130, 246, 0.25);
+    }
+    .wizard-title {
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: #0f172a;
+        margin: 0;
+    }
+    
+    /* Summary Sidebar Card */
+    .summary-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 24px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+    }
+    .summary-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 12px;
+        font-size: 0.95rem;
+    }
+    .summary-item.total {
+        font-size: 1.25rem;
+        font-weight: 800;
+        color: #1d4ed8;
+        border-top: 2px dashed #e2e8f0;
+        padding-top: 14px;
+        margin-top: 14px;
+    }
+
+    /* Choice Radio Cards */
+    .payment-method-card {
+        display: block;
+        padding: 16px;
+        border: 2px solid #e2e8f0;
+        border-radius: 12px;
+        cursor: pointer;
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        text-align: center;
+        background: #f8fafc;
+        height: 100%;
+    }
+    .payment-method-card:hover {
+        border-color: #93c5fd;
+        background: #ffffff;
+        transform: translateY(-2px);
+    }
+    .form-check-input:checked + .payment-method-card {
+        border-color: #2563eb;
+        background: #eff6ff;
+        color: #1d4ed8;
+        font-weight: 700;
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.12);
+    }
+    .form-check-input { display: none; }
+
+    /* Installment Table Styling */
+    .inst-table-header {
+        background: #f1f5f9;
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: #475569;
+        padding: 10px 12px;
+        border-radius: 8px;
+    }
+    .manual-inst-row {
+        background: #ffffff;
+        padding: 8px;
+        border-radius: 8px;
+        border: 1px solid #e2e8f0;
+        margin-bottom: 8px;
+        transition: all 0.15s ease;
+    }
+    .manual-inst-row:hover {
+        border-color: #93c5fd;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+    }
+</style>
+{% endblock %}
 
 {% block breadcrumb %}
-<a href="{% url 'invoice_list' %}">الفواتير</a> <i class="bi bi-chevron-left mx-1" style="font-size:0.8em;color:var(--neutral-400);"></i>
-<span class="text-accent">إنشاء فاتورة جديدة</span>
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'invoice_list' %}" class="text-decoration-none">العقود والفواتير</a></li>
+        <li class="breadcrumb-item active" aria-current="page">إنشاء عقد جديد</li>
+    </ol>
+</nav>
 {% endblock %}
 
 {% block content %}
-<form method="POST" id="invoiceForm">
-    {% csrf_token %}
-    <div class="row g-4">
-        <!-- Step 1: Unit & Client -->
-        <div class="col-lg-7">
-            <div class="card mb-4">
-                <div class="card-header"><h6 class="mb-0"><i class="bi bi-1-circle me-2"></i>الوحدة والعميل</h6></div>
-                <div class="card-body">
+<div class="container-fluid px-0 py-2">
+    <!-- Header -->
+    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+        <div class="d-flex align-items-center gap-3">
+            <span class="p-2 rounded-3 bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center shadow-sm" style="width:48px;height:48px;">
+                <i class="bi bi-file-earmark-ruled-fill fs-3"></i>
+            </span>
+            <div>
+                <h1 class="h3 fw-bold mb-1 text-dark">إنشاء عقد بيع جديد</h1>
+                <p class="text-muted small mb-0">تسجيل بيانات التعاقد، تطبيق الخصومات، وتوليد جدول الأقساط والدفعات آلياً</p>
+            </div>
+        </div>
+        <div>
+            <a href="{% url 'invoice_list' %}" class="btn btn-outline-secondary rounded-pill px-4 py-2 fw-semibold shadow-sm d-inline-flex align-items-center gap-2">
+                <i class="bi bi-arrow-right"></i>
+                <span>العودة لقائمة العقود</span>
+            </a>
+        </div>
+    </div>
+
+    <form method="POST" id="contractForm" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="total_amount" id="id_total_amount" value="0">
+        {% if request.GET.request %}<input type="hidden" name="client_request_id" value="{{ request.GET.request }}">{% endif %}
+
+        <div class="row g-4">
+            <!-- Main Form Column (Right Side in RTL) -->
+            <div class="col-lg-8">
+                
+                <!-- Step 1: Unit & Client -->
+                <div class="wizard-card">
+                    <div class="wizard-header">
+                        <div class="wizard-icon"><i class="bi bi-person-check-fill fs-5"></i></div>
+                        <div>
+                            <h2 class="wizard-title">1. بيانات التعاقد والطرفين</h2>
+                            <small class="text-muted">اختر الوحدة العقارية والعميل الطرف الثاني المشتري</small>
+                        </div>
+                    </div>
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label class="form-label">الوحدة <span class="text-danger">*</span></label>
+                            <div class="d-flex align-items-center mb-2" style="min-height: 24px;">
+                                <label class="form-label fw-bold small text-secondary mb-0" for="id_unit">
+                                    الوحدة العقارية <span class="text-danger">*</span>
+                                </label>
+                            </div>
                             {{ form.unit }}
+                            {% if form.unit.errors %}<div class="text-danger small mt-1">{{ form.unit.errors.0 }}</div>{% endif %}
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">العميل <span class="text-danger">*</span></label>
+                            <div class="d-flex align-items-center justify-content-between mb-2" style="min-height: 24px;">
+                                <label class="form-label fw-bold small text-secondary mb-0" for="id_lead">
+                                    العميل (الطرف الثاني) <span class="text-danger">*</span>
+                                </label>
+                                <a href="{% url 'lead_create' %}" target="_blank" class="small text-primary text-decoration-none fw-semibold">
+                                    <i class="bi bi-person-plus-fill me-1"></i>+ عميل جديد
+                                </a>
+                            </div>
                             {{ form.lead }}
+                            {% if form.lead.errors %}<div class="text-danger small mt-1">{{ form.lead.errors.0 }}</div>{% endif %}
                         </div>
                     </div>
                 </div>
-            </div>
 
-            <!-- Step 2: Pricing -->
-            <div class="card mb-4">
-                <div class="card-header"><h6 class="mb-0"><i class="bi bi-2-circle me-2"></i>السعر والخصم</h6></div>
-                <div class="card-body">
+                <!-- Step 2: Pricing & Discounts -->
+                <div class="wizard-card">
+                    <div class="wizard-header">
+                        <div class="wizard-icon" style="background: linear-gradient(135deg, #10b981, #059669);"><i class="bi bi-tags-fill fs-5"></i></div>
+                        <div>
+                            <h2 class="wizard-title">2. التسعير ونسب الخصم</h2>
+                            <small class="text-muted">تحديد السعر الأساسي وتطبيق خصم الكاش أو العروض الخاصة</small>
+                        </div>
+                    </div>
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label class="form-label">سعر الوحدة <span class="text-danger">*</span></label>
-                            {{ form.unit_price }}
-                            <small class="text-neutral-400" id="priceHint"></small>
+                            <label class="form-label fw-bold small text-secondary mb-2" for="id_unit_price">
+                                سعر الوحدة الأساسي <span class="text-danger">*</span>
+                            </label>
+                            <div class="input-group">
+                                {{ form.unit_price }}
+                                <span class="input-group-text bg-light fw-bold text-muted">ج.م</span>
+                            </div>
+                            <small class="text-muted mt-1 d-block" id="priceHint">
+                                <i class="bi bi-info-circle me-1"></i>سيتم سحب السعر آلياً فور اختيار الوحدة
+                            </small>
+                            {% if form.unit_price.errors %}<div class="text-danger small mt-1">{{ form.unit_price.errors.0 }}</div>{% endif %}
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label">نوع الخصم</label>
+                            <label class="form-label fw-bold small text-secondary mb-2" for="id_discount_type">
+                                نوع الخصم
+                            </label>
                             {{ form.discount_type }}
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label">قيمة الخصم</label>
+                            <label class="form-label fw-bold small text-secondary mb-2" for="id_discount_value">
+                                قيمة الخصم
+                            </label>
                             {{ form.discount_value }}
                         </div>
                     </div>
                 </div>
-            </div>
 
-            <!-- Step 3: Payment Method -->
-            <div class="card mb-4">
-                <div class="card-header"><h6 class="mb-0"><i class="bi bi-3-circle me-2"></i>طريقة السداد</h6></div>
-                <div class="card-body">
-                    <div class="mb-3">
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="radio" name="payment_method_choice" id="pmc_cash" value="cash">
-                            <label class="form-check-label" for="pmc_cash">كاش (دفعة واحدة)</label>
+                <!-- Step 3: Payment Method & Installments -->
+                <div class="wizard-card">
+                    <div class="wizard-header">
+                        <div class="wizard-icon" style="background: linear-gradient(135deg, #8b5cf6, #6d28d9);"><i class="bi bi-calendar2-range-fill fs-5"></i></div>
+                        <div>
+                            <h2 class="wizard-title">3. طريقة السداد وجدولة الأقساط</h2>
+                            <small class="text-muted">اختر خطة الدفع لتوليد جدول الاستحقاقات والأقساط</small>
                         </div>
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="radio" name="payment_method_choice" id="pmc_template" value="template" checked>
-                            <label class="form-check-label" for="pmc_template">قالب سداد جاهز</label>
+                    </div>
+                    
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-4">
+                            <input type="radio" name="payment_method_choice" id="pmc_cash" value="cash" class="form-check-input">
+                            <label for="pmc_cash" class="payment-method-card">
+                                <i class="bi bi-cash-coin d-block fs-3 mb-2 text-success"></i>
+                                <span class="d-block fw-bold mb-1">كاش (سداد فوري)</span>
+                                <small class="text-muted d-block" style="font-size:0.75rem;">دفعة واحدة بدون أقساط</small>
+                            </label>
                         </div>
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="radio" name="payment_method_choice" id="pmc_manual" value="manual">
-                            <label class="form-check-label" for="pmc_manual">إدخال يدوي</label>
+                        <div class="col-md-4">
+                            <input type="radio" name="payment_method_choice" id="pmc_template" value="template" class="form-check-input" checked>
+                            <label for="pmc_template" class="payment-method-card">
+                                <i class="bi bi-ui-checks-grid d-block fs-3 mb-2 text-primary"></i>
+                                <span class="d-block fw-bold mb-1">قالب أقساط المشروع</span>
+                                <small class="text-muted d-block" style="font-size:0.75rem;">توليد جدول الأقساط المعتمد</small>
+                            </label>
+                        </div>
+                        <div class="col-md-4">
+                            <input type="radio" name="payment_method_choice" id="pmc_manual" value="manual" class="form-check-input">
+                            <label for="pmc_manual" class="payment-method-card">
+                                <i class="bi bi-pencil-square d-block fs-3 mb-2 text-warning"></i>
+                                <span class="d-block fw-bold mb-1">جدولة يدوية مخصصة</span>
+                                <small class="text-muted d-block" style="font-size:0.75rem;">تحديد المبالغ والتواريخ يدوياً</small>
+                            </label>
                         </div>
                     </div>
 
                     <!-- Template selector -->
-                    <div id="templateSection">
-                        <label class="form-label">قالب السداد (من المشروع)</label>
+                    <div id="templateSection" class="mb-4">
+                        <label class="form-label fw-bold small text-secondary mb-2" for="id_payment_plan">
+                            اختر قالب السداد لتوليد الجدول آلياً
+                        </label>
                         {{ form.payment_plan }}
-                        <div id="noPlansMsg" class="alert alert-info mt-2 d-none">
-                            <i class="bi bi-info-circle me-1"></i> لا يوجد قوالب سداد لهذا المشروع. يمكنك الدفع كاش أو إدخال الأقساط يدوياً.
+                        <div id="noPlansMsg" class="alert alert-warning mt-2 d-none rounded-3 py-2 px-3">
+                            <i class="bi bi-exclamation-triangle-fill me-1"></i> لا توجد قوالب سداد مسجلة لهذا المشروع. يمكنك استخدام الجدولة اليدوية المخصصة.
                         </div>
                     </div>
 
-                    <!-- Manual installments -->
-                    <div id="manualSection" class="d-none mt-3">
-                        <div id="manualInstallments">
-                            <div class="row g-2 mb-2 manual-inst-row">
-                                <div class="col-4">
-                                    <input type="text" name="inst_label[]" class="form-control form-control-sm" placeholder="وصف (مثل: مقدم)">
-                                </div>
-                                <div class="col-3">
-                                    <input type="number" name="inst_amount[]" class="form-control form-control-sm" step="0.01" dir="ltr" placeholder="المبلغ">
-                                </div>
-                                <div class="col-3">
-                                    <input type="date" name="inst_date[]" class="form-control form-control-sm">
-                                </div>
-                                <div class="col-2">
-                                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="this.closest('.manual-inst-row').remove()">
-                                        <i class="bi bi-trash"></i>
-                                    </button>
-                                </div>
+                    <!-- Manual / Generated installments -->
+                    <div id="manualSection" class="d-none">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <div class="fw-bold small text-dark d-flex align-items-center gap-1">
+                                <i class="bi bi-list-check text-primary"></i>
+                                <span>جدول دفعات وأقساط العقد (قابلة للتعديل)</span>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" onclick="addManualRow()">
+                                <i class="bi bi-plus-lg me-1"></i> إضافة دفعة
+                            </button>
+                        </div>
+                        
+                        <div class="p-3 rounded-4 border bg-light">
+                            <div class="row g-2 mb-2 inst-table-header text-center">
+                                <div class="col-4 text-start ps-3">بيان ووصف الدفعة</div>
+                                <div class="col-3">المبلغ (ج.م)</div>
+                                <div class="col-4">تاريخ الاستحقاق</div>
+                                <div class="col-1"></div>
+                            </div>
+                            <div id="manualInstallments">
+                                <!-- Rows injected via JS -->
+                            </div>
+                            <div class="row mt-3 border-top pt-2 align-items-center">
+                                <div class="col-6 text-end fw-bold text-secondary">إجمالي جدول الأقساط:</div>
+                                <div class="col-6 fw-bold text-primary fs-5" dir="ltr" id="tableTotalDisplay">0 ج.م</div>
                             </div>
                         </div>
-                        <button type="button" class="btn btn-sm btn-outline-custom" onclick="addManualRow()">
-                            <i class="bi bi-plus me-1"></i> إضافة قسط
-                        </button>
                     </div>
 
                     <!-- Notes -->
-                    <div class="mt-3">
-                        <label class="form-label">ملاحظات</label>
+                    <div class="mt-4">
+                        <label class="form-label fw-bold small text-secondary mb-2" for="id_notes">
+                            شروط وملاحظات إضافية في العقد
+                        </label>
                         {{ form.notes }}
                     </div>
                 </div>
+
             </div>
 
-            <button type="submit" class="btn btn-accent btn-lg w-100">
-                <i class="bi bi-check-lg me-1"></i> إنشاء الفاتورة
-            </button>
-        </div>
+            <!-- Summary Panel (Left Side in RTL) -->
+            <div class="col-lg-4">
+                <div class="position-sticky" style="top: 85px;">
+                    <div class="summary-card">
+                        <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
+                            <h5 class="mb-0 fw-bold text-dark d-flex align-items-center gap-2">
+                                <i class="bi bi-file-earmark-text-fill text-primary"></i>
+                                <span>مسودة العقد</span>
+                            </h5>
+                            <span class="badge bg-secondary-subtle text-secondary px-2 py-1">ملخص مالي</span>
+                        </div>
+                        
+                        <div class="summary-item">
+                            <span class="text-muted">السعر الأساسي</span>
+                            <span class="fw-bold text-dark" dir="ltr" id="sumPrice">0 ج.م</span>
+                        </div>
+                        <div class="summary-item text-danger" id="sumDiscountRow" style="display:none;">
+                            <span>قيمة الخصم</span>
+                            <span class="fw-bold" dir="ltr" id="sumDiscount">-0 ج.م</span>
+                        </div>
+                        <div class="summary-item text-primary">
+                            <span class="fw-semibold">السعر بعد الخصم</span>
+                            <span class="fw-bold" dir="ltr" id="sumNet">0 ج.م</span>
+                        </div>
+                        
+                        <div id="sumInterestRow" style="display:none;">
+                            <div class="summary-item text-warning">
+                                <span>فوائد التقسيط</span>
+                                <span class="fw-bold" dir="ltr" id="sumInterest">+0 ج.م</span>
+                            </div>
+                        </div>
 
-        <!-- Preview Panel -->
-        <div class="col-lg-5">
-            <div class="card position-sticky" style="top: 80px;">
-                <div class="card-header bg-accent bg-opacity-10">
-                    <h6 class="mb-0 text-accent"><i class="bi bi-calculator me-2"></i>معاينة الحساب</h6>
-                </div>
-                <div class="card-body" id="previewPanel">
-                    <div class="text-center text-neutral-400 py-4">
-                        <i class="bi bi-calculator fs-1 d-block mb-2"></i>
-                        اختر الوحدة لعرض الحساب
+                        <div class="summary-item total">
+                            <span class="text-dark">إجمالي العقد</span>
+                            <span dir="ltr" id="sumGrandTotal">0 ج.م</span>
+                        </div>
+
+                        <div class="mt-4 pt-3 border-top">
+                            <label class="form-label fw-bold text-muted small mb-2" for="id_status">
+                                حالة العقد المبدئية
+                            </label>
+                            {{ form.status }}
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-lg w-100 rounded-pill shadow-sm fw-bold mt-4 d-inline-flex align-items-center justify-content-center gap-2" id="submitContractBtn">
+                            <i class="bi bi-check2-circle fs-5"></i>
+                            <span>حفظ وإصدار العقد</span>
+                        </button>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
-</form>
+    </form>
+</div>
+{% endblock %}
 
+{% block extra_js %}
 <script>
 const planTemplates = {{ plan_templates_json|safe }};
 const unitSelect = document.getElementById('id_unit');
@@ -140,60 +383,63 @@ const planSelect = document.getElementById('id_payment_plan');
 const priceInput = document.getElementById('id_unit_price');
 const discountType = document.getElementById('id_discount_type');
 const discountValue = document.getElementById('id_discount_value');
-const previewPanel = document.getElementById('previewPanel');
 const templateSection = document.getElementById('templateSection');
 const manualSection = document.getElementById('manualSection');
-const noPlansMsg = document.getElementById('noPlansMsg');
-const priceHint = document.getElementById('priceHint');
-
-let currentProjectId = null;
-let currentUnitData = null;
+const manualContainer = document.getElementById('manualInstallments');
 
 // When unit changes, fetch unit info via AJAX
 unitSelect.addEventListener('change', function() {
     const unitId = this.value;
     if (!unitId) return;
     
-    fetch('/payments/api/unit/' + unitId + '/info/')
-        .then(r => r.json())
+    fetch('/contracts/api/unit/' + unitId + '/info/')
+        .then(r => {
+            if (!r.ok) throw new Error('API Error');
+            return r.json();
+        })
         .then(data => {
-            currentUnitData = data;
-            currentProjectId = data.project_id;
-            
-            // Set price
             priceInput.value = data.unit_price;
-            priceHint.textContent = 'السعر الأساسي: ' + Number(data.unit_price).toLocaleString() + ' ج.م';
-            
-            // Filter payment plans for this project
-            filterPlans(data.project_id, data.has_payment_plans);
-            
-            updatePreview();
+            document.getElementById('priceHint').innerHTML = '<i class="bi bi-check-circle-fill text-success me-1"></i> السعر الأساسي المعتمد للوحدة: <strong class="text-dark">' + Number(data.unit_price).toLocaleString() + ' ج.م</strong>';
+            filterPlans(data.project_id);
+            updateSummary();
         });
 });
 
-function filterPlans(projectId, hasPlans) {
-    // Clear and rebuild plan options
-    planSelect.innerHTML = '<option value="">— اختر قالب سداد —</option>';
-    
+function filterPlans(projectId) {
     const projectPlans = planTemplates.filter(p => p.project_id === projectId);
+    let ts = planSelect.tomselect;
+    const currentVal = planSelect.value || new URLSearchParams(window.location.search).get('plan');
     
-    if (projectPlans.length === 0) {
-        noPlansMsg.classList.remove('d-none');
-        // If no plans, switch to cash
-        document.getElementById('pmc_cash').checked = true;
-        togglePaymentMethod();
+    if (ts) {
+        ts.clearOptions();
+        ts.clear(true);
+        projectPlans.forEach(p => {
+            ts.addOption({value: p.id, text: p.name_ar});
+        });
+        ts.refreshOptions(false);
+        if (currentVal && projectPlans.some(p => String(p.id) === String(currentVal))) {
+            ts.setValue(currentVal, false);
+        }
     } else {
-        noPlansMsg.classList.add('d-none');
+        planSelect.innerHTML = '<option value="">— اختر قالب سداد —</option>';
         projectPlans.forEach(p => {
             const opt = document.createElement('option');
             opt.value = p.id;
             opt.textContent = p.name_ar;
-            opt.dataset.downType = p.down_payment_type;
-            opt.dataset.downValue = p.down_payment_value;
-            opt.dataset.numInst = p.num_installments;
-            opt.dataset.interval = p.installment_interval_months;
             planSelect.appendChild(opt);
         });
+        if (currentVal && projectPlans.some(p => String(p.id) === String(currentVal))) {
+            planSelect.value = currentVal;
+            planSelect.dispatchEvent(new Event('change'));
+        } else {
+            planSelect.value = '';
+        }
+    }
+    
+    if (projectPlans.length === 0) {
+        document.getElementById('noPlansMsg').classList.remove('d-none');
+    } else {
+        document.getElementById('noPlansMsg').classList.add('d-none');
     }
 }
 
@@ -204,115 +450,197 @@ document.querySelectorAll('[name="payment_method_choice"]').forEach(radio => {
 
 function togglePaymentMethod() {
     const method = document.querySelector('[name="payment_method_choice"]:checked').value;
-    templateSection.classList.toggle('d-none', method !== 'template');
-    manualSection.classList.toggle('d-none', method !== 'manual');
-    updatePreview();
+    
+    templateSection.classList.toggle('d-none', method === 'cash');
+    manualSection.classList.toggle('d-none', method === 'cash');
+    
+    if (method === 'manual' && manualContainer.children.length === 0) {
+        addManualRow('مقدم تعاقد');
+    }
+    
+    updateSummary();
 }
 
-// Update preview on any change
-[priceInput, discountType, discountValue, planSelect].forEach(el => {
-    el.addEventListener('change', updatePreview);
-    el.addEventListener('input', updatePreview);
+// Generate rows when template is selected
+planSelect.addEventListener('change', function() {
+    const method = document.querySelector('[name="payment_method_choice"]:checked').value;
+    if (method !== 'template') return;
+    
+    const planId = parseInt(this.value);
+    const p = planTemplates.find(x => x.id === planId);
+    if (!p) {
+        manualContainer.innerHTML = '';
+        updateSummary();
+        return;
+    }
+    
+    const price = parseFloat(priceInput.value) || 0;
+    const dVal = parseFloat(discountValue.value) || 0;
+    const discountAmt = discountType.value === 'percentage' ? price * dVal / 100 : dVal;
+    let net = Math.round(price - discountAmt);
+    if (net < 0) net = 0;
+    
+    const downType = p.down_payment_type;
+    const downVal = parseFloat(p.down_payment_value) || 0;
+    const numInst = parseInt(p.num_installments) || 0;
+    const interval = parseInt(p.installment_interval_months) || 1;
+    const interestType = p.interest_type || 'simple';
+    const interestRate = parseFloat(p.interest_rate) || 0;
+    
+    let downAmt = Math.round(downType === 'percentage' ? net * downVal / 100 : downVal);
+    let remaining = Math.round(net - downAmt);
+    
+    const totalMonths = numInst * interval;
+    let interestAmt = 0;
+    let totalWithInterest = remaining;
+    let instAmt = 0;
+
+    if (interestType === 'flat') {
+        interestAmt = Math.round(net * (interestRate / 100));
+        totalWithInterest = remaining + interestAmt;
+        instAmt = numInst > 0 ? Math.round(totalWithInterest / numInst) : totalWithInterest;
+    } else if (interestType === 'declining') {
+        if (interestRate > 0 && numInst > 0) {
+            const periodsPerYear = 12 / interval;
+            const ratePerPeriod = (interestRate / 100) / periodsPerYear;
+            const factor = Math.pow(1 + ratePerPeriod, numInst);
+            instAmt = Math.round(remaining * (ratePerPeriod * factor) / (factor - 1));
+            totalWithInterest = instAmt * numInst;
+            interestAmt = totalWithInterest - remaining;
+        } else {
+            instAmt = numInst > 0 ? Math.round(remaining / numInst) : remaining;
+        }
+    } else {
+        // simple
+        interestAmt = Math.round(remaining * (interestRate / 100) * (totalMonths / 12));
+        totalWithInterest = remaining + interestAmt;
+        instAmt = numInst > 0 ? Math.round(totalWithInterest / numInst) : totalWithInterest;
+    }
+    
+    let lastInstAmt = totalWithInterest - (instAmt * (numInst - 1));
+    
+    manualContainer.innerHTML = ''; // clear old rows
+    
+    // 1. Down Payment
+    if (downAmt > 0) {
+        addManualRow('مقدم تعاقد', downAmt, new Date());
+    }
+    
+    // 2. Installments
+    let currentDate = new Date();
+    for (let i = 1; i <= numInst; i++) {
+        currentDate.setMonth(currentDate.getMonth() + interval);
+        let amt = (i === numInst) ? lastInstAmt : instAmt;
+        addManualRow(`قسط ${i}`, amt, new Date(currentDate));
+    }
+    
+    updateSummary();
 });
 
-function updatePreview() {
-    const price = parseFloat(priceInput.value) || 0;
-    const dType = discountType.value;
-    const dVal = parseFloat(discountValue.value) || 0;
-    
-    let discountAmt = Math.round(dType === 'percentage' ? price * dVal / 100 : dVal);
-    let total = Math.round(price - discountAmt);
-    if (total < 0) total = 0;
-    
-    const method = document.querySelector('[name="payment_method_choice"]:checked')?.value || 'template';
-    
-    let html = `
-        <table class="table table-sm mb-0">
-            <tr><td class="text-neutral-400">السعر الأصلي</td><td class="text-end" dir="ltr">${price.toLocaleString()} ج.م</td></tr>
-    `;
-    
-    if (discountAmt > 0) {
-        html += `<tr><td class="text-neutral-400">الخصم</td><td class="text-end text-warning" dir="ltr">- ${discountAmt.toLocaleString()} ج.م</td></tr>`;
-    }
-    
-    html += `<tr class="fw-bold"><td>الإجمالي بعد الخصم</td><td class="text-end text-accent" dir="ltr">${total.toLocaleString()} ج.م</td></tr>`;
-    
-    if (method === 'template' && planSelect.value) {
-        const opt = planSelect.selectedOptions[0];
-        const downType = opt.dataset.downType;
-        const downVal = parseFloat(opt.dataset.downValue);
-        const numInst = parseInt(opt.dataset.numInst);
-        const interval = parseInt(opt.dataset.interval);
-        
-        let downAmt = Math.round(downType === 'percentage' ? total * downVal / 100 : downVal);
-        let remaining = Math.round(total - downAmt);
-        let instAmt = numInst > 0 ? Math.round(remaining / numInst) : remaining;
-        
-        html += `
-            <tr><td colspan="2"><hr class="my-1"></td></tr>
-            <tr><td class="text-neutral-400">المقدم ${downType === 'percentage' ? '(' + downVal + '%)' : ''}</td>
-                <td class="text-end" dir="ltr">${downAmt.toLocaleString()} ج.م</td></tr>
-            <tr><td class="text-neutral-400">المتبقي للتقسيط</td>
-                <td class="text-end" dir="ltr">${remaining.toLocaleString()} ج.م</td></tr>
-            <tr><td class="text-neutral-400">عدد الأقساط</td>
-                <td class="text-end">${numInst} قسط</td></tr>
-            <tr><td class="text-neutral-400">قيمة القسط</td>
-                <td class="text-end fw-bold" dir="ltr">${Math.round(instAmt).toLocaleString()} ج.م</td></tr>
-            <tr><td class="text-neutral-400">كل</td>
-                <td class="text-end">${interval} أشهر</td></tr>
-        `;
-    } else if (method === 'cash') {
-        html += `
-            <tr><td colspan="2"><hr class="my-1"></td></tr>
-            <tr><td class="text-neutral-400">طريقة الدفع</td><td class="text-end">كاش — دفعة واحدة</td></tr>
-        `;
-    }
-    
-    html += '</table>';
-    previewPanel.innerHTML = html;
-}
-
-function addManualRow() {
-    const container = document.getElementById('manualInstallments');
-    const count = container.querySelectorAll('.manual-inst-row').length + 1;
+function addManualRow(label = '', amount = '', dateObj = null) {
     const row = document.createElement('div');
-    row.className = 'row g-2 mb-2 manual-inst-row';
+    row.className = 'row g-2 manual-inst-row align-items-center';
+    
+    let dateStr = '';
+    if (dateObj) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const d = String(dateObj.getDate()).padStart(2, '0');
+        dateStr = `${y}-${m}-${d}`;
+    }
+    
     row.innerHTML = `
         <div class="col-4">
-            <input type="text" name="inst_label[]" class="form-control form-control-sm" placeholder="قسط ${count}" value="قسط ${count}">
+            <input type="text" name="inst_label[]" class="form-control form-control-sm" value="${label}" placeholder="وصف الدفعة" required>
         </div>
         <div class="col-3">
-            <input type="number" name="inst_amount[]" class="form-control form-control-sm" step="0.01" dir="ltr" placeholder="المبلغ">
+            <input type="number" name="inst_amount[]" class="form-control form-control-sm inst-amt-input" step="1" dir="ltr" value="${amount}" required oninput="updateSummary()">
         </div>
-        <div class="col-3">
-            <input type="date" name="inst_date[]" class="form-control form-control-sm">
+        <div class="col-4">
+            <input type="date" name="inst_date[]" class="form-control form-control-sm" value="${dateStr}" required>
         </div>
-        <div class="col-2">
-            <button type="button" class="btn btn-sm btn-outline-danger" onclick="this.closest('.manual-inst-row').remove()">
-                <i class="bi bi-trash"></i>
+        <div class="col-1 text-center">
+            <button type="button" class="btn btn-sm btn-outline-danger p-1 border-0" title="حذف الدفعة" onclick="this.closest('.manual-inst-row').remove(); updateSummary();">
+                <i class="bi bi-trash3-fill"></i>
             </button>
         </div>
     `;
-    container.appendChild(row);
+    manualContainer.appendChild(row);
+}
+
+// Summary Calculation
+function updateFromInputs() {
+    const method = document.querySelector('[name="payment_method_choice"]:checked').value;
+    if (method === 'template' && planSelect.value) {
+        planSelect.dispatchEvent(new Event('change'));
+    } else {
+        updateSummary();
+    }
+}
+
+[priceInput, discountType, discountValue].forEach(el => {
+    el.addEventListener('input', updateFromInputs);
+});
+
+function updateSummary() {
+    const price = parseFloat(priceInput.value) || 0;
+    const dVal = parseFloat(discountValue.value) || 0;
+    let discountAmt = Math.round(discountType.value === 'percentage' ? price * dVal / 100 : dVal);
+    let net = Math.round(price - discountAmt);
+    if (net < 0) net = 0;
+    
+    document.getElementById('sumPrice').textContent = price.toLocaleString() + ' ج.م';
+    
+    if (discountAmt > 0) {
+        document.getElementById('sumDiscountRow').style.display = 'flex';
+        document.getElementById('sumDiscount').textContent = '- ' + discountAmt.toLocaleString() + ' ج.م';
+    } else {
+        document.getElementById('sumDiscountRow').style.display = 'none';
+    }
+    
+    document.getElementById('sumNet').textContent = net.toLocaleString() + ' ج.م';
+    
+    // Calculate table total if not cash
+    const method = document.querySelector('[name="payment_method_choice"]:checked').value;
+    if (method !== 'cash') {
+        let tableTotal = 0;
+        document.querySelectorAll('.inst-amt-input').forEach(inp => {
+            tableTotal += parseFloat(inp.value) || 0;
+        });
+        document.getElementById('tableTotalDisplay').textContent = tableTotal.toLocaleString() + ' ج.م';
+        document.getElementById('id_total_amount').value = tableTotal;
+        
+        let interest = tableTotal - net;
+        if (interest > 0) {
+            document.getElementById('sumInterestRow').style.display = 'block';
+            document.getElementById('sumInterest').textContent = '+ ' + interest.toLocaleString() + ' ج.م';
+            document.getElementById('sumGrandTotal').textContent = tableTotal.toLocaleString() + ' ج.م';
+        } else {
+            document.getElementById('sumInterestRow').style.display = 'none';
+            document.getElementById('sumGrandTotal').textContent = net.toLocaleString() + ' ج.م';
+        }
+    } else {
+        document.getElementById('id_total_amount').value = net;
+        document.getElementById('sumInterestRow').style.display = 'none';
+        document.getElementById('sumGrandTotal').textContent = net.toLocaleString() + ' ج.م';
+    }
 }
 
 // Initialize
 togglePaymentMethod();
+updateSummary();
 
-// ═══ Auto-trigger when unit is pre-selected (coming from unit detail page) ═══
-if (unitSelect.value) {
-    // Trigger change event to load price + payment plans
-    unitSelect.dispatchEvent(new Event('change'));
-
-    // If unit was pre-selected via URL, lock it to prevent accidental changes
-    const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get('unit')) {
-        // Show read-only hint
-        const lockHint = document.createElement('small');
-        lockHint.className = 'text-accent d-block mt-1';
-        lockHint.innerHTML = '<i class="bi bi-lock me-1"></i>الوحدة محددة من صفحة الوحدة';
-        unitSelect.parentElement.appendChild(lockHint);
+// Handle URL param (pre-selected unit)
+document.addEventListener('DOMContentLoaded', function() {
+    if (unitSelect.value) {
+        unitSelect.dispatchEvent(new Event('change'));
     }
-}
+    
+    document.getElementById('contractForm').addEventListener('submit', function() {
+        const btn = document.getElementById('submitContractBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> جاري إصدار وحفظ العقد...';
+    });
+});
 </script>
 {% endblock %}

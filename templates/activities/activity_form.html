@@ -1,30 +1,150 @@
 {% extends 'base.html' %}
 {% block title %}{{ title }}{% endblock %}
-{% block breadcrumb %}<a href="{% url 'activity_list' %}">الأنشطة</a> / {{ title }}{% endblock %}
+
+{% block breadcrumb %}
+<a href="{% url 'activity_list' %}" class="text-decoration-none text-muted">الأنشطة والمتابعات</a>
+<i class="bi bi-chevron-left mx-1 text-muted small"></i>
+<span class="text-primary">{{ title }}</span>
+{% endblock %}
+
 {% block content %}
-<div class="page-header"><h1 class="page-header__title">{{ title }}</h1></div>
-<div class="card">
-    <div class="card-body">
-        <form method="post" class="row g-3" novalidate>
-            {% csrf_token %}
-            {% for field in form %}
-            <div class="{% if field.name == 'description' or field.name == 'outcome' %}col-12{% else %}col-md-6{% endif %}">
-                {% if field.field.widget.input_type == 'checkbox' %}
-                <div class="form-check mt-4">{{ field }}<label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
-                {% elif field.field.widget.input_type == 'hidden' %}
-                {{ field }}
-                {% else %}
-                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-                {{ field }}
-                {% if field.errors %}<div class="text-danger small mt-1">{{ field.errors.0 }}</div>{% endif %}
-                {% endif %}
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="d-flex align-items-center justify-content-between mb-4">
+            <div>
+                <h3 class="fw-bolder mb-1 text-dark">
+                    <i class="bi bi-calendar-event text-primary me-2"></i>{{ title }}
+                </h3>
+                <p class="text-muted small mb-0">قم بتسجيل وتعديل بيانات النشاط وتفاصيل المتابعة مع العميل</p>
             </div>
-            {% endfor %}
-            <div class="col-12 d-flex gap-2 mt-4">
-                <button type="submit" class="btn btn-primary-custom"><i class="bi bi-check-lg me-1"></i>حفظ</button>
-                <a href="{% url 'activity_list' %}" class="btn btn-outline-custom">إلغاء</a>
+            <a href="{% url 'activity_list' %}" class="btn btn-light border rounded-pill px-4 fw-bold shadow-sm">
+                <i class="bi bi-arrow-right me-1"></i>رجوع للأنشطة
+            </a>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+            <div class="card-body p-4 p-md-5">
+                <form method="post" novalidate>
+                    {% csrf_token %}
+
+                    <!-- Section 1: Lead & Activity Info -->
+                    <h5 class="fw-bold mb-3 text-dark pb-2 border-bottom">
+                        <i class="bi bi-info-circle text-primary me-2"></i>البيانات الأساسية للنشاط
+                    </h5>
+
+                    <div class="row g-3 mb-4">
+                        {% if form.lead.is_hidden %}
+                            {{ form.lead }}
+                        {% else %}
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-dark" for="{{ form.lead.id_for_label }}">
+                                {{ form.lead.label }} <span class="text-danger">*</span>
+                            </label>
+                            {{ form.lead }}
+                            {% if form.lead.errors %}<div class="text-danger small mt-1">{{ form.lead.errors.0 }}</div>{% endif %}
+                        </div>
+                        {% endif %}
+
+                        <div class="{% if form.lead.is_hidden %}col-md-12{% else %}col-md-6{% endif %}">
+                            <label class="form-label fw-bold small text-dark" for="{{ form.activity_type.id_for_label }}">
+                                {{ form.activity_type.label }} <span class="text-danger">*</span>
+                            </label>
+                            {{ form.activity_type }}
+                            {% if form.activity_type.errors %}<div class="text-danger small mt-1">{{ form.activity_type.errors.0 }}</div>{% endif %}
+                        </div>
+
+                        <div class="col-md-8">
+                            <label class="form-label fw-bold small text-dark" for="{{ form.title.id_for_label }}">
+                                {{ form.title.label }} <span class="text-danger">*</span>
+                            </label>
+                            {{ form.title }}
+                            {% if form.title.errors %}<div class="text-danger small mt-1">{{ form.title.errors.0 }}</div>{% endif %}
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold small text-dark" for="{{ form.priority.id_for_label }}">
+                                {{ form.priority.label }}
+                            </label>
+                            {{ form.priority }}
+                            {% if form.priority.errors %}<div class="text-danger small mt-1">{{ form.priority.errors.0 }}</div>{% endif %}
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-bold small text-muted" for="{{ form.description.id_for_label }}">
+                                {{ form.description.label }}
+                            </label>
+                            {{ form.description }}
+                            {% if form.description.errors %}<div class="text-danger small mt-1">{{ form.description.errors.0 }}</div>{% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Section 2: Scheduling & Assignment -->
+                    <h5 class="fw-bold mb-3 text-dark pb-2 border-bottom pt-2">
+                        <i class="bi bi-clock-history text-primary me-2"></i>الموعد والمسؤول
+                    </h5>
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold small text-dark" for="{{ form.scheduled_at.id_for_label }}">
+                                {{ form.scheduled_at.label }}
+                            </label>
+                            {{ form.scheduled_at }}
+                            {% if form.scheduled_at.errors %}<div class="text-danger small mt-1">{{ form.scheduled_at.errors.0 }}</div>{% endif %}
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold small text-dark" for="{{ form.assigned_to.id_for_label }}">
+                                {{ form.assigned_to.label }}
+                            </label>
+                            {{ form.assigned_to }}
+                            {% if form.assigned_to.errors %}<div class="text-danger small mt-1">{{ form.assigned_to.errors.0 }}</div>{% endif %}
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold small text-muted" for="{{ form.reminder_before.id_for_label }}">
+                                {{ form.reminder_before.label }}
+                            </label>
+                            {{ form.reminder_before }}
+                            {% if form.reminder_before.errors %}<div class="text-danger small mt-1">{{ form.reminder_before.errors.0 }}</div>{% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Section 3: Completion & Outcome -->
+                    <h5 class="fw-bold mb-3 text-dark pb-2 border-bottom pt-2">
+                        <i class="bi bi-check2-circle text-success me-2"></i>حالة الإتمام والنتيجة
+                    </h5>
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-12">
+                            <div class="p-3 bg-light rounded-3 border d-flex align-items-center gap-2">
+                                {{ form.is_completed }}
+                                <label class="form-check-label fw-bold text-dark mb-0 ms-2" for="{{ form.is_completed.id_for_label }}">
+                                    {{ form.is_completed.label }}
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-bold small text-dark" for="{{ form.outcome.id_for_label }}">
+                                {{ form.outcome.label }}
+                            </label>
+                            {{ form.outcome }}
+                            {% if form.outcome.errors %}<div class="text-danger small mt-1">{{ form.outcome.errors.0 }}</div>{% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Submit Actions -->
+                    <div class="d-flex justify-content-end gap-2 pt-3 border-top">
+                        <a href="{% url 'activity_list' %}" class="btn btn-light border rounded-pill px-4 fw-bold shadow-sm">
+                            إلغاء
+                        </a>
+                        <button type="submit" class="btn btn-primary rounded-pill px-5 fw-bold shadow-sm">
+                            <i class="bi bi-check-lg me-1"></i>حفظ النشاط
+                        </button>
+                    </div>
+                </form>
             </div>
-        </form>
+        </div>
     </div>
 </div>
 {% endblock %}

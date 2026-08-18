@@ -1,0 +1,214 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}عمولاتي ومستهدفاتي البيعية | AQAR CRM{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard' %}" class="text-decoration-none">لوحة التحكم</a></li>
+        <li class="breadcrumb-item active" aria-current="page">عمولاتي ومستهدفاتي</li>
+    </ol>
+</nav>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .my-comm-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 20px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .my-comm-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 18px rgba(0,0,0,0.05);
+        border-color: #cbd5e1;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0 py-2">
+    <!-- Header -->
+    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+        <div class="d-flex align-items-center gap-3">
+            <span class="p-2 rounded-3 bg-success-subtle text-success d-inline-flex align-items-center justify-content-center shadow-sm" style="width:48px;height:48px;">
+                <i class="bi bi-wallet2 fs-3"></i>
+            </span>
+            <div>
+                <h1 class="h3 fw-bold mb-1 text-dark">عمولاتي ومستهدفاتي البيعية</h1>
+                <p class="text-muted small mb-0">متابعة إنجاز التارجت الشخصي، الأرباح المحققة، وحالات صرف العمولات</p>
+            </div>
+        </div>
+        <div>
+            <span class="badge bg-light text-dark border px-3 py-2 rounded-pill fw-bold">
+                <i class="bi bi-person-badge me-1 text-primary"></i>{{ request.user.get_full_name|default:request.user.username }}
+            </span>
+        </div>
+    </div>
+
+    <!-- Active Target Card -->
+    {% if current_target %}
+    <div class="card border-0 rounded-4 shadow-sm text-white mb-4 overflow-hidden" style="background: linear-gradient(135deg, #0f172a, #1e293b);">
+        <div class="card-body p-4">
+            <div class="row align-items-center g-4">
+                <div class="col-lg-6 col-12">
+                    <div class="d-flex align-items-center gap-2 mb-2 text-warning">
+                        <i class="bi bi-bullseye fs-5"></i>
+                        <span class="fw-bold">مستهدفي البيعي للشهر الحالي ({{ current_target.start_date|date:"F Y" }})</span>
+                    </div>
+                    <div class="d-flex align-items-baseline gap-3 mb-2">
+                        <div class="display-6 fw-bold text-white" dir="ltr">{{ current_target.achieved_amount|floatformat:0|intcomma }}</div>
+                        <div class="fs-5 text-light opacity-75" dir="ltr">/ {{ current_target.target_amount|floatformat:0|intcomma }} ج.م</div>
+                    </div>
+                    <div class="small text-light opacity-75">
+                        <i class="bi bi-check2-all text-success me-1"></i>تم إغلاق <strong>{{ current_target.achieved_units_count }}</strong> من أصل <strong>{{ current_target.target_units_count }}</strong> وحدة مستهدفة.
+                    </div>
+                </div>
+                <div class="col-lg-6 col-12">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small fw-bold text-light">نسبة تحقيق التارجت المالي</span>
+                        <span class="fs-4 fw-bold {% if current_target.achievement_percentage >= 100 %}text-success{% else %}text-warning{% endif %}">
+                            {{ current_target.achievement_percentage }}%
+                        </span>
+                    </div>
+                    <div class="progress rounded-pill bg-white bg-opacity-10" style="height: 14px;">
+                        <div class="progress-bar {% if current_target.achievement_percentage >= 100 %}bg-success{% elif current_target.achievement_percentage >= 50 %}bg-warning{% else %}bg-primary{% endif %} progress-bar-striped progress-bar-animated" 
+                             role="progressbar" 
+                             style="width: {% if current_target.achievement_percentage > 100 %}100{% else %}{{ current_target.achievement_percentage }}{% endif %}%;">
+                        </div>
+                    </div>
+                    {% if current_target.is_target_met %}
+                    <div class="mt-2 text-end">
+                        <span class="badge bg-success px-3 py-1 rounded-pill">تهانينا! لقد حققت المستهدف البيعي 🏆</span>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- 4 Earnings Stats Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="my-comm-card" style="border-right: 4px solid #10b981;">
+                <div class="text-success small fw-bold mb-1">إجمالي العمولات المصروفة</div>
+                <div class="fs-4 fw-bold text-success" dir="ltr">{{ paid_earnings|intcomma }} <small class="fs-6 fw-normal">ج.م</small></div>
+            </div>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <div class="my-comm-card" style="border-right: 4px solid #3b82f6;">
+                <div class="text-primary small fw-bold mb-1">عمولات معتمدة (جاهزة للصرف)</div>
+                <div class="fs-4 fw-bold text-primary" dir="ltr">{{ approved_earnings|intcomma }} <small class="fs-6 fw-normal">ج.م</small></div>
+            </div>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <div class="my-comm-card" style="border-right: 4px solid #f59e0b;">
+                <div class="text-warning small fw-bold mb-1">عمولات قيد المراجعة</div>
+                <div class="fs-4 fw-bold text-warning" dir="ltr">{{ pending_earnings|intcomma }} <small class="fs-6 fw-normal">ج.م</small></div>
+            </div>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <div class="my-comm-card" style="border-right: 4px solid #6366f1;">
+                <div class="text-indigo small fw-bold mb-1" style="color:#4f46e5;">إجمالي أرباح العمولات</div>
+                <div class="fs-4 fw-bold" style="color:#4f46e5;" dir="ltr">{{ total_earnings|intcomma }} <small class="fs-6 fw-normal">ج.م</small></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- My Deal Commissions Table Card -->
+    <div class="card border-0 rounded-4 shadow-sm overflow-hidden mb-4">
+        <div class="card-header bg-white py-3 px-4 d-flex justify-content-between align-items-center border-bottom">
+            <div class="d-flex align-items-center gap-2">
+                <span class="p-2 rounded-3 bg-success-subtle text-success d-inline-flex align-items-center justify-content-center" style="width:34px;height:34px;">
+                    <i class="bi bi-cash-stack"></i>
+                </span>
+                <h6 class="mb-0 fw-bold text-dark">سجل صفقاتي وعمولاتي المستحقة</h6>
+            </div>
+        </div>
+
+        <div class="card-body p-0">
+            {% if commissions %}
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead class="bg-light">
+                        <tr>
+                            <th class="ps-4">رقم العقد والعميل</th>
+                            <th>الوحدة والمشروع</th>
+                            <th>قيمة الصفقة</th>
+                            <th>نسبة العمولة</th>
+                            <th>مبلغ العمولة</th>
+                            <th class="text-center">حالة الصرف</th>
+                            <th class="text-end pe-4">تفاصيل</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for comm in commissions %}
+                        <tr>
+                            <td class="ps-4">
+                                <a href="{% url 'invoice_detail' comm.invoice.pk %}" class="fw-bold text-primary text-decoration-none">
+                                    #{{ comm.invoice.invoice_number }}
+                                </a>
+                                <div class="fw-semibold text-dark small mt-1">{{ comm.invoice.lead.full_name }}</div>
+                                <div class="text-muted" style="font-size:0.75rem;">{{ comm.created_at|date:"Y/m/d" }}</div>
+                            </td>
+                            <td>
+                                <div class="fw-bold text-dark">{{ comm.invoice.unit.unit_number }}</div>
+                                <div class="text-muted small">{{ comm.invoice.unit.project.name }}</div>
+                            </td>
+                            <td>
+                                <div class="fw-bold text-dark" dir="ltr">{{ comm.deal_amount|intcomma }} ج.م</div>
+                            </td>
+                            <td>
+                                <span class="badge bg-light text-dark border px-2 py-1 rounded-pill small">
+                                    {{ comm.agent_commission_rate }}%
+                                </span>
+                            </td>
+                            <td>
+                                <div class="fw-bold text-success fs-6" dir="ltr">{{ comm.agent_commission_amount|intcomma }} ج.م</div>
+                            </td>
+                            <td class="text-center">
+                                {% if comm.status == 'pending' %}
+                                <span class="badge bg-warning-subtle text-warning px-3 py-1 rounded-pill fw-bold">قيد المراجعة والاعتماد</span>
+                                {% elif comm.status == 'approved' %}
+                                <span class="badge bg-primary-subtle text-primary px-3 py-1 rounded-pill fw-bold">معتمدة وجاهزة للصرف</span>
+                                {% elif comm.status == 'paid' %}
+                                <span class="badge bg-success-subtle text-success px-3 py-1 rounded-pill fw-bold">تم الصرف</span>
+                                {% if comm.payment_reference %}
+                                <div class="text-muted" style="font-size:0.7rem;" dir="ltr">سند رقم: #{{ comm.payment_reference }}</div>
+                                {% endif %}
+                                {% else %}
+                                <span class="badge bg-danger-subtle text-danger px-3 py-1 rounded-pill fw-bold">ملغاة</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end pe-4">
+                                <a href="{% url 'invoice_detail' comm.invoice.pk %}" class="btn btn-sm btn-light border rounded-pill px-3 text-muted">
+                                    <i class="bi bi-eye me-1"></i>العقد
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="p-5 text-center text-muted">
+                <i class="bi bi-wallet2 fs-1 text-primary d-block mb-2 opacity-50"></i>
+                <h6 class="fw-bold text-dark">لا توجد عمولات مسجلة بعد</h6>
+                <p class="small text-muted">ستظهر عمولاتك ومستحقاتك هنا فور إبرام أول صفقة بيع بنجاح.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Pagination Navigation -->
+    {% include 'components/_pagination.html' %}
+</div>
+{% endblock %}

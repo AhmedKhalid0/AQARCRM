@@ -1,0 +1,274 @@
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- WhatsApp Smart Send Modal (Interactive Template & Activity Engine)  -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="whatsappSendModal" tabindex="-1" aria-labelledby="whatsappSendModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <!-- Modal Header -->
+            <div class="modal-header text-white rounded-top-4 p-4" style="background: linear-gradient(135deg, #128C7E, #25D366);">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-whatsapp fs-3"></i>
+                    <div>
+                        <h5 class="modal-title fw-bold mb-0" id="whatsappSendModalLabel">
+                            إرسال رسالة واتساب للعميل
+                        </h5>
+                        <small class="opacity-75" id="waModalLeadName">{{ lead.full_name }} ({{ lead.phone }})</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="modal-body p-4">
+                <!-- Selection Controls Row -->
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small text-muted">
+                            <i class="bi bi-file-text me-1 text-success"></i>اختر القالب الجاهز
+                        </label>
+                        <select id="waTemplateSelect" class="form-select rounded-3">
+                            <option value="">-- اختر قالب الرسالة --</option>
+                            {% for t in whatsapp_templates %}
+                            <option value="{{ t.pk }}" data-category="{{ t.category }}">{{ t.title }} ({{ t.get_category_display }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small text-muted">
+                            <i class="bi bi-building me-1 text-primary"></i>المشروع المستهدف (اختياري)
+                        </label>
+                        <select id="waProjectSelect" class="form-select rounded-3">
+                            <option value="">-- بدون تحديد مشروع --</option>
+                            {% for proj in all_projects %}
+                            <option value="{{ proj.pk }}">{{ proj.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Unit & Meeting Conditional Row -->
+                <div class="row g-3 mb-3" id="waExtraInputsRow">
+                    <div class="col-md-6" id="waUnitCol">
+                        <label class="form-label fw-bold small text-muted">
+                            <i class="bi bi-door-open me-1 text-primary"></i>الوحدة (اختياري)
+                        </label>
+                        <select id="waUnitSelect" class="form-select rounded-3">
+                            <option value="">-- اختر وحدة --</option>
+                            {% for u in all_units %}
+                            <option value="{{ u.pk }}" data-project="{{ u.project_id }}" data-price="{{ u.price|floatformat:0 }}">الوحدة {{ u.unit_number }} - {{ u.project.name }} ({{ u.price|floatformat:0 }} ج.م)</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="col-md-6" id="waMeetingCol" style="display:none;">
+                        <label class="form-label fw-bold small text-muted">
+                            <i class="bi bi-calendar-event me-1 text-warning"></i>موعد اللقاء / المعاينة
+                        </label>
+                        <div class="d-flex gap-2">
+                            <input type="date" id="waMeetingDate" class="form-control rounded-3" dir="ltr">
+                            <input type="time" id="waMeetingTime" class="form-control rounded-3" dir="ltr">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Message Preview Box -->
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label class="form-label fw-bold small mb-0">
+                            <i class="bi bi-chat-dots-fill text-success me-1"></i>نص الرسالة (المعاينة والتحرير قبل الإرسال)
+                        </label>
+                        <button type="button" class="btn btn-sm btn-link text-decoration-none text-muted p-0" id="waCopyBtn" onclick="copyWaText()">
+                            <i class="bi bi-clipboard me-1"></i>نسخ النص
+                        </button>
+                    </div>
+                    <textarea id="waMessageText" rows="7" class="form-control rounded-3" style="line-height:1.6; font-size:0.95rem; border:2px solid #e2e8f0;" placeholder="اختر قالباً أعلاه أو اكتب نص الرسالة المخصصة هنا مباشرة..."></textarea>
+                </div>
+
+                <!-- Auto-Log Activity Checkbox -->
+                <div class="p-3 rounded-3 bg-light border d-flex align-items-center justify-content-between">
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="waLogActivityCheck" checked>
+                        <label class="form-check-label fw-bold small text-dark" for="waLogActivityCheck">
+                            <i class="bi bi-clock-history text-primary me-1"></i>تسجيل هذا النشاط تلقائياً في سجل وسجل أنشطة العميل (Activity Timeline)
+                        </label>
+                    </div>
+                    <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-3 py-1 small">
+                        <i class="bi bi-shield-check me-1"></i>تسجيل فوري
+                    </span>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="modal-footer border-top-0 pt-0 p-4 d-flex justify-content-between">
+                <a href="{% url 'whatsapp_templates_list' %}" class="btn btn-sm btn-link text-decoration-none text-muted" target="_blank">
+                    <i class="bi bi-gear me-1"></i>إدارة وتخصيص القوالب
+                </a>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-light rounded-pill px-3" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="button" class="btn rounded-pill px-4 fw-bold shadow text-white" id="waSendBtn" style="background:#25D366;" onclick="executeWhatsAppSend()">
+                        <i class="bi bi-whatsapp me-1 fs-6 align-middle"></i>إرسال عبر WhatsApp
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentLeadId = "{{ lead.pk|default:'' }}";
+
+function openWhatsAppModal(leadId, leadName, leadPhone, unitId, projectId) {
+    currentLeadId = leadId || currentLeadId;
+    if (leadName) {
+        const leadNameEl = document.getElementById('waModalLeadName');
+        if (leadNameEl) leadNameEl.textContent = leadName + (leadPhone ? ' (' + leadPhone + ')' : '');
+    }
+    if (projectId) {
+        const pSel = document.getElementById('waProjectSelect');
+        if (pSel) pSel.value = projectId;
+    }
+    if (unitId) {
+        const uSel = document.getElementById('waUnitSelect');
+        if (uSel) uSel.value = unitId;
+    }
+    const modal = new bootstrap.Modal(document.getElementById('whatsappSendModal'));
+    modal.show();
+}
+
+function updateTemplatePreview() {
+    const templateId = document.getElementById('waTemplateSelect').value;
+    const projectId = document.getElementById('waProjectSelect').value;
+    const unitId = document.getElementById('waUnitSelect').value;
+    const meetingDate = document.getElementById('waMeetingDate').value;
+    const meetingTime = document.getElementById('waMeetingTime').value;
+
+    const templateSelect = document.getElementById('waTemplateSelect');
+    const selectedOption = templateSelect.options[templateSelect.selectedIndex];
+    const category = selectedOption ? selectedOption.getAttribute('data-category') : '';
+
+    const meetingCol = document.getElementById('waMeetingCol');
+    if (meetingCol) {
+        meetingCol.style.display = (category === 'meeting') ? 'block' : 'none';
+    }
+
+    if (!templateId) {
+        return;
+    }
+
+    fetch('/activities/api/whatsapp/render/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token }}'
+        },
+        body: JSON.stringify({
+            template_id: templateId,
+            lead_id: currentLeadId,
+            project_id: projectId,
+            unit_id: unitId,
+            meeting_date: meetingDate,
+            meeting_time: meetingTime,
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            document.getElementById('waMessageText').value = data.rendered_text;
+        }
+    })
+    .catch(err => console.error('Error rendering template:', err));
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const tSel = document.getElementById('waTemplateSelect');
+    const pSel = document.getElementById('waProjectSelect');
+    const uSel = document.getElementById('waUnitSelect');
+    const mDate = document.getElementById('waMeetingDate');
+    const mTime = document.getElementById('waMeetingTime');
+
+    if (tSel) tSel.addEventListener('change', updateTemplatePreview);
+    if (pSel) pSel.addEventListener('change', function() {
+        const pid = this.value;
+        if (uSel) {
+            Array.from(uSel.options).forEach(opt => {
+                if (!opt.value) return;
+                opt.style.display = (!pid || opt.getAttribute('data-project') === pid) ? 'block' : 'none';
+            });
+        }
+        updateTemplatePreview();
+    });
+    if (uSel) uSel.addEventListener('change', updateTemplatePreview);
+    if (mDate) mDate.addEventListener('change', updateTemplatePreview);
+    if (mTime) mTime.addEventListener('change', updateTemplatePreview);
+});
+
+function copyWaText() {
+    const text = document.getElementById('waMessageText').value;
+    if (!text) return;
+    navigator.clipboard.writeText(text).then(() => {
+        const btn = document.getElementById('waCopyBtn');
+        btn.innerHTML = '<i class="bi bi-check-lg text-success me-1"></i>تم النسخ!';
+        setTimeout(() => {
+            btn.innerHTML = '<i class="bi bi-clipboard me-1"></i>نسخ النص';
+        }, 2000);
+    });
+}
+
+function executeWhatsAppSend() {
+    const text = document.getElementById('waMessageText').value.trim();
+    if (!text) {
+        alert('يرجى كتابة نص الرسالة أو اختيار قالب أولاً.');
+        return;
+    }
+    const templateId = document.getElementById('waTemplateSelect').value;
+    const logActivity = document.getElementById('waLogActivityCheck').checked;
+    const sendBtn = document.getElementById('waSendBtn');
+
+    sendBtn.disabled = true;
+    sendBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>جاري الإرسال...';
+
+    fetch('/activities/api/whatsapp/send-log/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token }}'
+        },
+        body: JSON.stringify({
+            lead_id: currentLeadId,
+            template_id: templateId,
+            message_text: text,
+            log_activity: logActivity
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        sendBtn.disabled = false;
+        sendBtn.innerHTML = '<i class="bi bi-whatsapp me-1 fs-6 align-middle"></i>إرسال عبر WhatsApp';
+
+        if (data.success) {
+            // Open WhatsApp
+            window.open(data.whatsapp_url, '_blank');
+            
+            // Close modal
+            const modalEl = document.getElementById('whatsappSendModal');
+            const modalInstance = bootstrap.Modal.getInstance(modalEl);
+            if (modalInstance) modalInstance.hide();
+
+            // Refresh activity tab or page if on lead detail
+            if (window.location.pathname.includes('/leads/')) {
+                setTimeout(() => {
+                    window.location.reload();
+                }, 1000);
+            }
+        } else {
+            alert('حدث خطأ: ' + (data.error || 'تعذر معالجة الطلب'));
+        }
+    })
+    .catch(err => {
+        sendBtn.disabled = false;
+        sendBtn.innerHTML = '<i class="bi bi-whatsapp me-1 fs-6 align-middle"></i>إرسال عبر WhatsApp';
+        console.error('Error sending WhatsApp:', err);
+    });
+}
+</script>

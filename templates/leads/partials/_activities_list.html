@@ -1,38 +1,89 @@
 {% if activities %}
-<div class="list-group list-group-flush">
+<div class="list-group list-group-flush rounded-bottom-4">
     {% for act in activities %}
-    <div class="list-group-item d-flex align-items-start gap-3 {% if act.is_completed %}opacity-50{% endif %}" id="lead-act-{{ act.pk }}">
-        <!-- Inline Complete -->
-        {% if not act.is_completed %}
-        <button class="btn btn-sm p-0 lead-complete-btn" data-activity-id="{{ act.pk }}" title="إتمام النشاط"
-                style="width:28px;height:28px;border:2px solid var(--neutral-300);border-radius:50%;display:flex;align-items:center;justify-content:center;background:transparent;cursor:pointer;flex-shrink:0;margin-top:4px;transition:all 0.2s;">
-        </button>
-        {% else %}
-        <div style="flex-shrink:0;margin-top:4px;">
-            <i class="bi bi-check-circle-fill" style="color:var(--success-500);font-size:1.2rem;"></i>
-        </div>
-        {% endif %}
-        <div class="flex-fill">
-            <div class="d-flex align-items-center justify-content-between">
-                <div class="fw-semibold {% if act.is_completed %}text-decoration-line-through{% endif %}" style="font-size:var(--fs-sm);">{{ act.title }}</div>
-                {% if act.is_completed %}
-                <span class="status-badge status-badge--active" style="font-size:0.65rem;">تم</span>
-                {% elif act.scheduled_at %}
-                <span class="text-muted" style="font-size:var(--fs-xs);">{{ act.scheduled_at|date:"m/d H:i" }}</span>
-                {% endif %}
-            </div>
-            <div class="text-muted" style="font-size:var(--fs-xs);">
-                {{ act.activity_type.name_ar }}
-                {% if act.assigned_to %} &bull; {{ act.assigned_to.get_full_name }}{% endif %}
-            </div>
-            {% if act.description %}<div class="text-muted mt-1" style="font-size:var(--fs-xs);">{{ act.description|truncatewords:20 }}</div>{% endif %}
-            {% if act.outcome %}<div class="mt-1 px-2 py-1 rounded" style="font-size:var(--fs-xs);background:var(--success-50);color:var(--success-700);"><i class="bi bi-chat-left-text me-1"></i>{{ act.outcome }}</div>{% endif %}
-            <!-- Inline outcome input (hidden) -->
+    <div class="list-group-item p-3 d-flex align-items-start gap-3 {% if act.is_completed %}opacity-60 bg-light{% endif %}" id="lead-act-{{ act.pk|stringformat:'s' }}">
+        <!-- Inline Complete Checkbox Button -->
+        <div class="pt-1 flex-shrink-0">
             {% if not act.is_completed %}
-            <div id="lead-outcome-{{ act.pk }}" style="display:none;margin-top:6px;">
-                <form class="d-flex gap-2 lead-outcome-form" data-activity-id="{{ act.pk }}">
-                    <input type="text" name="outcome" class="form-control form-control-sm" placeholder="نتيجة النشاط (اختياري)">
-                    <button type="submit" class="btn btn-sm btn-success flex-shrink-0"><i class="bi bi-check-lg"></i></button>
+            <button type="button" class="btn btn-sm p-0 rounded-circle border border-2 d-flex align-items-center justify-content-center lead-complete-btn" 
+                    data-activity-id="{{ act.pk|stringformat:'s' }}" 
+                    title="إتمام النشاط وتسجيل النتيجة"
+                    style="width:26px;height:26px;border-color:#cbd5e1;background:#fff;color:#10b981;cursor:pointer;">
+                <i class="bi bi-check-lg" style="font-size: 1rem; opacity: 0.3;"></i>
+            </button>
+            {% else %}
+            <div class="rounded-circle d-flex align-items-center justify-content-center" style="width:26px;height:26px;background:#ecfdf5;color:#059669;">
+                <i class="bi bi-check-circle-fill fs-5"></i>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="flex-fill">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-1">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge rounded-pill px-2 py-1 fw-bold"
+                          style="font-size: 0.72rem; background: {{ act.activity_type.color }}15; color: {{ act.activity_type.color }}; border: 1px solid {{ act.activity_type.color }}30;">
+                        <i class="bi {{ act.activity_type.icon }} me-1"></i>{{ act.activity_type.name_ar }}
+                    </span>
+                    <span class="fw-bolder text-dark {% if act.is_completed %}text-decoration-line-through text-muted{% endif %}" style="font-size: 0.9rem;">
+                        {{ act.title }}
+                    </span>
+                    {% if act.priority == 'urgent' %}
+                    <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-2 py-0" style="font-size:0.65rem;">عاجل</span>
+                    {% endif %}
+                </div>
+
+                <div class="d-flex align-items-center gap-2">
+                    {% if act.scheduled_at %}
+                    <span class="small fw-bold text-muted" dir="ltr" style="font-size:0.75rem;">
+                        <i class="bi bi-clock me-1"></i>{{ act.scheduled_at|date:"Y/m/d H:i" }}
+                    </span>
+                    {% endif %}
+                    {% if act.is_completed %}
+                    <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2 py-1 fw-bold" style="font-size:0.7rem;">مكتمل</span>
+                    {% elif act.is_overdue %}
+                    <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-2 py-1 fw-bold" style="font-size:0.7rem;">متأخر</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if act.description %}
+            <div class="text-muted small mb-1" style="font-size: 0.82rem;">
+                {{ act.description }}
+            </div>
+            {% endif %}
+
+            {% if act.outcome %}
+            <div class="p-2 mt-2 bg-success bg-opacity-10 text-success rounded-3 small fw-bold d-flex align-items-center gap-2" style="font-size: 0.8rem;">
+                <i class="bi bi-check2-circle"></i>
+                <span>النتيجة: {{ act.outcome }}</span>
+            </div>
+            {% endif %}
+
+            <div class="d-flex align-items-center justify-content-between mt-2 pt-1 border-top border-light text-muted small" style="font-size:0.75rem;">
+                <div>
+                    <i class="bi bi-person text-muted me-1"></i>
+                    المسؤول: <strong class="text-dark">{{ act.assigned_to.get_full_name|default:act.assigned_to.username|default:"—" }}</strong>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="{% url 'activity_update' act.pk %}" class="text-decoration-none text-primary hover-underline">
+                        <i class="bi bi-pencil me-1"></i>تعديل
+                    </a>
+                </div>
+            </div>
+
+            <!-- Inline outcome input form (when complete button clicked) -->
+            {% if not act.is_completed %}
+            <div id="lead-outcome-{{ act.pk|stringformat:'s' }}" class="mt-2 p-2 bg-light rounded-3 border" style="display:none;">
+                <form class="lead-outcome-form d-flex gap-2 align-items-center" data-activity-id="{{ act.pk|stringformat:'s' }}">
+                    {% csrf_token %}
+                    <input type="text" name="outcome" class="form-control form-control-sm rounded-3" placeholder="اكتب نتيجة النشاط أو الملاحظات..." required>
+                    <button type="submit" class="btn btn-sm btn-success rounded-pill px-3 fw-bold flex-shrink-0">
+                        <i class="bi bi-check-lg me-1"></i>حفظ وإتمام
+                    </button>
+                    <button type="button" class="btn btn-sm btn-light border rounded-circle flex-shrink-0" onclick="document.getElementById('lead-outcome-{{ act.pk|stringformat:'s' }}').style.display='none'" style="width:28px;height:28px;padding:0;">
+                        <i class="bi bi-x"></i>
+                    </button>
                 </form>
             </div>
             {% endif %}
@@ -41,47 +92,112 @@
     {% endfor %}
 </div>
 {% else %}
-<div class="p-4 text-center text-muted">
-    <i class="bi bi-list-check fs-3 d-block mb-2"></i>
-    <span style="font-size:var(--fs-sm);">لا يوجد أنشطة بعد</span>
+<div class="p-5 text-center text-muted">
+    <div class="rounded-circle bg-light text-muted p-4 mx-auto mb-3" style="width:70px;height:70px;display:flex;align-items:center;justify-content:center;">
+        <i class="bi bi-list-check fs-2 text-primary"></i>
+    </div>
+    <h6 class="fw-bold text-dark mb-1">لا توجد أنشطة أو مواعيد مسجلة لهذا العميل بعد</h6>
+    <p class="small text-muted mb-3">يمكنك إضافة مكالمة هاتفية، موعد معاينة ميدانية، أو اجتماع متابعة من الزر أعلاه.</p>
 </div>
 {% endif %}
 
 <script>
-// Inline activity completion in lead detail
-document.querySelectorAll('.lead-complete-btn').forEach(btn => {
-    btn.addEventListener('click', function() {
-        const actId = this.dataset.activityId;
-        const outcomeEl = document.getElementById(`lead-outcome-${actId}`);
-        if (outcomeEl) outcomeEl.style.display = '';
-    });
-});
-document.querySelectorAll('.lead-outcome-form').forEach(form => {
-    form.addEventListener('submit', function(e) {
-        e.preventDefault();
-        const actId = this.dataset.activityId;
-        const outcome = this.querySelector('[name=outcome]').value;
-        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
-        fetch(`/activities/${actId}/complete/`, {
-            method: 'POST',
-            headers: { 'X-CSRFToken': csrfToken, 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({ outcome }),
-        }).then(r => {
-            if (r.ok) {
-                const row = document.getElementById(`lead-act-${actId}`);
-                row.classList.add('opacity-50');
-                row.querySelector('.lead-complete-btn')?.replaceWith(Object.assign(document.createElement('div'), {
-                    style: 'flex-shrink:0;margin-top:4px;',
-                    innerHTML: '<i class="bi bi-check-circle-fill" style="color:var(--success-500);font-size:1.2rem;"></i>'
-                }));
-                row.querySelector('.fw-semibold')?.classList.add('text-decoration-line-through');
-                document.getElementById(`lead-outcome-${actId}`).style.display = 'none';
-                if (outcome) {
-                    const content = row.querySelector('.flex-fill');
-                    content.insertAdjacentHTML('beforeend', `<div class="mt-1 px-2 py-1 rounded" style="font-size:var(--fs-xs);background:var(--success-50);color:var(--success-700);"><i class="bi bi-chat-left-text me-1"></i>${outcome}</div>`);
+function getCsrfTokenValue(form) {
+    const fromForm = form ? form.querySelector('[name=csrfmiddlewaretoken]')?.value : null;
+    if (fromForm) return fromForm;
+    const cookieMatch = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]*)/);
+    if (cookieMatch) return decodeURIComponent(cookieMatch[1]);
+    const fromDoc = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+    return fromDoc || '';
+}
+
+function initLeadActivityEvents() {
+    document.querySelectorAll('.lead-complete-btn').forEach(btn => {
+        btn.onclick = function() {
+            const rawActId = this.dataset.activityId || '';
+            const actId = rawActId.toString().replace(/[^\d]/g, '');
+            const outcomeEl = document.getElementById(`lead-outcome-${actId}`);
+            if (outcomeEl) {
+                const isHidden = outcomeEl.style.display === 'none';
+                outcomeEl.style.display = isHidden ? 'block' : 'none';
+                if (isHidden) {
+                    outcomeEl.querySelector('input[name=outcome]')?.focus();
                 }
             }
-        });
+        };
     });
-});
+
+    document.querySelectorAll('.lead-outcome-form').forEach(form => {
+        form.onsubmit = function(e) {
+            e.preventDefault();
+            const rawActId = this.dataset.activityId || '';
+            const actId = rawActId.toString().replace(/[^\d]/g, '');
+            const outcomeInput = this.querySelector('[name=outcome]');
+            const outcome = outcomeInput ? outcomeInput.value.trim() : '';
+            const submitBtn = this.querySelector('button[type=submit]');
+            const csrfToken = getCsrfTokenValue(this);
+
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>جاري الحفظ...';
+            }
+
+            fetch(`/activities/${actId}/complete/`, {
+                method: 'POST',
+                headers: { 
+                    'X-CSRFToken': csrfToken, 
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json'
+                },
+                body: new URLSearchParams({ outcome: outcome, csrfmiddlewaretoken: csrfToken }),
+            }).then(r => {
+                if (!r.ok) {
+                    throw new Error(`Server returned status: ${r.status}`);
+                }
+                return r.json();
+            }).then(data => {
+                if (data.success) {
+                    const row = document.getElementById(`lead-act-${actId}`);
+                    if (row) {
+                        row.classList.add('opacity-60', 'bg-light');
+                        row.querySelector('.lead-complete-btn')?.replaceWith(Object.assign(document.createElement('div'), {
+                            className: 'rounded-circle d-flex align-items-center justify-content-center',
+                            style: 'width:26px;height:26px;background:#ecfdf5;color:#059669;',
+                            innerHTML: '<i class="bi bi-check-circle-fill fs-5"></i>'
+                        }));
+                        const titleEl = row.querySelector('.fw-bolder');
+                        if (titleEl) {
+                            titleEl.classList.add('text-decoration-line-through', 'text-muted');
+                        }
+                        const outcomeBox = document.getElementById(`lead-outcome-${actId}`);
+                        if (outcomeBox) outcomeBox.style.display = 'none';
+                        if (outcome) {
+                            row.querySelector('.flex-fill')?.insertAdjacentHTML('beforeend', 
+                                `<div class="p-2 mt-2 bg-success bg-opacity-10 text-success rounded-3 small fw-bold d-flex align-items-center gap-2" style="font-size: 0.8rem;">
+                                    <i class="bi bi-check2-circle"></i>
+                                    <span>النتيجة: ${outcome}</span>
+                                </div>`
+                            );
+                        }
+                    }
+                } else {
+                    alert(data.error || data.message || 'تعذر إتمام النشاط.');
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = '<i class="bi bi-check-lg me-1"></i>حفظ وإتمام';
+                    }
+                }
+            }).catch(err => {
+                console.error('Activity completion error:', err);
+                alert('تعذر إتمام النشاط. يرجى إعادة المحاولة.');
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="bi bi-check-lg me-1"></i>حفظ وإتمام';
+                }
+            });
+        };
+    });
+}
+initLeadActivityEvents();
 </script>

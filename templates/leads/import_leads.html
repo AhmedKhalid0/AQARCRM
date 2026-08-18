@@ -2,55 +2,181 @@
 {% block title %}استيراد عملاء من Excel{% endblock %}
 {% block breadcrumb %}
 <a href="{% url 'lead_list' %}">العملاء</a> <i class="bi bi-chevron-left mx-1" style="font-size:0.8em;color:var(--neutral-400);"></i>
-استيراد من Excel
+استيراد عملاء من ملف Excel
 {% endblock %}
+
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-lg-8">
-        <div class="card">
-            <div class="card-header d-flex align-items-center gap-2">
-                <i class="bi bi-file-earmark-spreadsheet fs-4 text-success"></i>
-                <h5 class="mb-0">استيراد عملاء من Excel</h5>
+    <div class="col-lg-10">
+        
+        <!-- Header Actions Card -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <h2 class="fw-bolder mb-1 text-dark">استيراد وتوزيع العملاء</h2>
+                <p class="text-muted mb-0">رفع كشوفات العملاء من ملفات Excel (.xlsx) أو CSV وإضافتها للنظام آلياً</p>
             </div>
-            <div class="card-body">
-                <div class="alert alert-info">
-                    <i class="bi bi-info-circle me-1"></i>
-                    <strong>تنسيق الملف المطلوب:</strong>
-                    <ul class="mb-0 mt-2">
-                        <li>الصف الأول يجب أن يحتوي على عناوين الأعمدة</li>
-                        <li>الأعمدة المطلوبة: <strong>الاسم</strong> + <strong>الهاتف</strong></li>
-                        <li>أعمدة اختيارية: البريد، المصدر، الميزانية من، الميزانية إلى، ملاحظات</li>
-                        <li>يدعم: <code>.xlsx</code> و <code>.csv</code></li>
-                        <li>الأرقام المكررة يتم تخطيها تلقائياً</li>
-                        <li>يتم توزيع العملاء تلقائياً على البائعين</li>
-                    </ul>
-                </div>
-
-                <div class="table-responsive mb-4">
-                    <table class="table table-bordered table-sm">
-                        <thead class="table-light">
-                            <tr><th>الاسم</th><th>الهاتف</th><th>البريد</th><th>المصدر</th><th>ملاحظات</th></tr>
-                        </thead>
-                        <tbody>
-                            <tr><td>أحمد محمد</td><td>01012345678</td><td>ahmed@email.com</td><td>فيسبوك</td><td>مهتم بالتقسيط</td></tr>
-                            <tr><td>سارة أحمد</td><td>01198765432</td><td></td><td>واتساب</td><td></td></tr>
-                        </tbody>
-                    </table>
-                    <small class="text-muted">مثال على تنسيق الملف</small>
-                </div>
-
-                <form method="POST" enctype="multipart/form-data">
-                    {% csrf_token %}
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">اختر ملف Excel أو CSV</label>
-                        <input type="file" name="file" class="form-control" accept=".xlsx,.xls,.csv" required>
-                    </div>
-                    <button type="submit" class="btn btn-primary">
-                        <i class="bi bi-upload me-1"></i> استيراد العملاء
-                    </button>
-                </form>
+            <div>
+                <a href="{% url 'download_import_template' %}" class="btn btn-success rounded-pill px-4 py-2 shadow-sm fw-bold">
+                    <i class="bi bi-file-earmark-arrow-down fs-5 me-2 align-middle"></i>تحميل نموذج Excel الجاهز للاستيراد (.xlsx)
+                </a>
             </div>
         </div>
+
+        <!-- Features Info Grid -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-3 col-6">
+                <div class="p-3 rounded-4 bg-white border shadow-sm h-100 text-center">
+                    <div class="rounded-circle p-2 d-inline-flex align-items-center justify-content-center mb-2" style="background:#ecfdf5; color:#10b981; width:44px; height:44px;">
+                        <i class="bi bi-diagram-3-fill fs-5"></i>
+                    </div>
+                    <div class="fw-bold text-dark small">توزيع آلي فوري</div>
+                    <div class="text-muted" style="font-size:0.75rem;">توزيع العملاء على البائعين وفق استراتيجية الشركة</div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="p-3 rounded-4 bg-white border shadow-sm h-100 text-center">
+                    <div class="rounded-circle p-2 d-inline-flex align-items-center justify-content-center mb-2" style="background:#eff6ff; color:#3b82f6; width:44px; height:44px;">
+                        <i class="bi bi-bullseye fs-5"></i>
+                    </div>
+                    <div class="fw-bold text-dark small">تقييم الجدية والسكور</div>
+                    <div class="text-muted" style="font-size:0.75rem;">احتساب درجات العميل وتصنيفه فوراً (جاد / مهتم / استفسار)</div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="p-3 rounded-4 bg-white border shadow-sm h-100 text-center">
+                    <div class="rounded-circle p-2 d-inline-flex align-items-center justify-content-center mb-2" style="background:#fef3c7; color:#d97706; width:44px; height:44px;">
+                        <i class="bi bi-shield-check fs-5"></i>
+                    </div>
+                    <div class="fw-bold text-dark small">منع التكرار الذكي</div>
+                    <div class="text-muted" style="font-size:0.75rem;">تخطي العملاء المسجلين مسبقاً وتطبيع أرقام الهواتف</div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="p-3 rounded-4 bg-white border shadow-sm h-100 text-center">
+                    <div class="rounded-circle p-2 d-inline-flex align-items-center justify-content-center mb-2" style="background:#fce7f3; color:#db2777; width:44px; height:44px;">
+                        <i class="bi bi-building fs-5"></i>
+                    </div>
+                    <div class="fw-bold text-dark small">مطابقة المشاريع</div>
+                    <div class="text-muted" style="font-size:0.75rem;">ربط تلقائي مع المشاريع وأنواع الوحدات المسجلة</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Upload Form Card -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
+            <div class="card-header bg-white py-3 border-0">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-cloud-arrow-up fs-5 text-primary"></i>
+                    <h6 class="mb-0 fw-bold">رفع الملف وبدء الاستيراد</h6>
+                </div>
+            </div>
+            <div class="card-body p-4">
+                
+                <form method="POST" enctype="multipart/form-data" id="importForm">
+                    {% csrf_token %}
+                    
+                    <div class="border-2 border-dashed rounded-4 p-5 text-center mb-4 bg-light" style="border: 2px dashed var(--primary-300);">
+                        <div class="mb-3">
+                            <i class="bi bi-file-earmark-excel fs-1 text-success"></i>
+                        </div>
+                        <h6 class="fw-bold text-dark mb-2">اختر ملف Excel أو CSV لرفعه</h6>
+                        <p class="text-muted small mb-3">الملفات المدعومة: <code>.xlsx</code>، <code>.xls</code>، <code>.csv</code> (تأكد من أن الصف الأول يحتوي على أسماء الأعمدة)</p>
+                        
+                        <div class="d-inline-block col-md-6 col-12">
+                            <input type="file" name="file" class="form-control form-control-lg rounded-pill shadow-sm" accept=".xlsx,.xls,.csv" required id="excelFileInput">
+                        </div>
+                    </div>
+
+                    <!-- Column Mapping Reference -->
+                    <div class="mb-4">
+                        <h6 class="fw-bold text-dark mb-3"><i class="bi bi-table me-2 text-primary"></i>الأعمدة المدعومة في الملف:</h6>
+                        <div class="table-responsive rounded-3 border">
+                            <table class="table table-hover table-sm mb-0 align-middle">
+                                <thead class="bg-light">
+                                    <tr class="small text-muted">
+                                        <th class="py-2 px-3">العمود</th>
+                                        <th class="py-2">الحالة</th>
+                                        <th class="py-2">أمثلة على العناوين المدعومة</th>
+                                        <th class="py-2 px-3">ملاحظات</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td class="px-3 fw-bold text-dark">الاسم الكامل</td>
+                                        <td><span class="badge bg-danger">إلزامي</span></td>
+                                        <td><code>الاسم</code>، <code>الاسم الكامل</code>، <code>name</code>، <code>full_name</code></td>
+                                        <td class="px-3 text-muted small">اسم العميل الثلاثي أو الثنائي</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-3 fw-bold text-dark">رقم الهاتف</td>
+                                        <td><span class="badge bg-danger">إلزامي</span></td>
+                                        <td><code>الهاتف</code>، <code>رقم الهاتف</code>، <code>phone</code>، <code>mobile</code>، <code>الموبايل</code></td>
+                                        <td class="px-3 text-muted small">يتم تطبيعه تلقائياً (01xxxxxxxxx)</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-3 fw-bold text-dark">هاتف بديل</td>
+                                        <td><span class="badge bg-light text-muted border">اختياري</span></td>
+                                        <td><code>هاتف بديل</code>، <code>هاتف 2</code>، <code>phone2</code>، <code>phone_alt</code></td>
+                                        <td class="px-3 text-muted small">رقم واتساب أو رقم إضافي</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-3 fw-bold text-dark">البريد الإلكتروني</td>
+                                        <td><span class="badge bg-light text-muted border">اختياري</span></td>
+                                        <td><code>البريد</code>، <code>الايميل</code>، <code>email</code></td>
+                                        <td class="px-3 text-muted small">البريد الشخصي للعميل</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-3 fw-bold text-dark">المصدر</td>
+                                        <td><span class="badge bg-light text-muted border">اختياري</span></td>
+                                        <td><code>المصدر</code>، <code>source</code>، <code>القناة</code></td>
+                                        <td class="px-3 text-muted small">مثل: فيسبوك، إحالة، معرض، موقع</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-3 fw-bold text-dark">المشروع المفضل</td>
+                                        <td><span class="badge bg-light text-muted border">اختياري</span></td>
+                                        <td><code>المشروع</code>، <code>المشروع المفضل</code>، <code>project</code></td>
+                                        <td class="px-3 text-muted small">يطابق تلقائياً مع مشاريع الشركة</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-3 fw-bold text-dark">نوع الوحدة</td>
+                                        <td><span class="badge bg-light text-muted border">اختياري</span></td>
+                                        <td><code>نوع الوحدة</code>، <code>الوحدة</code>، <code>unit_type</code></td>
+                                        <td class="px-3 text-muted small">شقة، فيلا، تاون هاوس، تجاري</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-3 fw-bold text-dark">الميزانية (من / إلى)</td>
+                                        <td><span class="badge bg-light text-muted border">اختياري</span></td>
+                                        <td><code>الميزانية من</code>، <code>الميزانية إلى</code>، <code>الميزانية</code>، <code>budget</code></td>
+                                        <td class="px-3 text-muted small">أرقام فقط بالجنيه المصري</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-3 fw-bold text-dark">الموقع المفضل</td>
+                                        <td><span class="badge bg-light text-muted border">اختياري</span></td>
+                                        <td><code>الموقع</code>، <code>الموقع المفضل</code>، <code>location</code></td>
+                                        <td class="px-3 text-muted small">المنطقة الجغرافية المفضلة</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-3 fw-bold text-dark">ملاحظات</td>
+                                        <td><span class="badge bg-light text-muted border">اختياري</span></td>
+                                        <td><code>ملاحظات</code>، <code>notes</code>، <code>الملاحظات</code></td>
+                                        <td class="px-3 text-muted small">أي تفاصيل أو متطلبات خاصة</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center">
+                        <a href="{% url 'lead_list' %}" class="btn btn-light border rounded-pill px-4">إلغاء</a>
+                        <button type="submit" class="btn btn-primary rounded-pill px-5 py-2 fw-bold shadow-sm" id="submitBtn">
+                            <i class="bi bi-upload me-2"></i>بدء استيراد العملاء
+                        </button>
+                    </div>
+                </form>
+
+            </div>
+        </div>
+
     </div>
 </div>
 {% endblock %}

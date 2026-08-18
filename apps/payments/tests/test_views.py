@@ -46,7 +46,7 @@ class TestInvoiceViews:
             created_by=admin_user,
         )
         url = reverse('invoice_detail', kwargs={'pk': inv.pk})
-        assert url == f'/payments/{inv.pk}/'
+        assert url == f'/contracts/{inv.pk}/'
 
 
 @pytest.mark.django_db

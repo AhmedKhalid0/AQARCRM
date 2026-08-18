@@ -1,53 +1,83 @@
-<!-- Report Filters Bar -->
-<form method="get" class="report-filters">
-    <span class="report-filters__label"><i class="bi bi-funnel me-1"></i>تصفية</span>
+<!-- Report Filters Card -->
+<div class="card border-0 shadow-sm rounded-4 mb-4" style="overflow: visible;">
+    <div class="card-body p-4">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-12 col-md-auto d-flex align-items-center mb-md-0 mb-2">
+                <i class="bi bi-funnel-fill text-accent fs-4 me-2"></i>
+                <h6 class="mb-0 fw-bold">تصفية النتائج</h6>
+            </div>
 
-    <!-- Date Range Quick Select -->
-    <select name="period" class="form-select form-select-sm" onchange="this.form.submit()">
-        <option value="this_month" {% if period == 'this_month' %}selected{% endif %}>هذا الشهر</option>
-        <option value="last_month" {% if period == 'last_month' %}selected{% endif %}>الشهر الماضي</option>
-        <option value="this_quarter" {% if period == 'this_quarter' %}selected{% endif %}>هذا الربع</option>
-        <option value="this_year" {% if period == 'this_year' %}selected{% endif %}>هذه السنة</option>
-        <option value="all" {% if period == 'all' %}selected{% endif %}>الكل</option>
-        <option value="custom" {% if period == 'custom' %}selected{% endif %}>مخصص</option>
-    </select>
+            <!-- Date Range Quick Select -->
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label fw-bold small text-muted">الفترة الزمنية</label>
+                <select name="period" class="form-select rounded-3" onchange="this.form.submit()">
+                    <option value="this_month" {% if period == 'this_month' %}selected{% endif %}>هذا الشهر</option>
+                    <option value="last_month" {% if period == 'last_month' %}selected{% endif %}>الشهر الماضي</option>
+                    <option value="this_quarter" {% if period == 'this_quarter' %}selected{% endif %}>هذا الربع</option>
+                    <option value="this_year" {% if period == 'this_year' %}selected{% endif %}>هذه السنة</option>
+                    <option value="all" {% if period == 'all' %}selected{% endif %}>الكل</option>
+                    <option value="custom" {% if period == 'custom' %}selected{% endif %}>مخصص</option>
+                </select>
+            </div>
 
-    <!-- Custom date range (shown when 'custom' is selected) -->
-    <div id="custom-date-range" style="display:{% if period == 'custom' %}flex{% else %}none{% endif %};gap:0.5rem;align-items:center;">
-        <input type="date" name="date_from" class="form-control form-control-sm" value="{{ date_from|date:'Y-m-d' }}" style="width:140px;">
-        <span class="text-muted">→</span>
-        <input type="date" name="date_to" class="form-control form-control-sm" value="{{ date_to|date:'Y-m-d' }}" style="width:140px;">
+            <!-- Custom date range (shown when 'custom' is selected) -->
+            <div class="col-12 col-md-4" id="custom-date-range" style="display:{% if period == 'custom' %}block{% else %}none{% endif %};">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="flex-grow-1">
+                        <label class="form-label fw-bold small text-muted">من</label>
+                        <input type="date" name="date_from" class="form-control rounded-3" value="{{ date_from|date:'Y-m-d' }}">
+                    </div>
+                    <div class="flex-grow-1">
+                        <label class="form-label fw-bold small text-muted">إلى</label>
+                        <input type="date" name="date_to" class="form-control rounded-3" value="{{ date_to|date:'Y-m-d' }}">
+                    </div>
+                </div>
+            </div>
+
+            {% if show_agent_filter %}
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label fw-bold small text-muted">البائع</label>
+                <select name="agent" class="form-select rounded-3 searchable-select" data-placeholder="كل البائعين" onchange="this.form.submit()">
+                    <option value=""></option>
+                    {% for agent in agents %}
+                    <option value="{{ agent.user_id }}" {% if selected_agent == agent.user_id|stringformat:"d" %}selected{% endif %}>
+                        {{ agent.user.get_full_name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+
+            {% if show_project_filter %}
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label fw-bold small text-muted">المشروع</label>
+                <select name="project" class="form-select rounded-3 searchable-select" data-placeholder="كل المشاريع" onchange="this.form.submit()">
+                    <option value=""></option>
+                    {% for project in projects_list %}
+                    <option value="{{ project.pk }}" {% if selected_project == project.pk|stringformat:"d" %}selected{% endif %}>
+                        {{ project.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+
+            <div class="col-12 col-md-auto ms-auto d-flex gap-2">
+                {% if request.GET %}
+                <a href="?" class="btn btn-light border rounded-pill px-4 shadow-sm fw-bold">
+                    <i class="bi bi-x-circle me-1"></i>إلغاء الفلتر
+                </a>
+                {% endif %}
+                <button type="submit" class="btn btn-primary rounded-pill px-4 shadow-sm">
+                    <i class="bi bi-search me-1"></i>تطبيق
+                </button>
+            </div>
+        </form>
     </div>
-
-    {% if show_agent_filter %}
-    <select name="agent" class="form-select form-select-sm" onchange="this.form.submit()">
-        <option value="">كل البائعين</option>
-        {% for agent in agents %}
-        <option value="{{ agent.user_id }}" {% if selected_agent == agent.user_id|stringformat:"d" %}selected{% endif %}>
-            {{ agent.user.get_full_name }}
-        </option>
-        {% endfor %}
-    </select>
-    {% endif %}
-
-    {% if show_project_filter %}
-    <select name="project" class="form-select form-select-sm" onchange="this.form.submit()">
-        <option value="">كل المشاريع</option>
-        {% for project in projects_list %}
-        <option value="{{ project.pk }}" {% if selected_project == project.pk|stringformat:"d" %}selected{% endif %}>
-            {{ project.name }}
-        </option>
-        {% endfor %}
-    </select>
-    {% endif %}
-
-    <button type="submit" class="btn btn-sm btn-primary-custom btn-filter">
-        <i class="bi bi-search me-1"></i>تطبيق
-    </button>
-</form>
+</div>
 
 <script>
 document.querySelector('select[name="period"]').addEventListener('change', function() {
-    document.getElementById('custom-date-range').style.display = this.value === 'custom' ? 'flex' : 'none';
+    document.getElementById('custom-date-range').style.display = this.value === 'custom' ? 'block' : 'none';
 });
 </script>

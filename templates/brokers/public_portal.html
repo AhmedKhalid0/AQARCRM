@@ -1,0 +1,435 @@
+{% load humanize %}
+{% load static %}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>بوابة الوحدات المتاحة الحية | {{ broker.name }}</title>
+    
+    <!-- Google Fonts: Cairo -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    
+    <!-- Bootstrap 5 RTL & Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <style>
+        :root {
+            --primary-brand: #0f172a;
+            --accent-color: #10b981;
+            --accent-hover: #059669;
+            --bg-page: #f8fafc;
+        }
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: var(--bg-page);
+            color: #1e293b;
+            min-height: 100vh;
+        }
+        .portal-navbar {
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .portal-hero {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #064e3b 100%);
+            color: #ffffff;
+            padding: 40px 0 60px;
+            position: relative;
+        }
+        .filter-panel {
+            background: #ffffff;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.06);
+            padding: 24px;
+            margin-top: -35px;
+            position: relative;
+            z-index: 10;
+            border: 1px solid #e2e8f0;
+        }
+        .unit-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 18px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+        .unit-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 28px rgba(0,0,0,0.08);
+            border-color: #cbd5e1;
+        }
+        .unit-card__img-container {
+            height: 180px;
+            background: linear-gradient(135deg, #e2e8f0, #cbd5e1);
+            position: relative;
+            overflow: hidden;
+        }
+        .unit-card__img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.4s ease;
+        }
+        .unit-card:hover .unit-card__img {
+            transform: scale(1.04);
+        }
+        .unit-card__badge {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            background: rgba(15, 23, 42, 0.85);
+            color: #ffffff;
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 4px 12px;
+            border-radius: 30px;
+            backdrop-filter: blur(6px);
+        }
+        .unit-card__avail {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            background: #10b981;
+            color: #ffffff;
+            font-size: 0.72rem;
+            font-weight: 800;
+            padding: 3px 10px;
+            border-radius: 30px;
+        }
+        .unit-price {
+            font-size: 1.35rem;
+            font-weight: 800;
+            color: #10b981;
+        }
+        .spec-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.85rem;
+            color: #64748b;
+        }
+        .pulse-dot {
+            width: 8px;
+            height: 8px;
+            background: #10b981;
+            border-radius: 50%;
+            display: inline-block;
+            box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+            animation: pulse 1.6s infinite;
+        }
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Portal Navbar -->
+    <nav class="navbar portal-navbar text-white py-3 sticky-top">
+        <div class="container d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center gap-2">
+                <span class="p-2 rounded-3 bg-white bg-opacity-10 text-white d-inline-flex align-items-center justify-content-center" style="width:40px;height:40px;">
+                    <i class="bi bi-buildings fs-5"></i>
+                </span>
+                <div>
+                    <div class="fw-bold fs-5 leading-none">عقاري CRM</div>
+                    <div class="small opacity-75" style="font-size:0.75rem;">بوابة مخزون الوحدات المتاحة للشركاء</div>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <div class="d-none d-md-flex align-items-center gap-2 bg-white bg-opacity-10 px-3 py-1 rounded-pill">
+                    <span class="pulse-dot"></span>
+                    <span class="small fw-bold text-light">محدث لحظياً من النظام المركزي</span>
+                </div>
+                <div class="bg-success px-3 py-1 rounded-pill text-white fw-bold small">
+                    {{ broker.name }}
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Portal Hero Header -->
+    <header class="portal-hero">
+        <div class="container text-center py-4">
+            <div class="badge bg-white bg-opacity-10 text-white border border-white border-opacity-25 px-3 py-2 rounded-pill mb-3 fw-bold">
+                <i class="bi bi-stars text-warning me-1"></i>بوابة شركاء النجاح العقاريين
+            </div>
+            <h1 class="display-6 fw-bold mb-2">الوحدات العقارية المتاحة للبيع</h1>
+            <p class="lead text-light opacity-75 mb-0 mx-auto" style="max-width: 700px; font-size: 1.05rem;">
+                استعرض تفاصيل ومواصفات وأسعار الوحدات المتاحة حالياً لدى المطورين، وسجّل عملاءك المهتمين فورياً لضمان حفظ عمولتكم
+            </p>
+        </div>
+    </header>
+
+    <div class="container pb-5">
+        <!-- Messages -->
+        {% if messages %}
+        <div class="mt-4">
+            {% for msg in messages %}
+            <div class="alert alert-{{ msg.tags }} alert-dismissible fade show rounded-4 shadow-sm" role="alert">
+                <i class="bi bi-check-circle-fill me-2"></i>{{ msg }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Filter Panel -->
+        <div class="filter-panel mb-5">
+            <form method="GET" class="row g-3 align-items-end">
+                <!-- Search text -->
+                <div class="col-lg-3 col-md-6 col-12">
+                    <label class="form-label small fw-bold text-secondary mb-1">بحث بالاسم أو الموقع</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light border-0"><i class="bi bi-search"></i></span>
+                        <input type="text" name="search" value="{{ search }}" class="form-control bg-light border-0" placeholder="رقم الوحدة، المشروع، أو المنطقة...">
+                    </div>
+                </div>
+
+                <!-- Project -->
+                <div class="col-lg-3 col-md-6 col-12">
+                    <label class="form-label small fw-bold text-secondary mb-1">المشروع العقاري</label>
+                    <select name="project" class="form-select bg-light border-0" onchange="this.form.submit()">
+                        <option value="">كل المشاريع العقارية</option>
+                        {% for p in projects %}
+                        <option value="{{ p.id }}" {% if selected_project == p.id|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Unit Type -->
+                <div class="col-lg-2 col-md-6 col-12">
+                    <label class="form-label small fw-bold text-secondary mb-1">نوع الوحدة</label>
+                    <select name="unit_type" class="form-select bg-light border-0" onchange="this.form.submit()">
+                        <option value="">كل الأنواع</option>
+                        {% for t in unit_types %}
+                        <option value="{{ t.id }}" {% if selected_unit_type == t.id|stringformat:"s" %}selected{% endif %}>{{ t.name_ar }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Bedrooms -->
+                <div class="col-lg-2 col-md-6 col-12">
+                    <label class="form-label small fw-bold text-secondary mb-1">عدد الغرف</label>
+                    <select name="bedrooms" class="form-select bg-light border-0" onchange="this.form.submit()">
+                        <option value="">أي عدد</option>
+                        <option value="1" {% if bedrooms == "1" %}selected{% endif %}>1 غرفة</option>
+                        <option value="2" {% if bedrooms == "2" %}selected{% endif %}>2 غرف</option>
+                        <option value="3" {% if bedrooms == "3" %}selected{% endif %}>3 غرف</option>
+                        <option value="4" {% if bedrooms == "4" %}selected{% endif %}>4+ غرف</option>
+                    </select>
+                </div>
+
+                <!-- Submit & Clear -->
+                <div class="col-lg-2 col-12 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary rounded-3 px-3 fw-bold flex-fill" style="background:#0f172a; border-color:#0f172a;">
+                        <i class="bi bi-funnel-fill me-1"></i>تصفية
+                    </button>
+                    {% if search or selected_project or selected_unit_type or bedrooms %}
+                    <a href="{% url 'broker_public_portal' broker.access_token %}" class="btn btn-light border rounded-3 px-3" title="إعادة ضبط">
+                        <i class="bi bi-arrow-clockwise"></i>
+                    </a>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+
+        <!-- Inventory Stats & Counter Bar -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h5 class="fw-bold mb-0 text-dark">
+                    الوحدات المتاحة حالياً
+                    <span class="badge bg-success-subtle text-success fs-6 px-3 py-1 rounded-pill ms-2 fw-bold">{{ total_available_units }} وحدة</span>
+                </h5>
+            </div>
+        </div>
+
+        <!-- Units Grid -->
+        <div class="row g-4 mb-5">
+            {% for unit in units %}
+            <div class="col-lg-4 col-md-6 col-12">
+                <div class="unit-card">
+                    <!-- Image -->
+                    <div class="unit-card__img-container">
+                        {% if unit.project.images.first %}
+                        <img src="{{ unit.project.images.first.image.url }}" alt="{{ unit.unit_number }}" class="unit-card__img">
+                        {% else %}
+                        <div class="w-100 h-100 d-flex align-items-center justify-content-center text-muted fs-1 opacity-50">
+                            <i class="bi bi-building"></i>
+                        </div>
+                        {% endif %}
+                        <span class="unit-card__badge">{{ unit.unit_type.name_ar }}</span>
+                        <span class="unit-card__avail"><i class="bi bi-check-circle-fill me-1"></i>متاحة</span>
+                    </div>
+
+                    <!-- Card Body -->
+                    <div class="p-4 d-flex flex-column flex-grow-1">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div>
+                                <h5 class="fw-bold text-dark mb-1">وحدة {{ unit.unit_number }}</h5>
+                                <div class="text-muted small">
+                                    <i class="bi bi-geo-alt-fill text-danger me-1"></i>{{ unit.project.name }} • {{ unit.project.location|default:"الموقع الرئيسي" }}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Specs Row -->
+                        <div class="d-flex flex-wrap gap-3 py-3 border-top border-bottom my-3">
+                            <div class="spec-item">
+                                <i class="bi bi-arrows-fullscreen text-primary"></i>
+                                <span>{{ unit.area|floatformat:0|intcomma }} م²</span>
+                            </div>
+                            {% if unit.bedrooms %}
+                            <div class="spec-item">
+                                <i class="bi bi-door-open-fill text-warning"></i>
+                                <span>{{ unit.bedrooms }} غرف</span>
+                            </div>
+                            {% endif %}
+                            {% if unit.bathrooms %}
+                            <div class="spec-item">
+                                <i class="bi bi-droplet-fill text-info"></i>
+                                <span>{{ unit.bathrooms }} حمام</span>
+                            </div>
+                            {% endif %}
+                            {% if unit.floor_number is not None %}
+                            <div class="spec-item">
+                                <i class="bi bi-layers-fill text-secondary"></i>
+                                <span>الدور {{ unit.floor_number }}</span>
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Price & Action -->
+                        <div class="mt-auto d-flex justify-content-between align-items-center pt-2">
+                            <div>
+                                <small class="text-muted d-block" style="font-size:0.75rem;">السعر الإجمالي:</small>
+                                <div class="unit-price" dir="ltr">{{ unit.price|floatformat:0|intcomma }} <small class="fs-6 fw-normal text-muted">ج.م</small></div>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <a href="{% url 'unit_quotation_sheet' unit.pk %}" target="_blank" class="btn btn-outline-danger btn-sm rounded-pill px-3 py-2 fw-bold d-inline-flex align-items-center gap-1" title="عرض السعر الرسمي والبروشور">
+                                    <i class="bi bi-file-earmark-pdf-fill"></i>
+                                    <span>بروشور PDF</span>
+                                </a>
+                                <button type="button" class="btn btn-success btn-sm rounded-pill px-3 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-1"
+                                        onclick="openReferralModal({{ unit.id }}, '{{ unit.unit_number }}', '{{ unit.project.name }}', '{{ unit.unit_type.name_ar }}', '{{ unit.price|floatformat:0|intcomma }}')">
+                                    <i class="bi bi-person-plus-fill"></i>
+                                    <span>تسجيل عميل</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% empty %}
+            <div class="col-12 text-center py-5 text-muted">
+                <i class="bi bi-houses fs-1 text-primary d-block mb-3 opacity-50"></i>
+                <h5 class="fw-bold text-dark">لا توجد وحدات مطابقة للفلاتر المحددة</h5>
+                <p class="small text-muted">جرب تغيير معايير البحث أو اختيار مشروع آخر لاستعراض الوحدات المتاحة.</p>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Pagination -->
+        {% if page_obj.has_other_pages %}
+        <div class="d-flex justify-content-center mt-4">
+            <nav aria-label="Page navigation">
+                <ul class="pagination pagination-rounded shadow-sm">
+                    {% if page_obj.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if selected_project %}&project={{ selected_project }}{% endif %}{% if selected_unit_type %}&unit_type={{ selected_unit_type }}{% endif %}{% if bedrooms %}&bedrooms={{ bedrooms }}{% endif %}{% if search %}&search={{ search }}{% endif %}">&lsaquo;</a>
+                    </li>
+                    {% endif %}
+                    
+                    {% for p in page_obj.paginator.page_range %}
+                    <li class="page-item {% if page_obj.number == p %}active{% endif %}">
+                        <a class="page-link" href="?page={{ p }}{% if selected_project %}&project={{ selected_project }}{% endif %}{% if selected_unit_type %}&unit_type={{ selected_unit_type }}{% endif %}{% if bedrooms %}&bedrooms={{ bedrooms }}{% endif %}{% if search %}&search={{ search }}{% endif %}">{{ p }}</a>
+                    </li>
+                    {% endfor %}
+
+                    {% if page_obj.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if selected_project %}&project={{ selected_project }}{% endif %}{% if selected_unit_type %}&unit_type={{ selected_unit_type }}{% endif %}{% if bedrooms %}&bedrooms={{ bedrooms }}{% endif %}{% if search %}&search={{ search }}{% endif %}">&rsaquo;</a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Referral Modal -->
+    <div class="modal fade" id="referralModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form method="POST" action="{% url 'broker_submit_lead' broker.access_token %}">
+                {% csrf_token %}
+                <input type="hidden" name="unit_id" id="modalUnitId">
+                <div class="modal-content rounded-4 border-0 shadow-lg">
+                    <div class="modal-header bg-success text-white border-0 py-3 px-4">
+                        <h5 class="modal-title fw-bold d-flex align-items-center gap-2">
+                            <i class="bi bi-person-plus-fill"></i>
+                            <span>تسجيل عميل مهتم بوحدة عقارية</span>
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="p-3 bg-light rounded-3 mb-3 border">
+                            <div class="small text-muted mb-1">الوحدة المختارة:</div>
+                            <div class="fw-bold text-dark fs-6" id="modalUnitInfo">—</div>
+                            <div class="text-success fw-bold small mt-1" id="modalUnitPrice">—</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-secondary mb-1">اسم العميل بالكامل <span class="text-danger">*</span></label>
+                            <input type="text" name="full_name" class="form-control rounded-3" placeholder="الاسم ثلاثي أو ثنائي" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-secondary mb-1">رقم هاتف العميل <span class="text-danger">*</span></label>
+                            <input type="tel" name="phone" class="form-control rounded-3" placeholder="01xxxxxxxxx" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-secondary mb-1">البريد الإلكتروني للعميل</label>
+                            <input type="email" name="email" class="form-control rounded-3" placeholder="name@email.com (اختياري)">
+                        </div>
+
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold text-secondary mb-1">ملاحظات إضافية وتفاصيل الاهتمام</label>
+                            <textarea name="notes" class="form-control rounded-3" rows="2" placeholder="أي تفاصيل عن مواعيد المعاينة أو شروط الدفع المفضلة للعميل..."></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0 p-3 px-4 pt-0">
+                        <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">إلغاء</button>
+                        <button type="submit" class="btn btn-success rounded-pill px-5 fw-bold shadow-sm">
+                            <i class="bi bi-send-fill me-1"></i>إرسال وحفظ العميل
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+    function openReferralModal(unitId, unitNum, projectName, unitType, price) {
+        document.getElementById('modalUnitId').value = unitId;
+        document.getElementById('modalUnitInfo').textContent = 'وحدة ' + unitNum + ' (' + unitType + ') بمشروع ' + projectName;
+        document.getElementById('modalUnitPrice').textContent = 'السعر الإجمالي: ' + price + ' ج.م';
+        var myModal = new bootstrap.Modal(document.getElementById('referralModal'));
+        myModal.show();
+    }
+    </script>
+</body>
+</html>

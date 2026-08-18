@@ -9,6 +9,8 @@ urlpatterns = [
     path('projects/', views.project_report_view, name='reports_projects'),
     path('financial/', views.financial_report_view, name='reports_financial'),
     path('activities/', views.activity_report_view, name='reports_activities'),
+    path('marketing/', views.marketing_report_view, name='reports_marketing'),
+    path('inventory/', views.inventory_report_view, name='reports_inventory'),
 
     # Excel exports
     path('export/financial/', views.reports_export_view, name='reports_export'),

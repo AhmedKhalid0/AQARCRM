@@ -18,10 +18,13 @@ class SystemSettingsForm(forms.ModelForm):
             'company_name', 'company_logo', 'company_phone', 'company_whatsapp',
             'company_email', 'company_address', 'company_website',
             'currency_code', 'currency_symbol', 'default_language',
-            'items_per_page', 'notification_enabled', 'auto_distribute_leads',
+            'items_per_page', 'notification_enabled', 'broker_commission_policy',
+            'auto_distribute_leads', 'distribution_strategy',
+            'max_daily_leads_per_agent', 'auto_distribute_on_import',
         ]
         widgets = {
             'company_name': forms.TextInput(attrs=FC),
+            'company_logo': forms.FileInput(attrs={'class': 'form-control form-control-sm', 'accept': 'image/*'}),
             'company_phone': forms.TextInput(attrs=FC),
             'company_whatsapp': forms.TextInput(attrs=FC),
             'company_email': forms.EmailInput(attrs=FC),
@@ -32,7 +35,53 @@ class SystemSettingsForm(forms.ModelForm):
             'default_language': forms.Select(attrs=FCS),
             'items_per_page': forms.NumberInput(attrs=FCS),
             'notification_enabled': forms.CheckboxInput(attrs=CHK),
+            'broker_commission_policy': forms.Select(attrs={'class': 'form-select'}),
             'auto_distribute_leads': forms.CheckboxInput(attrs=CHK),
+            'distribution_strategy': forms.Select(attrs=FC),
+            'max_daily_leads_per_agent': forms.NumberInput(attrs=FC),
+            'auto_distribute_on_import': forms.CheckboxInput(attrs=CHK),
+        }
+
+
+class LeadDistributionSettingsForm(forms.ModelForm):
+    class Meta:
+        model = SystemSettings
+        fields = [
+            'auto_distribute_leads',
+            'distribution_strategy',
+            'max_daily_leads_per_agent',
+            'auto_distribute_on_import',
+            'stale_lead_days',
+            'stale_lead_alert_enabled',
+        ]
+        widgets = {
+            'auto_distribute_leads': forms.CheckboxInput(attrs=CHK),
+            'distribution_strategy': forms.Select(attrs={**FC, 'class': 'form-select form-select-lg'}),
+            'max_daily_leads_per_agent': forms.NumberInput(attrs={**FC, 'placeholder': '0 تعني غير محدود'}),
+            'auto_distribute_on_import': forms.CheckboxInput(attrs=CHK),
+            'stale_lead_days': forms.NumberInput(attrs={**FC, 'placeholder': '5'}),
+            'stale_lead_alert_enabled': forms.CheckboxInput(attrs=CHK),
+        }
+
+    def clean_stale_lead_days(self):
+        days = self.cleaned_data.get('stale_lead_days')
+        return days if days is not None else 5
+
+
+class WhatsAppSettingsForm(forms.ModelForm):
+    class Meta:
+        model = SystemSettings
+        fields = [
+            'whatsapp_contract_message',
+            'whatsapp_reminder_message',
+            'whatsapp_partial_payment_message',
+            'whatsapp_installment_paid_message',
+        ]
+        widgets = {
+            'whatsapp_contract_message': forms.Textarea(attrs={**FC, 'rows': 4}),
+            'whatsapp_reminder_message': forms.Textarea(attrs={**FC, 'rows': 4}),
+            'whatsapp_partial_payment_message': forms.Textarea(attrs={**FC, 'rows': 4}),
+            'whatsapp_installment_paid_message': forms.Textarea(attrs={**FC, 'rows': 4}),
         }
 
 
@@ -91,7 +140,7 @@ class PaymentPlanTemplateForm(forms.ModelForm):
     class Meta:
         model = PaymentPlanTemplate
         fields = ['project', 'name_ar', 'name', 'down_payment_type', 'down_payment_value',
-                  'num_installments', 'installment_interval_months', 'is_active']
+                  'num_installments', 'installment_interval_months', 'interest_type', 'interest_rate', 'is_active']
         widgets = {
             'project': forms.Select(attrs={**FC, 'class': 'form-control searchable-select'}),
             'name_ar': forms.TextInput(attrs=FC),
@@ -100,6 +149,8 @@ class PaymentPlanTemplateForm(forms.ModelForm):
             'down_payment_value': forms.NumberInput(attrs=FC),
             'num_installments': forms.NumberInput(attrs=FCS),
             'installment_interval_months': forms.NumberInput(attrs=FCS),
+            'interest_type': forms.Select(attrs=FCS),
+            'interest_rate': forms.NumberInput(attrs=FCS),
             'is_active': forms.CheckboxInput(attrs=CHK),
         }
 

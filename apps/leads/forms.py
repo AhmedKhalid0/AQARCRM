@@ -12,7 +12,7 @@ class LeadForm(forms.ModelForm):
     class Meta:
         model = Lead
         fields = [
-            'full_name', 'phone', 'phone_alt', 'email', 'national_id',
+            'full_name', 'phone', 'phone_alt', 'email', 'social_media_url', 'national_id',
             'assigned_to', 'current_stage', 'source',
             'budget_min', 'budget_max', 'monthly_income',
             'preferred_project', 'preferred_unit_type',
@@ -25,6 +25,7 @@ class LeadForm(forms.ModelForm):
             'phone': forms.TextInput(attrs={'class': 'form-control', 'dir': 'ltr', 'placeholder': '+20xxxxxxxxxx'}),
             'phone_alt': forms.TextInput(attrs={'class': 'form-control', 'dir': 'ltr'}),
             'email': forms.EmailInput(attrs={'class': 'form-control', 'dir': 'ltr'}),
+            'social_media_url': forms.URLInput(attrs={'class': 'form-control', 'dir': 'ltr', 'placeholder': 'https://facebook.com/...'}),
             'national_id': forms.TextInput(attrs={'class': 'form-control', 'dir': 'ltr'}),
             'assigned_to': forms.Select(attrs={'class': 'form-select searchable-select'}),
             'current_stage': forms.Select(attrs={'class': 'form-select'}),
@@ -50,6 +51,8 @@ class LeadForm(forms.ModelForm):
         self.fields['assigned_to'].queryset = User.objects.filter(
             is_active=True, profile__isnull=False
         ).select_related('profile')
+        self.fields['assigned_to'].label_from_instance = lambda obj: obj.get_full_name() or obj.username
+        
         self.fields['preferred_project'].queryset = Project.objects.filter(is_active=True)
         self.fields['preferred_unit_type'].queryset = UnitType.objects.filter(is_active=True)
 
@@ -81,6 +84,8 @@ class LeadQuickForm(forms.ModelForm):
         self.fields['assigned_to'].queryset = User.objects.filter(
             is_active=True, profile__isnull=False
         ).select_related('profile')
+        self.fields['assigned_to'].label_from_instance = lambda obj: obj.get_full_name() or obj.username
+        
         default_stage = Stage.objects.filter(is_default=True).first()
         if default_stage:
             self.fields['current_stage'].initial = default_stage

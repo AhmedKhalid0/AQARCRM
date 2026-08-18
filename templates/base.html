@@ -31,133 +31,225 @@
         .ts-wrapper .ts-control > input { text-align: right; }
         .ts-dropdown { direction: rtl; text-align: right; }
         .ts-wrapper.form-select-sm .ts-control { min-height: 31px; padding: 2px 8px; font-size: var(--fs-sm); }
+        /* Fix long text cut-off and wrap text properly */
+        .ts-dropdown .option, .ts-wrapper .ts-control .item { white-space: normal; word-wrap: break-word; line-height: 1.4; }
+        .ts-wrapper.plugin-clear_button .clear-button { left: 10px; right: auto; } /* Fix clear button position RTL */
     </style>
 
     {% block extra_css %}{% endblock %}
 </head>
-<body class="app-body">
+<body class="app-body" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
     <!-- Toast Container for Notifications -->
     <div id="toastContainer" class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1055;"></div>
 
     {% if user.is_authenticated %}
     <!-- Sidebar -->
     <aside class="sidebar" id="sidebar">
+        <!-- Brand Header -->
         <div class="sidebar__brand">
-            <i class="bi bi-building-fill"></i>
-            <span class="sidebar__brand-text">{{ sys_company_name|default:"AQAR CRM" }}</span>
+            <div class="sidebar__brand-logo">
+                <i class="bi bi-building-fill"></i>
+            </div>
+            <div class="d-flex flex-column">
+                <span class="sidebar__brand-text">{{ sys_company_name|default:"عقاري" }}</span>
+            </div>
+            <span class="sidebar__brand-badge">CRM</span>
         </div>
 
         <nav class="sidebar__nav">
+            <!-- ─── 1. OVERVIEW ─── -->
             <a href="{% url 'dashboard' %}" class="sidebar__link {% if request.path == '/' %}active{% endif %}">
-                <i class="bi bi-speedometer2"></i>
+                <i class="bi bi-speedometer2 text-info"></i>
                 <span>لوحة التحكم</span>
             </a>
-            <a href="{% url 'project_list' %}" class="sidebar__link {% if request.path == '/projects/' %}active{% endif %}">
-                <i class="bi bi-building"></i>
-                <span>المشاريع</span>
-            </a>
-            <a href="{% url 'unit_list' %}" class="sidebar__link {% if '/projects/units/' in request.path %}active{% endif %}">
-                <i class="bi bi-houses"></i>
-                <span>الوحدات</span>
-            </a>
 
-            <div class="sidebar__section-title">إدارة العملاء</div>
-            <a href="{% url 'lead_list' %}" class="sidebar__link {% if '/leads/' in request.path %}active{% endif %}">
-                <i class="bi bi-people-fill"></i>
+            <!-- ─── 2. LEADS & SALES ─── -->
+            <div class="sidebar__section-title">
+                <i class="bi bi-people me-1" style="font-size:0.75rem;"></i>
+                <span>إدارة العملاء والمبيعات</span>
+            </div>
+            <a href="{% url 'lead_list' %}" class="sidebar__link {% if '/leads/' in request.path and '/leads/import' not in request.path %}active{% endif %}">
+                <i class="bi bi-people-fill text-primary"></i>
                 <span>العملاء</span>
             </a>
             <a href="{% url 'pipeline' %}" class="sidebar__link {% if '/pipeline/' in request.path %}active{% endif %}">
-                <i class="bi bi-kanban-fill"></i>
-                <span>مسار المبيعات</span>
-            </a>
-            <a href="{% url 'activity_list' %}" class="sidebar__link {% if '/activities/' in request.path and 'calendar' not in request.path %}active{% endif %}">
-                <i class="bi bi-list-check"></i>
-                <span>الأنشطة</span>
-            </a>
-            <a href="{% url 'calendar' %}" class="sidebar__link {% if 'calendar' in request.path %}active{% endif %}">
-                <i class="bi bi-calendar3"></i>
-                <span>التقويم</span>
+                <i class="bi bi-kanban-fill text-warning"></i>
+                <span>مسار المبيعات (Pipeline)</span>
             </a>
             <a href="{% url 'request_list' %}" class="sidebar__link {% if 'requests' in request.path %}active{% endif %}">
-                <i class="bi bi-headset"></i>
+                <i class="bi bi-headset text-danger"></i>
                 <span>طلبات العملاء</span>
             </a>
-            <a href="{% url 'import_leads' %}" class="sidebar__link {% if '/leads/import' in request.path %}active{% endif %}" style="padding-right:2.5rem;">
-                <i class="bi bi-file-earmark-spreadsheet"></i>
-                <span>استيراد Excel</span>
+            <a href="{% url 'import_leads' %}" class="sidebar__link {% if '/leads/import' in request.path %}active{% endif %}">
+                <i class="bi bi-file-earmark-arrow-down-fill text-success"></i>
+                <span>استيراد عملاء (Excel)</span>
             </a>
-            <div class="sidebar__section-title">المالية</div>
+
+            <!-- ─── 3. COMMUNICATIONS & ACTIVITIES ─── -->
+            <div class="sidebar__section-title">
+                <i class="bi bi-chat-dots me-1" style="font-size:0.75rem;"></i>
+                <span>التواصل والمهام</span>
+            </div>
+            <a href="{% url 'activity_list' %}" class="sidebar__link {% if '/activities/' in request.path and 'calendar' not in request.path and 'whatsapp-templates' not in request.path %}active{% endif %}">
+                <i class="bi bi-calendar-check-fill text-info"></i>
+                <span>سجل الأنشطة والمهام</span>
+            </a>
+            <a href="{% url 'calendar' %}" class="sidebar__link {% if 'calendar' in request.path %}active{% endif %}">
+                <i class="bi bi-calendar3 text-warning"></i>
+                <span>التقويم والمواعيد</span>
+            </a>
+            <a href="{% url 'whatsapp_templates_list' %}" class="sidebar__link {% if 'whatsapp-templates' in request.path %}active{% endif %}">
+                <i class="bi bi-whatsapp" style="color:#25d366;"></i>
+                <span>قوالب الواتساب</span>
+            </a>
+
+            <!-- ─── 4. PROJECTS & INVENTORY ─── -->
+            <div class="sidebar__section-title">
+                <i class="bi bi-building me-1" style="font-size:0.75rem;"></i>
+                <span>المشاريع والمخزون</span>
+            </div>
+            <a href="{% url 'project_list' %}" class="sidebar__link {% if request.path == '/projects/' %}active{% endif %}">
+                <i class="bi bi-building-fill text-primary"></i>
+                <span>المشاريع العقارية</span>
+            </a>
+            <a href="{% url 'unit_list' %}" class="sidebar__link {% if '/projects/units/' in request.path %}active{% endif %}">
+                <i class="bi bi-houses-fill text-success"></i>
+                <span>مخزون الوحدات</span>
+            </a>
+
+            <!-- ─── 5. FINANCE & CONTRACTS ─── -->
+            <div class="sidebar__section-title">
+                <i class="bi bi-cash-stack me-1" style="font-size:0.75rem;"></i>
+                <span>المالية والتعاقدات</span>
+            </div>
             <a href="{% url 'invoice_list' %}" class="sidebar__link {% if request.path == '/payments/' %}active{% endif %}">
-                <i class="bi bi-receipt"></i>
-                <span>الفواتير</span>
+                <i class="bi bi-file-earmark-text-fill text-danger"></i>
+                <span>العقود والفواتير</span>
             </a>
             <a href="{% url 'installment_collection' %}" class="sidebar__link {% if 'collection' in request.path %}active{% endif %}">
-                <i class="bi bi-wallet2"></i>
+                <i class="bi bi-wallet2 text-success"></i>
                 <span>تحصيل الأقساط</span>
             </a>
             <a href="{% url 'calculator' %}" class="sidebar__link {% if '/calculator/' in request.path %}active{% endif %}">
-                <i class="bi bi-calculator"></i>
-                <span>حاسبة الأسعار</span>
+                <i class="bi bi-calculator-fill text-info"></i>
+                <span>حاسبة الأسعار والأقساط</span>
             </a>
 
+            <!-- ─── 6. COMMISSIONS & TARGETS ─── -->
+            <div class="sidebar__section-title">
+                <i class="bi bi-award me-1" style="font-size:0.75rem;"></i>
+                <span>العمولات والتارجت</span>
+            </div>
             {% if request.user.profile.is_manager %}
-            <div class="sidebar__section-title">الإدارة</div>
-            <a href="{% url 'reports_dashboard' %}" class="sidebar__link {% if request.path == '/reports/' %}active{% endif %}">
-                <i class="bi bi-bar-chart-line-fill"></i>
-                <span>لوحة التقارير</span>
+            <a href="{% url 'commission_dashboard' %}" class="sidebar__link {% if request.path == '/commissions/' %}active{% endif %}">
+                <i class="bi bi-trophy-fill text-warning"></i>
+                <span>لوحة العمولات والشرف</span>
             </a>
-            <a href="{% url 'reports_sales' %}" class="sidebar__link {% if '/reports/sales' in request.path %}active{% endif %}" style="padding-right:2.5rem;">
-                <i class="bi bi-trophy"></i>
-                <span>أداء المبيعات</span>
+            <a href="{% url 'sales_target_list' %}" class="sidebar__link {% if '/commissions/targets' in request.path %}active{% endif %}">
+                <i class="bi bi-bullseye text-danger"></i>
+                <span>المستهدفات البيعية</span>
             </a>
-            <a href="{% url 'reports_pipeline' %}" class="sidebar__link {% if '/reports/pipeline' in request.path %}active{% endif %}" style="padding-right:2.5rem;">
-                <i class="bi bi-funnel"></i>
-                <span>تحليل Pipeline</span>
+            <a href="{% url 'deal_commission_list' %}" class="sidebar__link {% if '/commissions/deals' in request.path %}active{% endif %}">
+                <i class="bi bi-receipt text-primary"></i>
+                <span>سجل عمولات العقود</span>
             </a>
-            <a href="{% url 'reports_projects' %}" class="sidebar__link {% if '/reports/projects' in request.path %}active{% endif %}" style="padding-right:2.5rem;">
-                <i class="bi bi-building-check"></i>
-                <span>تقارير المشاريع</span>
-            </a>
-            <a href="{% url 'reports_financial' %}" class="sidebar__link {% if '/reports/financial' in request.path %}active{% endif %}" style="padding-right:2.5rem;">
-                <i class="bi bi-cash-coin"></i>
-                <span>التقارير المالية</span>
-            </a>
-            <a href="{% url 'reports_activities' %}" class="sidebar__link {% if '/reports/activities' in request.path %}active{% endif %}" style="padding-right:2.5rem;">
-                <i class="bi bi-activity"></i>
-                <span>تقارير الأنشطة</span>
-            </a>
-            <a href="{% url 'audit_log' %}" class="sidebar__link {% if '/audit/' in request.path %}active{% endif %}">
-                <i class="bi bi-clock-history"></i>
-                <span>سجل التغييرات</span>
+            {% else %}
+            <a href="{% url 'my_commissions' %}" class="sidebar__link {% if '/commissions/my' in request.path %}active{% endif %}">
+                <i class="bi bi-wallet2 text-success"></i>
+                <span>عمولاتي وتارجتي</span>
             </a>
             {% endif %}
 
-            {% if request.user.profile.is_admin %}
-            <div class="sidebar__section-title">النظام</div>
-            <a href="{% url 'notification_list' %}" class="sidebar__link {% if '/notifications/' in request.path %}active{% endif %}">
-                <i class="bi bi-bell"></i>
-                <span>الإشعارات</span>
+            <!-- ─── 7. BROKERS & PARTNERS ─── -->
+            {% if request.user.profile.is_manager %}
+            <div class="sidebar__section-title">
+                <i class="bi bi-diagram-3 me-1" style="font-size:0.75rem;"></i>
+                <span>شركات البروكرز</span>
+            </div>
+            <a href="{% url 'broker_list' %}" class="sidebar__link {% if '/brokers/' in request.path and 'commissions' not in request.path %}active{% endif %}">
+                <i class="bi bi-building-fill-gear text-success"></i>
+                <span>دليل شركات البروكرز</span>
             </a>
+            <a href="{% url 'broker_commission_list' %}" class="sidebar__link {% if '/brokers/commissions' in request.path %}active{% endif %}">
+                <i class="bi bi-receipt-cutoff text-warning"></i>
+                <span>عمولات البروكرز</span>
+            </a>
+            {% endif %}
+
+            <!-- ─── 8. REPORTS & MANAGEMENT ─── -->
+            {% if request.user.profile.is_manager %}
+            <div class="sidebar__section-title">
+                <i class="bi bi-graph-up-arrow me-1" style="font-size:0.75rem;"></i>
+                <span>التقارير والإدارة</span>
+            </div>
+            <a href="{% url 'reports_dashboard' %}" class="sidebar__link {% if request.path == '/reports/' %}active{% endif %}">
+                <i class="bi bi-pie-chart-fill text-purple" style="color:#a855f7;"></i>
+                <span>لوحة التقارير</span>
+            </a>
+            <a href="{% url 'reports_sales' %}" class="sidebar__sublink {% if '/reports/sales' in request.path %}active{% endif %}">
+                <i class="bi bi-trophy-fill text-warning"></i>
+                <span>أداء المبيعات</span>
+            </a>
+            <a href="{% url 'reports_pipeline' %}" class="sidebar__sublink {% if '/reports/pipeline' in request.path %}active{% endif %}">
+                <i class="bi bi-funnel-fill text-primary"></i>
+                <span>تحليل Pipeline</span>
+            </a>
+            <a href="{% url 'reports_projects' %}" class="sidebar__sublink {% if '/reports/projects' in request.path %}active{% endif %}">
+                <i class="bi bi-building-check text-info"></i>
+                <span>تقارير المشاريع</span>
+            </a>
+            <a href="{% url 'reports_inventory' %}" class="sidebar__sublink {% if '/reports/inventory' in request.path %}active{% endif %}">
+                <i class="bi bi-box-seam-fill text-success"></i>
+                <span>حركة المخزون</span>
+            </a>
+            <a href="{% url 'reports_financial' %}" class="sidebar__sublink {% if '/reports/financial' in request.path %}active{% endif %}">
+                <i class="bi bi-cash-coin text-warning"></i>
+                <span>التقارير المالية</span>
+            </a>
+            <a href="{% url 'reports_activities' %}" class="sidebar__sublink {% if '/reports/activities' in request.path %}active{% endif %}">
+                <i class="bi bi-activity text-danger"></i>
+                <span>تقارير الأنشطة</span>
+            </a>
+            <a href="{% url 'reports_marketing' %}" class="sidebar__sublink {% if '/reports/marketing' in request.path %}active{% endif %}">
+                <i class="bi bi-megaphone-fill text-info"></i>
+                <span>عائد التسويق</span>
+            </a>
+            <a href="{% url 'audit_log' %}" class="sidebar__link {% if '/audit/' in request.path %}active{% endif %}">
+                <i class="bi bi-clock-history text-secondary"></i>
+                <span>سجل التغييرات (Audit)</span>
+            </a>
+            {% endif %}
+
+            <!-- ─── 7. SYSTEM SETTINGS ─── -->
+            {% if request.user.profile.is_admin %}
+            <div class="sidebar__section-title">
+                <i class="bi bi-sliders me-1" style="font-size:0.75rem;"></i>
+                <span>إدارة النظام</span>
+            </div>
             <a href="{% url 'user_list' %}" class="sidebar__link {% if '/settings/users/' in request.path %}active{% endif %}">
-                <i class="bi bi-person-gear"></i>
-                <span>المستخدمين</span>
+                <i class="bi bi-person-gear text-primary"></i>
+                <span>فريق العمل والمستخدمين</span>
             </a>
             <a href="{% url 'settings_dashboard' %}" class="sidebar__link {% if request.path == '/settings/' %}active{% endif %}">
-                <i class="bi bi-gear-fill"></i>
-                <span>الإعدادات</span>
+                <i class="bi bi-gear-wide-connected text-warning"></i>
+                <span>إعدادات النظام</span>
             </a>
             {% endif %}
         </nav>
 
+        <!-- Sidebar Footer -->
         <div class="sidebar__footer">
             <div class="sidebar__user">
                 <div class="sidebar__user-avatar">
-                    {{ request.user.first_name|first }}
+                    {{ request.user.first_name|first|default:request.user.username|first|upper }}
                 </div>
-                <div class="sidebar__user-info">
-                    <div class="sidebar__user-name">{{ request.user.get_full_name }}</div>
-                    <div class="sidebar__user-role">{{ request.user.profile.role.name_ar }}</div>
+                <div class="sidebar__user-info" style="min-width:0;">
+                    <div class="sidebar__user-name">{{ request.user.get_full_name|default:request.user.username }}</div>
+                    <div class="sidebar__user-role">{{ request.user.profile.role.name_ar|default:"مستخدم" }}</div>
                 </div>
+                <a href="{% url 'logout' %}" class="sidebar__logout-btn" title="تسجيل الخروج">
+                    <i class="bi bi-box-arrow-left fs-5"></i>
+                </a>
             </div>
         </div>
     </aside>
@@ -193,28 +285,74 @@
 
                 <!-- Notifications Dropdown -->
                 <div class="dropdown">
-                    <button class="top-navbar__icon-btn" id="notificationDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                    <button class="top-navbar__icon-btn position-relative" id="notificationDropdown" data-bs-toggle="dropdown" aria-expanded="false" title="الإشعارات">
                         <i class="bi bi-bell-fill"></i>
                         {% if unread_notifications_count > 0 %}
-                        <span class="top-navbar__badge">{{ unread_notifications_count }}</span>
+                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" id="notifBadge" style="font-size:0.65rem;">
+                            {{ unread_notifications_count }}
+                        </span>
                         {% endif %}
                     </button>
-                    <ul class="dropdown-menu dropdown-menu-start shadow-sm p-0" aria-labelledby="notificationDropdown" style="width:300px;">
-                        <li class="p-2 border-bottom fw-bold bg-light">
-                            الإشعارات ({{ unread_notifications_count }})
-                        </li>
-                        {% for notif in recent_notifications %}
-                        <li>
-                            <a class="dropdown-item p-2 {% if not notif.is_read %}bg-primary-subtle{% endif %}" href="{{ notif.url|default:'#' }}">
-                                <div class="fw-semibold fs-sm">{{ notif.title }}</div>
-                                <div class="text-muted" style="font-size:var(--fs-xs);">{{ notif.message|truncatechars:50 }}</div>
-                                <div class="text-muted mt-1" style="font-size:10px;">{{ notif.created_at|timesince }}</div>
+                    <div class="dropdown-menu dropdown-menu-start shadow border-0 rounded-4 p-0 overflow-hidden" aria-labelledby="notificationDropdown" style="width:340px; max-width:90vw;">
+                        <div class="p-3 bg-light border-bottom d-flex justify-content-between align-items-center">
+                            <span class="fw-bold text-dark fs-6">
+                                <i class="bi bi-bell-fill text-primary me-1"></i>الإشعارات
+                                {% if unread_notifications_count > 0 %}
+                                <span class="badge bg-primary rounded-pill ms-1">{{ unread_notifications_count }}</span>
+                                {% endif %}
+                            </span>
+                            {% if unread_notifications_count > 0 %}
+                            <form method="POST" action="{% url 'notification_mark_all_read' %}" class="d-inline" id="quickMarkAllReadForm">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-link text-decoration-none text-muted p-0 small" style="font-size:0.75rem;">
+                                    <i class="bi bi-check2-all me-1"></i>تحديد الكل كمقروء
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                        <div class="list-group list-group-flush" id="notifDropdownList" style="max-height:360px; overflow-y:auto;">
+                            {% for notif in recent_notifications %}
+                            <a href="{% url 'notification_read' notif.pk %}" class="list-group-item list-group-item-action p-3 border-bottom d-flex align-items-start gap-3 {% if not notif.is_read %}bg-primary bg-opacity-10{% endif %}">
+                                <div class="rounded-circle p-2 d-flex align-items-center justify-content-center flex-shrink-0 mt-1" 
+                                     style="width:32px;height:32px;background:rgba(37,99,235,0.1);color:#2563eb;">
+                                    {% if notif.notification_type == 'lead_assigned' %}
+                                    <i class="bi bi-person-plus-fill"></i>
+                                    {% elif notif.notification_type == 'stage_changed' %}
+                                    <i class="bi bi-arrow-left-right text-warning"></i>
+                                    {% elif notif.notification_type == 'activity_assigned' %}
+                                    <i class="bi bi-calendar-check-fill text-success"></i>
+                                    {% elif notif.notification_type == 'payment_due' %}
+                                    <i class="bi bi-cash-coin text-danger"></i>
+                                    {% else %}
+                                    <i class="bi bi-bell-fill text-primary"></i>
+                                    {% endif %}
+                                </div>
+                                <div class="flex-fill">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <strong class="text-dark small d-block">{{ notif.title }}</strong>
+                                        {% if not notif.is_read %}
+                                        <span class="badge bg-primary rounded-pill" style="font-size:0.6rem;">جديد</span>
+                                        {% endif %}
+                                    </div>
+                                    <div class="text-muted small" style="font-size:0.75rem; line-height:1.3;">{{ notif.message }}</div>
+                                    <div class="text-muted mt-1" style="font-size:0.68rem;">
+                                        <i class="bi bi-clock me-1"></i>{{ notif.created_at|timesince }} مضت
+                                    </div>
+                                </div>
                             </a>
-                        </li>
-                        {% empty %}
-                        <li class="p-3 text-center text-muted fs-sm">لا توجد إشعارات جديدة</li>
-                        {% endfor %}
-                    </ul>
+                            {% empty %}
+                            <div class="p-4 text-center text-muted">
+                                <i class="bi bi-bell-slash fs-3 d-block mb-1 text-muted"></i>
+                                <span class="small">لا توجد إشعارات جديدة</span>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <div class="p-2 bg-light border-top text-center">
+                            <a href="{% url 'notification_list' %}" class="small fw-bold text-decoration-none text-primary">
+                                عرض جميع الإشعارات <i class="bi bi-arrow-left ms-1"></i>
+                            </a>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- User Menu -->
@@ -239,6 +377,9 @@
         <div class="page-content">
             {% block content %}{% endblock %}
         </div>
+
+        <!-- Toast Container for Live Notifications -->
+        <div id="toastContainer" class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1090;"></div>
     </main>
     {% else %}
         {% block public_content %}{% endblock %}
@@ -269,6 +410,7 @@
                 allowEmptyOption: true,
                 placeholder: el.dataset.placeholder || 'اختر...',
                 searchField: ['text'],
+                plugins: ['clear_button'],
                 render: {
                     no_results: function() { return '<div class="no-results p-2 text-muted">لا توجد نتائج</div>'; },
                 },
@@ -336,53 +478,110 @@
                 }
             });
         }
-        // ═══ 6. WebSocket Notifications ═══
-        const protocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
-        const wsUrl = protocol + window.location.host + '/ws/notifications/';
-        const notifSocket = new WebSocket(wsUrl);
+        // ═══ 6. WebSocket Notifications & Live Alerts ═══
+        try {
+            const protocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
+            const wsUrl = protocol + window.location.host + '/ws/notifications/';
+            const notifSocket = new WebSocket(wsUrl);
 
-        notifSocket.onmessage = function(e) {
-            const data = JSON.parse(e.data);
-            console.log("Notification received:", data);
-            
-            // 1. Update Badge
-            const btn = document.getElementById('notificationDropdown');
-            if (btn) {
-                let badge = btn.querySelector('.top-navbar__badge');
-                if (!badge) {
-                    badge = document.createElement('span');
-                    badge.className = 'top-navbar__badge';
-                    badge.innerText = '0';
-                    btn.appendChild(badge);
+            notifSocket.onmessage = function(e) {
+                try {
+                    const data = JSON.parse(e.data);
+                    console.log("Notification received:", data);
+                    
+                    // 1. Update Notification Badge
+                    const btn = document.getElementById('notificationDropdown');
+                    if (btn) {
+                        let badge = btn.querySelector('#notifBadge') || btn.querySelector('.top-navbar__badge');
+                        if (!badge) {
+                            badge = document.createElement('span');
+                            badge.id = 'notifBadge';
+                            badge.className = 'position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger';
+                            badge.style.fontSize = '0.65rem';
+                            badge.innerText = '0';
+                            btn.appendChild(badge);
+                        }
+                        badge.innerText = parseInt(badge.innerText || '0') + 1;
+                        badge.style.display = 'inline-block';
+                    }
+
+                    // 2. Prepend item to dropdown
+                    const list = document.getElementById('notifDropdownList');
+                    if (list) {
+                        const readUrl = data.notification_id ? `/notifications/${data.notification_id}/read/` : (data.url || '#');
+                        const itemHtml = `
+                        <a href="${readUrl}" class="list-group-item list-group-item-action p-3 border-bottom d-flex align-items-start gap-3 bg-primary bg-opacity-10 animate__animated animate__fadeIn">
+                            <div class="rounded-circle p-2 d-flex align-items-center justify-content-center flex-shrink-0 mt-1" 
+                                 style="width:32px;height:32px;background:rgba(37,99,235,0.1);color:#2563eb;">
+                                <i class="bi bi-bell-fill text-primary"></i>
+                            </div>
+                            <div class="flex-fill">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <strong class="text-dark small d-block">${data.title || 'إشعار جديد'}</strong>
+                                    <span class="badge bg-primary rounded-pill" style="font-size:0.6rem;">جديد</span>
+                                </div>
+                                <div class="text-muted small" style="font-size:0.75rem; line-height:1.3;">${data.message || ''}</div>
+                                <div class="text-muted mt-1" style="font-size:0.68rem;">الآن</div>
+                            </div>
+                        </a>`;
+                        list.insertAdjacentHTML('afterbegin', itemHtml);
+                    }
+                    
+                    // 3. Show Toast
+                    const toastContainer = document.getElementById('toastContainer');
+                    if (toastContainer) {
+                        const toastHtml = `
+                        <div class="toast align-items-center text-white bg-dark border-0 shadow-lg show rounded-4 mb-2" role="alert" aria-live="assertive" aria-atomic="true">
+                          <div class="d-flex p-2 align-items-center">
+                            <div class="toast-body flex-fill">
+                              <strong class="d-block mb-1 text-warning"><i class="bi bi-bell-fill me-1"></i>${data.title || 'إشعار جديد'}</strong>
+                              <span class="small">${data.message || ''}</span>
+                            </div>
+                            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                          </div>
+                        </div>`;
+                        toastContainer.insertAdjacentHTML('beforeend', toastHtml);
+                        const newToast = toastContainer.lastElementChild;
+                        setTimeout(() => { newToast?.remove(); }, 6000);
+                    }
+                } catch(err) {
+                    console.error("Error processing notification payload:", err);
                 }
-                badge.innerText = parseInt(badge.innerText) + 1;
-            }
-            
-            // 2. Show Toast (using HTMX or manual HTML)
-            // Fallback: simple alert or custom toast. If Bootstrap toast is available:
-            const toastContainer = document.getElementById('toastContainer');
-            if (toastContainer) {
-                const toastHtml = `
-                <div class="toast align-items-center text-white bg-primary border-0 show" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="5000">
-                  <div class="d-flex">
-                    <div class="toast-body">
-                      <strong>${data.title}</strong><br>${data.message}
-                    </div>
-                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
-                  </div>
-                </div>
-                `;
-                toastContainer.insertAdjacentHTML('beforeend', toastHtml);
-                const newToast = toastContainer.lastElementChild;
-                setTimeout(() => { newToast.classList.remove('show'); newToast.remove(); }, 5000);
-            }
-        };
+            };
 
-        notifSocket.onclose = function(e) {
-            console.error('Notification socket closed unexpectedly');
-        };
+            notifSocket.onerror = function(err) {
+                console.warn('Notification socket error, fallback to standard polling/refresh.');
+            };
+        } catch(e) {
+            console.warn('WebSocket init failed:', e);
+        }
+
+        // Quick Mark All Read AJAX
+        const markAllForm = document.getElementById('quickMarkAllReadForm');
+        if (markAllForm) {
+            markAllForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                fetch(this.action, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || '',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                }).then(r => r.json()).then(res => {
+                    const badge = document.getElementById('notifBadge');
+                    if (badge) badge.style.display = 'none';
+                    document.querySelectorAll('#notifDropdownList .bg-primary.bg-opacity-10').forEach(el => {
+                        el.classList.remove('bg-primary', 'bg-opacity-10');
+                    });
+                    markAllForm.style.display = 'none';
+                }).catch(err => console.error(err));
+            });
+        }
     });
     </script>
+
+    <!-- Global Reusable Lead Picker Component -->
+    <script src="{% static 'js/lead_picker.js' %}"></script>
 
     {% block extra_js %}{% endblock %}
 </body>

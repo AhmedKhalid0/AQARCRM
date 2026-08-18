@@ -4,14 +4,14 @@
 {% block title %}أداء المبيعات{% endblock %}
 {% block breadcrumb %}<a href="{% url 'reports_dashboard' %}">التقارير</a> / أداء المبيعات{% endblock %}
 {% block content %}
-<div class="report-header">
+<div class="row g-3 mb-4 d-flex flex-wrap justify-content-between align-items-center">
     <div>
-        <h1 class="report-header__title"><i class="bi bi-trophy me-2"></i>أداء فريق المبيعات</h1>
-        <p class="report-header__subtitle">مقارنة أداء البائعين: العملاء، التحويلات، والإيرادات</p>
+        <h4 class="mb-1 fw-bold text-dark"><i class="bi bi-trophy me-2 text-accent"></i>أداء فريق المبيعات</h4>
+        <p class="text-muted mb-0">مقارنة أداء البائعين: العملاء، التحويلات، والإيرادات</p>
     </div>
     <div class="d-flex gap-2">
-        <a href="{% url 'export_sales' %}" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-excel me-1"></i>تصدير Excel</a>
-        <button onclick="ReportCharts.printReport()" class="btn btn-outline-custom btn-sm"><i class="bi bi-printer me-1"></i>طباعة</button>
+        <a href="{% url 'export_sales' %}" class="btn btn-outline-success rounded-pill px-3 shadow-sm"><i class="bi bi-file-earmark-excel me-1"></i>تصدير Excel</a>
+        <button onclick="ReportCharts.printReport()" class="btn btn-outline-primary rounded-pill px-3 shadow-sm"><i class="bi bi-printer me-1"></i>طباعة</button>
     </div>
 </div>
 
@@ -20,68 +20,82 @@
 <!-- Charts -->
 <div class="row g-4 mb-4">
     <div class="col-lg-6">
-        <div class="chart-card">
-            <div class="chart-card__header"><h5 class="chart-card__title">العملاء لكل بائع</h5></div>
-            <div class="chart-card__body"><canvas id="agentLeadsBar" style="max-height:300px;"></canvas></div>
+        <div class="card border-0 shadow-sm rounded-4 mb-4 h-100">
+            <div class="card-header bg-white border-bottom-0 pt-4 pb-0 px-4">
+                <h5 class="fw-bold"><i class="bi bi-bar-chart-line me-2 text-accent"></i>العملاء لكل بائع</h5>
+            </div>
+            <div class="card-body p-4"><canvas id="agentLeadsBar" style="max-height:300px;"></canvas></div>
         </div>
     </div>
     <div class="col-lg-6">
-        <div class="chart-card">
-            <div class="chart-card__header"><h5 class="chart-card__title">رابح vs خاسر لكل بائع</h5></div>
-            <div class="chart-card__body"><canvas id="agentWonLostBar" style="max-height:300px;"></canvas></div>
+        <div class="card border-0 shadow-sm rounded-4 mb-4 h-100">
+            <div class="card-header bg-white border-bottom-0 pt-4 pb-0 px-4">
+                <h5 class="fw-bold"><i class="bi bi-pie-chart me-2 text-accent"></i>رابح vs خاسر لكل بائع</h5>
+            </div>
+            <div class="card-body p-4"><canvas id="agentWonLostBar" style="max-height:300px;"></canvas></div>
         </div>
     </div>
 </div>
 
 <!-- Leaderboard Table -->
-<div class="card">
-    <div class="card-header"><h5 class="card-header__title"><i class="bi bi-table me-2"></i>ترتيب البائعين</h5></div>
-    <div class="card-body p-0">
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-header bg-white border-bottom-0 pt-4 pb-0 px-4"><h5 class="fw-bold mb-0"><i class="bi bi-table me-2 text-accent"></i>ترتيب البائعين</h5></div>
+    <div class="card-body p-4">
         <div class="table-responsive">
-            <table class="leaderboard-table">
-                <thead>
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
                     <tr>
-                        <th>#</th>
-                        <th>البائع</th>
-                        <th>إجمالي العملاء</th>
-                        <th>رابح</th>
-                        <th>خاسر</th>
-                        <th>نسبة التحويل</th>
-                        <th>الإيرادات</th>
-                        <th>الأنشطة</th>
+                        <th class="py-3 px-4">#</th>
+                        <th class="py-3">البائع</th>
+                        <th class="py-3">إجمالي العملاء</th>
+                        <th class="py-3">رابح</th>
+                        <th class="py-3">خاسر</th>
+                        <th class="py-3">نسبة التحويل</th>
+                        <th class="py-3">زمن الاستجابة (متوسط)</th>
+                        <th class="py-3">الإيرادات</th>
+                        <th class="py-3 px-4">الأنشطة</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for row in leaderboard %}
                     <tr>
-                        <td>
+                        <td class="px-4 fw-bold text-muted">
                             {% if forloop.counter == 1 %}
-                            <span class="rank-badge rank-badge--gold">1</span>
+                            <span class="badge bg-warning rounded-pill text-dark"><i class="bi bi-star-fill me-1"></i>1</span>
                             {% elif forloop.counter == 2 %}
-                            <span class="rank-badge rank-badge--silver">2</span>
+                            <span class="badge bg-secondary rounded-pill"><i class="bi bi-star-half me-1"></i>2</span>
                             {% elif forloop.counter == 3 %}
-                            <span class="rank-badge rank-badge--bronze">3</span>
+                            <span class="badge bg-danger bg-opacity-75 rounded-pill"><i class="bi bi-star me-1"></i>3</span>
                             {% else %}
-                            <span class="rank-badge rank-badge--default">{{ forloop.counter }}</span>
+                            {{ forloop.counter }}
                             {% endif %}
                         </td>
                         <td class="fw-semibold">{{ row.agent.full_name }}</td>
-                        <td>{{ row.total_leads }}</td>
-                        <td><span class="text-success fw-bold">{{ row.won }}</span></td>
-                        <td><span class="text-danger fw-bold">{{ row.lost }}</span></td>
+                        <td dir="ltr" class="fw-bold text-muted">{{ row.total_leads }}</td>
+                        <td><span class="badge bg-success rounded-pill px-3"><i class="bi bi-check-lg me-1"></i>{{ row.won }}</span></td>
+                        <td><span class="badge bg-danger rounded-pill px-3"><i class="bi bi-x-lg me-1"></i>{{ row.lost }}</span></td>
                         <td>
                             <div class="d-flex align-items-center gap-2">
-                                <div class="progress-bar-custom" style="width:60px;">
-                                    <div class="progress-bar-custom__fill" style="width:{{ row.conversion_rate }}%;background:{% if row.conversion_rate >= 50 %}var(--success-500){% elif row.conversion_rate >= 25 %}var(--warning-500){% else %}var(--danger-500){% endif %};"></div>
+                                <div class="progress rounded-pill flex-grow-1" style="height: 8px; max-width: 80px; background-color: var(--bs-gray-200);">
+                                    <div class="progress-bar rounded-pill {% if row.conversion_rate >= 50 %}bg-success{% elif row.conversion_rate >= 25 %}bg-warning{% else %}bg-danger{% endif %}" style="width: {{ row.conversion_rate }}%;"></div>
                                 </div>
-                                <span class="fw-semibold" style="font-size:var(--fs-xs);">{{ row.conversion_rate }}%</span>
+                                <span class="fw-bold small text-muted" dir="ltr">{{ row.conversion_rate }}%</span>
                             </div>
                         </td>
-                        <td class="fw-bold">{{ row.revenue|floatformat:0 }}</td>
-                        <td>{{ row.activities }}</td>
+                        <td>
+                            {% if row.avg_sla_hours > 0 %}
+                            <span class="{% if row.avg_sla_hours <= 1 %}text-success{% elif row.avg_sla_hours <= 24 %}text-warning{% else %}text-danger{% endif %} fw-semibold" dir="ltr">
+                                {{ row.avg_sla_hours }} h
+                            </span>
+                            {% else %}
+                            <span class="text-muted">—</span>
+                            {% endif %}
+                        </td>
+                        <td dir="ltr" class="fw-bold text-primary">{{ row.revenue|floatformat:0 }}</td>
+                        <td class="px-4 fw-bold text-muted" dir="ltr">{{ row.activities }}</td>
                     </tr>
                     {% empty %}
-                    <tr><td colspan="8" class="text-center text-muted p-4">لا يوجد بائعين</td></tr>
+                    <tr><td class="text-center text-muted py-5" colspan="9"><i class="bi bi-inbox fs-2 d-block mb-2"></i>لا يوجد بائعين</td></tr>
                     {% endfor %}
                 </tbody>
             </table>

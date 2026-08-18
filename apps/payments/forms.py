@@ -25,7 +25,7 @@ class InvoiceCreateForm(forms.ModelForm):
 
     class Meta:
         model = Invoice
-        fields = ['lead', 'unit', 'unit_price', 'discount_type', 'discount_value', 'payment_plan', 'notes']
+        fields = ['lead', 'unit', 'unit_price', 'discount_type', 'discount_value', 'total_amount', 'payment_plan', 'status', 'notes']
         widgets = {
             'lead': forms.Select(attrs={'class': 'form-select searchable-select', 'id': 'id_lead'}),
             'unit': forms.Select(attrs={'class': 'form-select searchable-select', 'id': 'id_unit'}),
@@ -36,7 +36,11 @@ class InvoiceCreateForm(forms.ModelForm):
             'discount_value': forms.NumberInput(attrs={
                 'class': 'form-control', 'step': '1', 'dir': 'ltr', 'id': 'id_discount_value'
             }),
+            'total_amount': forms.NumberInput(attrs={
+                'class': 'form-control', 'step': '1', 'dir': 'ltr', 'id': 'id_total_amount', 'readonly': 'readonly'
+            }),
             'payment_plan': forms.Select(attrs={'class': 'form-select searchable-select', 'id': 'id_payment_plan'}),
+            'status': forms.Select(attrs={'class': 'form-select', 'id': 'id_status'}),
             'notes': forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
         }
 
@@ -50,9 +54,16 @@ class InvoiceCreateForm(forms.ModelForm):
         else:
             self.fields['lead'].queryset = Lead.objects.filter(is_active=True)
 
-        # Only show available units
+        # Only show available units (plus the currently selected unit if provided via initial or POST)
+        from django.db.models import Q
+        unit_id = self.data.get('unit') if self.is_bound else self.initial.get('unit')
+        
+        unit_query = Q(is_active=True, status__name='Available')
+        if unit_id:
+            unit_query = unit_query | Q(pk=unit_id)
+            
         self.fields['unit'].queryset = Unit.objects.filter(
-            is_active=True, status__name='Available'
+            unit_query
         ).select_related('project', 'unit_type')
 
         # Payment plan templates — initially show all, filtered by JS when unit is selected
@@ -113,15 +124,15 @@ class RecordPaymentForm(forms.ModelForm):
             from django.utils import timezone
             self.initial['payment_date'] = timezone.now().date()
         if self.installment:
-            self.fields['amount'].widget.attrs['max'] = str(self.installment.remaining)
-            self.fields['amount'].widget.attrs['placeholder'] = f'الحد الأقصى: {self.installment.remaining}'
+            self.fields['amount'].widget.attrs['max'] = str(self.installment.total_remaining)
+            self.fields['amount'].widget.attrs['placeholder'] = f'الحد الأقصى: {self.installment.total_remaining}'
 
     def clean_amount(self):
         amount = self.cleaned_data['amount']
         if amount <= 0:
             raise forms.ValidationError('المبلغ يجب أن يكون أكبر من صفر')
-        if self.installment and amount > self.installment.remaining:
-            raise forms.ValidationError(f'المبلغ أكبر من المتبقي ({self.installment.remaining})')
+        if self.installment and amount > self.installment.total_remaining:
+            raise forms.ValidationError(f'المبلغ أكبر من المتبقي ({self.installment.total_remaining})')
         return amount
 
 
@@ -221,3 +232,45 @@ class PaymentForm(forms.ModelForm):
         self.fields['status'].queryset = PaymentStatus.objects.filter(is_active=True)
         if user and not getattr(user.profile, 'is_manager', False) and not getattr(user.profile, 'is_admin', False):
             self.fields['lead'].queryset = Lead.objects.filter(assigned_to=user, is_active=True)
+
+
+from .models import ContractAttachment
+
+class ContractAttachmentForm(forms.ModelForm):
+    class Meta:
+        model = ContractAttachment
+        fields = ['title', 'file']
+        widgets = {
+            'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'وصف المرفق (مثال: إيصال تحويل)'}),
+            'file': forms.FileInput(attrs={'class': 'form-control'}),
+        }
+
+
+class InvoiceEditStatusForm(forms.ModelForm):
+    class Meta:
+        model = Invoice
+        fields = ['status']
+        widgets = {
+            'status': forms.Select(attrs={'class': 'form-select'}),
+        }
+
+
+from django.forms import modelformset_factory
+
+class InstallmentEditForm(forms.ModelForm):
+    class Meta:
+        model = Installment
+        fields = ['label', 'amount', 'due_date', 'status']
+        widgets = {
+            'label': forms.TextInput(attrs={'class': 'form-control'}),
+            'amount': forms.NumberInput(attrs={'class': 'form-control', 'step': '1', 'dir': 'ltr'}),
+            'due_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+            'status': forms.Select(attrs={'class': 'form-select'}),
+        }
+
+InstallmentFormSet = modelformset_factory(
+    Installment,
+    form=InstallmentEditForm,
+    extra=0,
+    can_delete=True
+)

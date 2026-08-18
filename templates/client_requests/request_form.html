@@ -1,88 +1,297 @@
 {% extends 'base.html' %}
 {% block title %}{{ title }}{% endblock %}
+
 {% block breadcrumb %}
-<a href="{% url 'request_list' %}">طلبات العملاء</a> <i class="bi bi-chevron-left mx-1" style="font-size:0.8em;color:var(--neutral-400);"></i> 
-{{ title }}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'request_list' %}" class="text-decoration-none">طلبات العملاء</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{ title }}</li>
+    </ol>
+</nav>
 {% endblock %}
+
 {% block content %}
-<div class="page-header">
-    <h1 class="page-header__title">{{ title }}</h1>
-</div>
-
-<div class="row">
-    <div class="col-lg-8">
-        <div class="card">
-            <div class="card-body">
-                <form method="post">
-                    {% csrf_token %}
-                    
-                    <h5 class="fw-bold mb-3 fs-6">معلومات العميل والطلب</h5>
-                    <div class="row mb-4">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">العميل <span class="text-danger">*</span></label>
-                            {{ form.lead }}
-                            {% if form.lead.errors %}<div class="text-danger mt-1 fs-sm">{{ form.lead.errors.0 }}</div>{% endif %}
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">حالة الطلب <span class="text-danger">*</span></label>
-                            {{ form.status }}
-                            {% if form.status.errors %}<div class="text-danger mt-1 fs-sm">{{ form.status.errors.0 }}</div>{% endif %}
-                        </div>
-                        <div class="col-12 mb-3">
-                            <label class="form-label">وصف الطلب بالتفصيل <span class="text-danger">*</span></label>
-                            {{ form.description }}
-                            {% if form.description.errors %}<div class="text-danger mt-1 fs-sm">{{ form.description.errors.0 }}</div>{% endif %}
-                        </div>
-                    </div>
-                    
-                    <h5 class="fw-bold mb-3 fs-6">الميزانية (العملة الافتراضية)</h5>
-                    <div class="row mb-4">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">الحد الأدنى</label>
-                            {{ form.budget_min }}
-                            {% if form.budget_min.errors %}<div class="text-danger mt-1 fs-sm">{{ form.budget_min.errors.0 }}</div>{% endif %}
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">الحد الأقصى</label>
-                            {{ form.budget_max }}
-                            {% if form.budget_max.errors %}<div class="text-danger mt-1 fs-sm">{{ form.budget_max.errors.0 }}</div>{% endif %}
-                        </div>
-                    </div>
-
-                    <h5 class="fw-bold mb-3 fs-6">المواصفات المفضلة</h5>
-                    <div class="row mb-4">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">أقل مساحة (متر مربع)</label>
-                            {{ form.preferred_area_min }}
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">أقصى مساحة (متر مربع)</label>
-                            {{ form.preferred_area_max }}
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">عدد الغرف</label>
-                            {{ form.preferred_bedrooms }}
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">المنطقة المفضلة</label>
-                            {{ form.preferred_location }}
-                        </div>
-                    </div>
-                    
-                    <div class="mb-4">
-                        <label class="form-label">ملاحظات إضافية</label>
-                        {{ form.notes }}
-                    </div>
-
-                    <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
-                        <a href="{% url 'request_list' %}" class="btn btn-outline-custom">إلغاء</a>
-                        <button type="submit" class="btn btn-primary-custom">
-                            {% if is_create %}حفظ الطلب{% else %}تحديث الطلب{% endif %}
-                        </button>
-                    </div>
-                </form>
+<div class="container-fluid px-0 py-2">
+    <!-- Header -->
+    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+        <div class="d-flex align-items-center gap-3">
+            <span class="p-2 rounded-3 bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center shadow-sm" style="width:48px;height:48px;">
+                <i class="bi bi-headset fs-3"></i>
+            </span>
+            <div>
+                <h1 class="h3 fw-bold mb-1 text-dark">{{ title }}</h1>
+                <p class="text-muted small mb-0">سجّل تفضيلات ومواصفات الوحدة المطلوبة بدقة للحصول على مطابقة فورية مع مخزون الوحدات المتاح</p>
             </div>
+        </div>
+        <div>
+            <a href="{% url 'request_list' %}" class="btn btn-outline-secondary rounded-pill px-4 py-2 fw-semibold shadow-sm d-inline-flex align-items-center gap-2">
+                <i class="bi bi-arrow-right"></i>
+                <span>العودة لقائمة الطلبات</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Main Form Grid -->
+    <div class="row justify-content-center">
+        <div class="col-lg-11 col-xl-10">
+            <form method="post" id="clientRequestForm" novalidate>
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                <div class="alert alert-danger rounded-4 py-3 px-4 mb-4 shadow-sm">
+                    <i class="bi bi-exclamation-octagon-fill fs-5 me-2 align-middle"></i>
+                    {% for error in form.non_field_errors %}{{ error }}{% endfor %}
+                </div>
+                {% endif %}
+
+                <!-- Section 1: Client & Status -->
+                <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
+                    <div class="card-header bg-white py-3 px-4 border-bottom">
+                        <div class="d-flex align-items-center gap-2 text-primary fw-bold">
+                            <i class="bi bi-person-lines-fill fs-5"></i>
+                            <span class="fs-6">1. بيانات العميل وحالة الطلب</span>
+                        </div>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="row g-3">
+                            <!-- Lead -->
+                            <div class="col-md-6">
+                                <div class="d-flex align-items-center justify-content-between mb-2" style="min-height: 24px;">
+                                    <label class="form-label fw-bold small text-secondary mb-0" for="{{ form.lead.id_for_label }}">
+                                        العميل <span class="text-danger">*</span>
+                                    </label>
+                                    <a href="{% url 'lead_create' %}" target="_blank" class="small text-primary text-decoration-none fw-semibold">
+                                        <i class="bi bi-person-plus-fill me-1"></i>+ إضافة عميل جديد
+                                    </a>
+                                </div>
+                                {{ form.lead }}
+                                {% if form.lead.errors %}<div class="text-danger small mt-1">{{ form.lead.errors.0 }}</div>{% endif %}
+                            </div>
+
+                            <!-- Status -->
+                            <div class="col-md-6">
+                                <div class="d-flex align-items-center mb-2" style="min-height: 24px;">
+                                    <label class="form-label fw-bold small text-secondary mb-0" for="{{ form.status.id_for_label }}">
+                                        حالة الطلب <span class="text-danger">*</span>
+                                    </label>
+                                </div>
+                                {{ form.status }}
+                                {% if form.status.errors %}<div class="text-danger small mt-1">{{ form.status.errors.0 }}</div>{% endif %}
+                            </div>
+
+                            <!-- Description -->
+                            <div class="col-12 mt-3">
+                                <label class="form-label fw-bold small text-secondary mb-2" for="{{ form.description.id_for_label }}">
+                                    وصف ومواصفات الطلب بالتفصيل <span class="text-danger">*</span>
+                                </label>
+                                {{ form.description }}
+                                <div class="form-text small text-muted mt-1">اكتب ملخص احتياج العميل بوضوح (الغرض سكني/استثماري، مواصفات محددة، تفضيلات الأدوار والتشطيب).</div>
+                                {% if form.description.errors %}<div class="text-danger small mt-1">{{ form.description.errors.0 }}</div>{% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 2: Unit Specs & Location -->
+                <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
+                    <div class="card-header bg-white py-3 px-4 border-bottom">
+                        <div class="d-flex align-items-center gap-2 text-primary fw-bold">
+                            <i class="bi bi-houses-fill fs-5"></i>
+                            <span class="fs-6">2. مواصفات الوحدة والموقع المفضل</span>
+                        </div>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="row g-3">
+                            <!-- Preferred Unit Type -->
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold small text-secondary mb-2" for="{{ form.preferred_unit_type.id_for_label }}">
+                                    نوع الوحدة المفضل
+                                </label>
+                                {{ form.preferred_unit_type }}
+                                {% if form.preferred_unit_type.errors %}<div class="text-danger small mt-1">{{ form.preferred_unit_type.errors.0 }}</div>{% endif %}
+                            </div>
+
+                            <!-- Preferred Project -->
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold small text-secondary mb-2" for="{{ form.preferred_project.id_for_label }}">
+                                    مشروع محدد (إن وجد)
+                                </label>
+                                {{ form.preferred_project }}
+                                {% if form.preferred_project.errors %}<div class="text-danger small mt-1">{{ form.preferred_project.errors.0 }}</div>{% endif %}
+                            </div>
+
+                            <!-- Location -->
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold small text-secondary mb-2" for="{{ form.preferred_location.id_for_label }}">
+                                    المنطقة / الموقع المفضل
+                                </label>
+                                {{ form.preferred_location }}
+                                <!-- Quick chips -->
+                                <div class="d-flex gap-1 flex-wrap mt-2" id="locationChips">
+                                    <button type="button" class="badge bg-light text-secondary border p-1 px-2 border-0 location-chip">التجمع الخامس</button>
+                                    <button type="button" class="badge bg-light text-secondary border p-1 px-2 border-0 location-chip">الشيخ زايد</button>
+                                    <button type="button" class="badge bg-light text-secondary border p-1 px-2 border-0 location-chip">العاصمة الإدارية</button>
+                                    <button type="button" class="badge bg-light text-secondary border p-1 px-2 border-0 location-chip">السادس من أكتوبر</button>
+                                    <button type="button" class="badge bg-light text-secondary border p-1 px-2 border-0 location-chip">الساحل الشمالي</button>
+                                </div>
+                                {% if form.preferred_location.errors %}<div class="text-danger small mt-1">{{ form.preferred_location.errors.0 }}</div>{% endif %}
+                            </div>
+
+                            <!-- Bedrooms -->
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold small text-secondary mb-2" for="{{ form.preferred_bedrooms.id_for_label }}">
+                                    عدد الغرف المطلوب
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light text-muted"><i class="bi bi-door-open"></i></span>
+                                    {{ form.preferred_bedrooms }}
+                                </div>
+                                {% if form.preferred_bedrooms.errors %}<div class="text-danger small mt-1">{{ form.preferred_bedrooms.errors.0 }}</div>{% endif %}
+                            </div>
+
+                            <!-- Area Min -->
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold small text-secondary mb-2" for="{{ form.preferred_area_min.id_for_label }}">
+                                    أقل مساحة مطلوبة
+                                </label>
+                                <div class="input-group">
+                                    {{ form.preferred_area_min }}
+                                    <span class="input-group-text bg-light text-muted fw-bold">م²</span>
+                                </div>
+                                {% if form.preferred_area_min.errors %}<div class="text-danger small mt-1">{{ form.preferred_area_min.errors.0 }}</div>{% endif %}
+                            </div>
+
+                            <!-- Area Max -->
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold small text-secondary mb-2" for="{{ form.preferred_area_max.id_for_label }}">
+                                    أقصى مساحة مطلوبة
+                                </label>
+                                <div class="input-group">
+                                    {{ form.preferred_area_max }}
+                                    <span class="input-group-text bg-light text-muted fw-bold">م²</span>
+                                </div>
+                                {% if form.preferred_area_max.errors %}<div class="text-danger small mt-1">{{ form.preferred_area_max.errors.0 }}</div>{% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 3: Budget & Delivery -->
+                <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
+                    <div class="card-header bg-white py-3 px-4 border-bottom">
+                        <div class="d-flex align-items-center gap-2 text-success fw-bold">
+                            <i class="bi bi-cash-stack fs-5"></i>
+                            <span class="fs-6">3. الميزانية وشروط السداد والاستلام</span>
+                        </div>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="row g-3">
+                            <!-- Budget Min -->
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold small text-secondary mb-2" for="{{ form.budget_min.id_for_label }}">
+                                    الحد الأدنى للميزانية
+                                </label>
+                                <div class="input-group">
+                                    {{ form.budget_min }}
+                                    <span class="input-group-text bg-light text-muted fw-bold">ج.م</span>
+                                </div>
+                                {% if form.budget_min.errors %}<div class="text-danger small mt-1">{{ form.budget_min.errors.0 }}</div>{% endif %}
+                            </div>
+
+                            <!-- Budget Max -->
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold small text-secondary mb-2" for="{{ form.budget_max.id_for_label }}">
+                                    الحد الأقصى للميزانية
+                                </label>
+                                <div class="input-group">
+                                    {{ form.budget_max }}
+                                    <span class="input-group-text bg-light text-muted fw-bold">ج.م</span>
+                                </div>
+                                {% if form.budget_max.errors %}<div class="text-danger small mt-1">{{ form.budget_max.errors.0 }}</div>{% endif %}
+                            </div>
+
+                            <!-- Delivery Type -->
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold small text-secondary mb-2" for="{{ form.delivery_type.id_for_label }}">
+                                    موعد / حالة الاستلام المفضلة
+                                </label>
+                                {{ form.delivery_type }}
+                                {% if form.delivery_type.errors %}<div class="text-danger small mt-1">{{ form.delivery_type.errors.0 }}</div>{% endif %}
+                            </div>
+
+                            <!-- Payment Preference -->
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold small text-secondary mb-2" for="{{ form.payment_method_preference.id_for_label }}">
+                                    طريقة الدفع ونظام السداد المفضل
+                                </label>
+                                {{ form.payment_method_preference }}
+                                {% if form.payment_method_preference.errors %}<div class="text-danger small mt-1">{{ form.payment_method_preference.errors.0 }}</div>{% endif %}
+                            </div>
+
+                            <!-- Notes -->
+                            <div class="col-12 mt-3">
+                                <label class="form-label fw-bold small text-secondary mb-2" for="{{ form.notes.id_for_label }}">
+                                    ملاحظات وتفاصيل داخلية للمتابعة
+                                </label>
+                                {{ form.notes }}
+                                {% if form.notes.errors %}<div class="text-danger small mt-1">{{ form.notes.errors.0 }}</div>{% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Floating Bottom Actions -->
+                <div class="d-flex align-items-center justify-content-between gap-3 pt-3 border-top mb-5">
+                    <a href="{% url 'request_list' %}" class="btn btn-light border rounded-pill px-4 py-2 fw-semibold">
+                        إلغاء
+                    </a>
+                    <button type="submit" class="btn btn-primary rounded-pill px-5 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-2">
+                        <i class="bi bi-check-circle-fill fs-5"></i>
+                        <span>{% if is_create %}حفظ الطلب والبحث عن مطابقة تلقائية{% else %}تحديث بيانات الطلب{% endif %}</span>
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Quick chips for location
+    const locationInput = document.getElementById('{{ form.preferred_location.id_for_label }}');
+    document.querySelectorAll('.location-chip').forEach(chip => {
+        chip.addEventListener('click', function() {
+            if (locationInput) {
+                locationInput.value = this.innerText;
+                locationInput.focus();
+            }
+        });
+    });
+
+    // Auto format inputs with numeric-format
+    document.querySelectorAll('.numeric-format').forEach(input => {
+        input.addEventListener('input', function(e) {
+            let val = this.value.replace(/,/g, '').replace(/[^\d.]/g, '');
+            if (val) {
+                let parts = val.split('.');
+                parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+                this.value = parts.join('.');
+            }
+        });
+    });
+});
+</script>
+<style>
+.location-chip {
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.location-chip:hover {
+    background: var(--primary-100) !important;
+    color: var(--primary-700) !important;
+    border-color: var(--primary-300) !important;
+}
+</style>
 {% endblock %}
