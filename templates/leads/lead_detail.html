@@ -122,6 +122,9 @@
         {% endif %}
     </div>
     <div class="page-header__actions d-flex gap-2">
+        <button type="button" class="btn rounded-pill px-4 py-2 shadow-sm text-white fw-bold" style="background:#4f46e5;" data-bs-toggle="modal" data-bs-target="#smsQuickSendModal" title="إرسال رسالة SMS للعميل">
+            <i class="bi bi-chat-left-dots-fill me-2 fs-5 align-middle"></i>رسالة SMS
+        </button>
         <button type="button" class="btn rounded-pill px-4 py-2 shadow-sm text-white fw-bold" style="background:#25D366;" data-bs-toggle="modal" data-bs-target="#whatsappSendModal" title="إرسال رسالة واتساب عبر القوالب الجاهزة">
             <i class="bi bi-whatsapp me-2 fs-5 align-middle"></i>واتساب
         </button>
@@ -167,6 +170,12 @@
             <li class="nav-item" role="presentation">
                 <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-payments" type="button" role="tab">
                     <i class="bi bi-wallet2 me-1"></i>المدفوعات
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-sms" type="button" role="tab" id="tab-sms-btn">
+                    <i class="bi bi-chat-left-dots me-1 text-primary"></i>رسائل SMS
+                    <span class="badge rounded-pill ms-1" style="background:#e0e7ff;color:#4338ca;" id="leadSmsCountBadge">{{ sms_logs.count }}</span>
                 </button>
             </li>
             <li class="nav-item" role="presentation">
@@ -839,6 +848,11 @@
                 </div>
             </div>
 
+            <!-- Tab: SMS Messages -->
+            <div class="tab-pane fade" id="tab-sms" role="tabpanel">
+                {% include 'leads/partials/_sms_tab.html' %}
+            </div>
+
             <!-- Tab: WhatsApp Live Chat -->
             <div class="tab-pane fade" id="tab-whatsapp" role="tabpanel">
                 <div id="leadChatWidgetContainer" hx-get="{% url 'whatsapp_lead_chat' lead.pk %}" hx-trigger="load" hx-swap="innerHTML">
@@ -1128,4 +1142,5 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 
 {% include 'activities/partials/_whatsapp_send_modal.html' %}
+{% include 'sms/partials/_sms_send_modal.html' %}
 {% endblock %}

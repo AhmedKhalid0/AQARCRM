@@ -277,3 +277,79 @@ class TestSMSGatewayModule:
         assert ok is True
         assert msg_id.startswith('CEQ-')
 
+    def test_send_single_lead_sms_ajax(self, client):
+        """اختبار إرسال رسالة SMS فردية لعميل عبر AJAX وتوثيق النشاط تلقائياً"""
+        client.force_login(self.user)
+        url = reverse('sms_send_single_lead_ajax', kwargs={'lead_id': self.lead1.pk})
+
+        payload = {
+            'message_body': 'مرحباً بك {full_name} في عقار CRM.'
+        }
+        resp = client.post(
+            url,
+            data=payload,
+            content_type='application/json'
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data['ok'] is True
+        assert 'تم إرسال رسالة الـ SMS بنجاح' in data['message']
+        assert 'أحمد إبراهيم' in data['log']['message_body']
+
+        # Verify SMSMessageLog was created
+        log = SMSMessageLog.objects.filter(lead=self.lead1).first()
+        assert log is not None
+        assert 'أحمد إبراهيم' in log.message_body
+        assert log.status == 'sent'
+
+        # Verify Activity was logged on Lead timeline
+        activity = Activity.objects.filter(lead=self.lead1, activity_type__name='sms').first()
+        assert activity is not None
+        assert 'أحمد إبراهيم' in activity.description
+
+    def test_send_single_lead_sms_validation(self, client):
+        """اختبار التحقق من صحة البيانات عند إرسال SMS للعميل"""
+        client.force_login(self.user)
+        url = reverse('sms_send_single_lead_ajax', kwargs={'lead_id': self.lead1.pk})
+
+        # 1. Empty message text
+        resp_empty = client.post(
+            url,
+            data={'message_body': '   '},
+            content_type='application/json'
+        )
+        assert resp_empty.status_code == 400
+        assert resp_empty.json()['ok'] is False
+
+        # 2. Lead without phone
+        lead_no_phone = Lead.objects.create(
+            full_name='عميل بدون هاتف',
+            phone='',
+            current_stage=self.stage
+        )
+        url_no_phone = reverse('sms_send_single_lead_ajax', kwargs={'lead_id': lead_no_phone.pk})
+        resp_no_phone = client.post(
+            url_no_phone,
+            data={'message_body': 'رسالة تجريبية'},
+            content_type='application/json'
+        )
+        assert resp_no_phone.status_code == 400
+        assert 'لا يمتلك رقم هاتف' in resp_no_phone.json()['error']
+
+        # 3. Method not allowed
+        resp_get = client.get(url)
+        assert resp_get.status_code == 405
+
+    def test_lead_detail_view_contains_sms_tab(self, client):
+        """التحقق من ظهور تبويب وزر ومودال الـ SMS في صفحة تفاصيل العميل"""
+        client.force_login(self.user)
+        url = reverse('lead_detail', kwargs={'pk': self.lead1.pk})
+        resp = client.get(url)
+
+        assert resp.status_code == 200
+        content = resp.content.decode('utf-8')
+        assert 'رسائل SMS' in content
+        assert 'smsQuickSendModal' in content
+        assert 'tab-sms' in content
+
+

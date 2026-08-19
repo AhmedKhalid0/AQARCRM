@@ -485,3 +485,87 @@ def sms_automations_run_now_ajax(request):
         'msg': f"اكتمل الفحص الفوري. تم إرسال {result['total_sent']} رسالة مؤتمتة (تذكيرات أقساط: {result['due_reminders']['sent']}، متأخرات: {result['overdue_alerts']['sent']})."
     })
 
+
+@login_required
+def sms_send_single_lead_ajax(request, lead_id):
+    """إرسال رسالة SMS فردية لعميل محدد عبر AJAX وتوثيقها في النشاط والسجل"""
+    if request.method != 'POST':
+        return JsonResponse({'ok': False, 'error': 'نوع الطلب غير مسموح'}, status=405)
+
+    lead = get_object_or_404(Lead, pk=lead_id)
+    if not lead.phone:
+        return JsonResponse({'ok': False, 'error': 'العميل لا يمتلك رقم هاتف مسجل في النظام'}, status=400)
+
+    try:
+        data = json.loads(request.body.decode('utf-8'))
+    except Exception:
+        data = request.POST
+
+    message_body = data.get('message_body', '').strip()
+    if not message_body:
+        return JsonResponse({'ok': False, 'error': 'يرجى كتابة نص الرسالة قبل الإرسال'}, status=400)
+
+    sender_id = data.get('sender_id', '').strip() or None
+
+    # Resolve optional project and unit context for placeholders
+    project_id = data.get('project_id')
+    unit_id = data.get('unit_id')
+    project = None
+    unit = None
+
+    if project_id:
+        from apps.projects.models import Project
+        project = Project.objects.filter(pk=project_id).first()
+    if unit_id:
+        from apps.projects.models import Unit
+        unit = Unit.objects.filter(pk=unit_id).first()
+        if unit and not project:
+            project = unit.project
+
+    context = {
+        'full_name': lead.full_name,
+        'phone': lead.phone,
+        'assigned_agent': lead.assigned_to.get_full_name() if lead.assigned_to else (request.user.get_full_name() or request.user.username),
+        'company_name': 'عقار CRM',
+        'project_name': project.name if project else '',
+        'unit_number': unit.unit_number if unit else '',
+        'amount': f"{unit.price:,.0f}" if unit and unit.price else '',
+    }
+    rendered_message = SMSTemplateRenderer.render(message_body, context)
+
+    success, log = SMSService.send_single_sms(
+        phone=lead.phone,
+        message_text=rendered_message,
+        lead=lead,
+        user=request.user,
+        sender_id=sender_id
+    )
+
+    if success:
+        return JsonResponse({
+            'ok': True,
+            'message': 'تم إرسال رسالة الـ SMS بنجاح!',
+            'log': {
+                'id': log.id,
+                'message_body': log.message_body,
+                'status': log.status,
+                'status_display': log.get_status_display(),
+                'sender_id': log.sender_id or 'الافتراضي',
+                'parts_count': log.parts_count,
+                'sent_at': log.sent_at.strftime('%Y-%m-%d %H:%M'),
+                'sent_by': log.sent_by.get_full_name() if log.sent_by else (request.user.get_full_name() or request.user.username),
+            }
+        })
+    else:
+        return JsonResponse({
+            'ok': False,
+            'error': log.error_message or 'فشل إرسال الرسالة عبر البوابة',
+            'log': {
+                'id': log.id,
+                'status': log.status,
+                'status_display': log.get_status_display(),
+                'error_message': log.error_message
+            }
+        }, status=400)
+
+

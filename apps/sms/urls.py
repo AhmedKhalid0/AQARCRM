@@ -22,4 +22,6 @@ urlpatterns = [
     # AJAX API Endpoints
     path('api/test-connection/', views.sms_test_connection_ajax, name='sms_test_connection_ajax'),
     path('api/bulk-send-leads/', views.sms_bulk_send_leads_ajax, name='sms_bulk_send_leads_ajax'),
+    path('api/send-lead-sms/<int:lead_id>/', views.sms_send_single_lead_ajax, name='sms_send_single_lead_ajax'),
 ]
+

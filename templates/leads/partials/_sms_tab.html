@@ -1,0 +1,407 @@
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- SMS Integration Tab for Lead Profile                                -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="row g-4">
+    <!-- Top / Right: Quick Interactive Composer -->
+    <div class="col-lg-5 col-12">
+        <div class="card border-0 shadow-sm rounded-4 bg-white h-100">
+            <div class="card-header bg-white border-bottom pt-4 pb-3 px-4">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="rounded-circle p-2 d-flex align-items-center justify-content-center" style="width:38px;height:38px;background:#e0e7ff;color:#4338ca;">
+                            <i class="bi bi-chat-left-dots-fill fs-5"></i>
+                        </div>
+                        <h5 class="fw-bold mb-0 text-dark">إرسال رسالة SMS جديدة</h5>
+                    </div>
+                    <span class="badge rounded-pill px-3 py-1 bg-light text-muted border small">
+                        <i class="bi bi-broadcast me-1"></i>{{ sms_config.get_provider_display }}
+                    </span>
+                </div>
+            </div>
+
+            <div class="card-body p-4">
+                <!-- Phone Info -->
+                <div class="p-3 rounded-3 mb-3 bg-light border d-flex align-items-center justify-content-between">
+                    <div>
+                        <small class="text-muted d-block fw-bold">المستلم:</small>
+                        <span class="fw-bold text-dark">{{ lead.full_name }}</span>
+                    </div>
+                    <div class="text-end">
+                        <small class="text-muted d-block fw-bold">رقم الهاتف:</small>
+                        <span class="fw-bold text-primary font-monospace" dir="ltr">{{ lead.phone }}</span>
+                    </div>
+                </div>
+
+                <!-- Template Selector -->
+                <div class="mb-3">
+                    <label class="form-label fw-bold small text-muted">
+                        <i class="bi bi-file-earmark-text text-primary me-1"></i>اختر قالباً جاهزاً
+                    </label>
+                    <select id="tabSmsTemplateSelect" class="form-select rounded-3">
+                        <option value="">-- اختر قالب رسالة جاهز --</option>
+                        {% for t in sms_templates %}
+                        <option value="{{ t.id }}" data-template="{{ t.message_body }}">{{ t.title }} ({{ t.get_category_display }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Project / Unit Selector -->
+                <div class="mb-3">
+                    <label class="form-label fw-bold small text-muted">
+                        <i class="bi bi-building text-info me-1"></i>المشروع / الوحدة (اختياري لملء المتغيرات)
+                    </label>
+                    <select id="tabSmsUnitSelect" class="form-select rounded-3">
+                        <option value="">-- تخصيص وحدة/مشروع في الرسالة --</option>
+                        {% for u in all_units %}
+                        <option value="{{ u.id }}" data-project-id="{{ u.project_id }}" data-project-name="{{ u.project.name }}" data-unit-number="{{ u.unit_number }}" data-price="{{ u.price|floatformat:0 }}">
+                            {{ u.unit_number }} - {{ u.project.name }} ({{ u.price|floatformat:0 }} ج.م)
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Variable Chips -->
+                <div class="mb-2">
+                    <label class="form-label fw-bold small text-muted d-block mb-1">
+                        <i class="bi bi-tags text-secondary me-1"></i>إدراج متغير:
+                    </label>
+                    <div class="d-flex flex-wrap gap-1">
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2" style="font-size:0.75rem;" onclick="tabInsertSmsVariable('{full_name}')">+ الاسم</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2" style="font-size:0.75rem;" onclick="tabInsertSmsVariable('{company_name}')">+ الشركة</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2" style="font-size:0.75rem;" onclick="tabInsertSmsVariable('{assigned_agent}')">+ البائع</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2" style="font-size:0.75rem;" onclick="tabInsertSmsVariable('{project_name}')">+ المشروع</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2" style="font-size:0.75rem;" onclick="tabInsertSmsVariable('{unit_number}')">+ الوحدة</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2" style="font-size:0.75rem;" onclick="tabInsertSmsVariable('{amount}')">+ المبلغ</button>
+                    </div>
+                </div>
+
+                <!-- Message Textarea -->
+                <div class="mb-3">
+                    <label class="form-label fw-bold small text-dark mb-1">
+                        نص الرسالة: <span class="text-danger">*</span>
+                    </label>
+                    <textarea id="tabSmsMessageText" rows="4" class="form-control rounded-3" style="line-height:1.6; font-size:0.95rem; border:2px solid #e2e8f0;" placeholder="اكتب نص الرسالة هنا أو اختر قالباً من القائمة..."></textarea>
+                </div>
+
+                <!-- Counter Bar -->
+                <div class="p-2 px-3 rounded-3 bg-light border d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                    <div class="d-flex align-items-center gap-3 small">
+                        <span class="text-muted fw-bold">الأحرف: <strong id="tabSmsCharCount" class="text-dark">0</strong></span>
+                        <span class="text-muted fw-bold">الأجزاء: <strong id="tabSmsPartsCount" class="text-primary">1</strong></span>
+                        <span class="badge rounded-pill bg-secondary bg-opacity-10 text-secondary" id="tabSmsEncodingBadge" style="font-size:0.75rem;">Unicode (عربي)</span>
+                    </div>
+                    <small class="text-muted" style="font-size:0.75rem;">الراسل: {{ sms_config.sender_id|default:"AQAR" }}</small>
+                </div>
+
+                <!-- Alert Box -->
+                <div id="tabSmsAlertBox" class="alert d-none rounded-3 py-2 px-3 small mb-3"></div>
+
+                <!-- Submit Button -->
+                <button type="button" class="btn w-100 rounded-pill py-2 text-white fw-bold shadow-sm" style="background:#4f46e5;" id="tabSmsSendBtn" onclick="tabSubmitLeadSms()">
+                    <span id="tabSmsBtnSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status"></span>
+                    <i class="bi bi-send-fill me-1" id="tabSmsBtnIcon"></i>إرسال رسالة SMS للعميل
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom / Left: SMS History & Timeline -->
+    <div class="col-lg-7 col-12">
+        <div class="card border-0 shadow-sm rounded-4 bg-white h-100">
+            <div class="card-header bg-white border-bottom pt-4 pb-3 px-4 d-flex align-items-center justify-content-between">
+                <div>
+                    <h5 class="fw-bold mb-1 text-dark">سجل رسائل العميل (SMS History)</h5>
+                    <span class="text-muted small">كافة الرسائل الفردية، المؤتمتة، وحملات الرسائل المرسلة للعميل</span>
+                </div>
+                <span class="badge rounded-pill px-3 py-2 fw-bold" style="background:#e0e7ff;color:#4338ca;">
+                    إجمالي الرسائل: <span id="tabSmsTotalCount">{{ sms_logs.count }}</span>
+                </span>
+            </div>
+
+            <div class="card-body p-0">
+                <div id="leadSmsLogsContainer" style="max-height: 650px; overflow-y: auto;">
+                    {% if sms_logs %}
+                    <div class="list-group list-group-flush rounded-bottom-4" id="leadSmsListGroup">
+                        {% for log in sms_logs %}
+                        <div class="list-group-item p-4 border-bottom lead-sms-item" id="sms-log-{{ log.id }}">
+                            <div class="d-flex justify-content-between align-items-start mb-2 flex-wrap gap-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="rounded-circle p-2 d-flex align-items-center justify-content-center" style="width:34px;height:34px;background:{% if log.status == 'delivered' or log.status == 'sent' %}#ecfdf5;color:#059669;{% elif log.status == 'failed' %}#fef2f2;color:#dc2626;{% else %}#f1f5f9;color:#64748b;{% endif %}">
+                                        <i class="bi {% if log.status == 'delivered' or log.status == 'sent' %}bi-check-all{% elif log.status == 'failed' %}bi-x-circle{% else %}bi-clock{% endif %}"></i>
+                                    </div>
+                                    <div>
+                                        <span class="fw-bold text-dark" style="font-size:0.95rem;">
+                                            {{ log.sender_id|default:sms_config.sender_id }}
+                                        </span>
+                                        <span class="text-muted mx-1">&bull;</span>
+                                        <small class="text-muted">{{ log.sent_at|date:"Y/m/d h:i A" }} (منذ {{ log.sent_at|timesince }})</small>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge rounded-pill px-3 py-1 {% if log.status == 'delivered' %}bg-success{% elif log.status == 'sent' %}bg-primary{% elif log.status == 'failed' %}bg-danger{% else %}bg-secondary{% endif %}">
+                                        {{ log.get_status_display }}
+                                    </span>
+                                    <span class="badge bg-light text-muted border rounded-pill px-2 py-1 small">
+                                        {{ log.parts_count }} جزء
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- Message Content Bubble -->
+                            <div class="p-3 rounded-3 mt-2 position-relative" style="background:#f8fafc; border:1px solid #e2e8f0; font-size:0.92rem; line-height:1.7;">
+                                {{ log.message_body|linebreaksbr }}
+                                <button type="button" class="btn btn-sm btn-link text-muted text-decoration-none position-absolute bottom-0 end-0 p-2" title="نسخ الرسالة" onclick="navigator.clipboard.writeText('{{ log.message_body|escapejs }}'); alert('تم نسخ نص الرسالة!');">
+                                    <i class="bi bi-clipboard"></i>
+                                </button>
+                            </div>
+
+                            <!-- Metadata footer -->
+                            <div class="d-flex justify-content-between align-items-center mt-2 text-muted" style="font-size:0.8rem;">
+                                <span>
+                                    <i class="bi bi-person me-1"></i>بواسطة: <strong>{{ log.sent_by.get_full_name|default:"النظام الآلي (Automation)" }}</strong>
+                                </span>
+                                {% if log.error_message and log.status == 'failed' %}
+                                <span class="text-danger">
+                                    <i class="bi bi-exclamation-circle me-1"></i>السبب: {{ log.error_message }}
+                                </span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="p-5 text-center text-muted" id="leadSmsEmptyState">
+                        <div class="rounded-circle mx-auto mb-3 d-flex align-items-center justify-content-center" style="width:70px;height:70px;background:#f1f5f9;color:#94a3b8;">
+                            <i class="bi bi-chat-square-text fs-2"></i>
+                        </div>
+                        <h6 class="fw-bold text-dark mb-1">لا توجد رسائل SMS مسجلة لهذا العميل حتى الآن</h6>
+                        <p class="small text-muted mb-0">يمكنك استخدام النموذج المقابل لإرسال أول رسالة ترحيبية أو تذكير بالموعد.</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function tabAnalyzeSms(text) {
+    const isArabic = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(text);
+    const len = text.length;
+    let parts = 1;
+
+    if (len === 0) {
+        parts = 1;
+    } else if (isArabic) {
+        if (len <= 70) parts = 1;
+        else parts = Math.ceil(len / 67);
+    } else {
+        if (len <= 160) parts = 1;
+        else parts = Math.ceil(len / 153);
+    }
+
+    return {
+        isArabic: isArabic,
+        charCount: len,
+        partsCount: parts,
+        encoding: isArabic ? 'Unicode (عربي)' : 'GSM-7 (لاتيني)'
+    };
+}
+
+function tabUpdateSmsCounter() {
+    const text = document.getElementById('tabSmsMessageText').value;
+    const analysis = tabAnalyzeSms(text);
+    
+    document.getElementById('tabSmsCharCount').textContent = analysis.charCount;
+    document.getElementById('tabSmsPartsCount').textContent = analysis.partsCount;
+    document.getElementById('tabSmsEncodingBadge').textContent = analysis.encoding;
+}
+
+function tabInsertSmsVariable(tag) {
+    const textarea = document.getElementById('tabSmsMessageText');
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const val = textarea.value;
+    textarea.value = val.substring(0, start) + tag + val.substring(end);
+    textarea.focus();
+    textarea.selectionStart = textarea.selectionEnd = start + tag.length;
+    tabUpdateSmsCounter();
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const textarea = document.getElementById('tabSmsMessageText');
+    if (textarea) {
+        textarea.addEventListener('input', tabUpdateSmsCounter);
+    }
+
+    const tSelect = document.getElementById('tabSmsTemplateSelect');
+    if (tSelect) {
+        tSelect.addEventListener('change', function() {
+            const opt = this.options[this.selectedIndex];
+            if (opt && opt.dataset.template) {
+                let msg = opt.dataset.template;
+                
+                // Replace client placeholders
+                msg = msg.replace(/\{full_name\}/g, "{{ lead.full_name|escapejs }}");
+                msg = msg.replace(/\{phone\}/g, "{{ lead.phone|escapejs }}");
+                msg = msg.replace(/\{company_name\}/g, "عقار CRM");
+                msg = msg.replace(/\{assigned_agent\}/g, "{{ lead.assigned_to.get_full_name|default:'إدارة المبيعات'|escapejs }}");
+
+                // Replace unit if selected
+                const uSelect = document.getElementById('tabSmsUnitSelect');
+                if (uSelect && uSelect.value) {
+                    const uOpt = uSelect.options[uSelect.selectedIndex];
+                    msg = msg.replace(/\{project_name\}/g, uOpt.dataset.projectName || '');
+                    msg = msg.replace(/\{unit_number\}/g, uOpt.dataset.unitNumber || '');
+                    msg = msg.replace(/\{amount\}/g, uOpt.dataset.price || '');
+                }
+
+                document.getElementById('tabSmsMessageText').value = msg;
+                tabUpdateSmsCounter();
+            }
+        });
+    }
+
+    const uSelect = document.getElementById('tabSmsUnitSelect');
+    if (uSelect) {
+        uSelect.addEventListener('change', function() {
+            const tSel = document.getElementById('tabSmsTemplateSelect');
+            if (tSel.value) {
+                tSel.dispatchEvent(new Event('change'));
+            }
+        });
+    }
+});
+
+function tabSubmitLeadSms() {
+    const text = document.getElementById('tabSmsMessageText').value.trim();
+    const alertBox = document.getElementById('tabSmsAlertBox');
+    const sendBtn = document.getElementById('tabSmsSendBtn');
+    const spinner = document.getElementById('tabSmsBtnSpinner');
+    const btnIcon = document.getElementById('tabSmsBtnIcon');
+
+    alertBox.className = 'alert d-none';
+    alertBox.textContent = '';
+
+    if (!text) {
+        alertBox.className = 'alert alert-danger rounded-3 py-2 px-3 small mb-3';
+        alertBox.textContent = 'يرجى كتابة نص الرسالة أولاً.';
+        return;
+    }
+
+    sendBtn.disabled = true;
+    spinner.classList.remove('d-none');
+    btnIcon.classList.add('d-none');
+
+    const uSelect = document.getElementById('tabSmsUnitSelect');
+    const payload = {
+        message_body: text,
+        unit_id: uSelect ? uSelect.value : null,
+        project_id: uSelect && uSelect.selectedIndex > 0 ? uSelect.options[uSelect.selectedIndex].dataset.projectId : null
+    };
+
+    fetch('/sms/api/send-lead-sms/{{ lead.pk }}/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || '{{ csrf_token }}',
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify(payload)
+    })
+    .then(r => r.json().then(data => ({ status: r.status, body: data })))
+    .then(({ status, body }) => {
+        sendBtn.disabled = false;
+        spinner.classList.add('d-none');
+        btnIcon.classList.remove('d-none');
+
+        if (status === 200 && body.ok) {
+            alertBox.className = 'alert alert-success rounded-3 py-2 px-3 small mb-3';
+            alertBox.textContent = body.message || 'تم إرسال الرسالة بنجاح!';
+
+            // Update badge count
+            const countBadge = document.getElementById('leadSmsCountBadge');
+            const totalCount = document.getElementById('tabSmsTotalCount');
+            const newCount = (parseInt(countBadge ? countBadge.textContent : '0') || 0) + 1;
+            if (countBadge) countBadge.textContent = newCount;
+            if (totalCount) totalCount.textContent = newCount;
+
+            // Prepend new log item to list
+            if (body.log) {
+                appendSmsLogToTable(body.log);
+            }
+
+            document.getElementById('tabSmsMessageText').value = '';
+            tabUpdateSmsCounter();
+
+            setTimeout(() => {
+                alertBox.className = 'alert d-none';
+            }, 3000);
+        } else {
+            alertBox.className = 'alert alert-danger rounded-3 py-2 px-3 small mb-3';
+            alertBox.textContent = body.error || 'حدث خطأ أثناء الإرسال.';
+        }
+    })
+    .catch(err => {
+        sendBtn.disabled = false;
+        spinner.classList.add('d-none');
+        btnIcon.classList.remove('d-none');
+        alertBox.className = 'alert alert-danger rounded-3 py-2 px-3 small mb-3';
+        alertBox.textContent = 'تعذر الاتصال بالخادم. يرجى المحاولة لاحقاً.';
+    });
+}
+
+function appendSmsLogToTable(log) {
+    const emptyState = document.getElementById('leadSmsEmptyState');
+    if (emptyState) {
+        emptyState.remove();
+    }
+
+    let listGroup = document.getElementById('leadSmsListGroup');
+    if (!listGroup) {
+        const container = document.getElementById('leadSmsLogsContainer');
+        listGroup = document.createElement('div');
+        listGroup.className = 'list-group list-group-flush rounded-bottom-4';
+        listGroup.id = 'leadSmsListGroup';
+        container.appendChild(listGroup);
+    }
+
+    const item = document.createElement('div');
+    item.className = 'list-group-item p-4 border-bottom lead-sms-item bg-light-subtle';
+    item.id = `sms-log-${log.id}`;
+    
+    const isSuccess = log.status === 'delivered' || log.status === 'sent';
+    const statusBg = isSuccess ? '#ecfdf5' : (log.status === 'failed' ? '#fef2f2' : '#f1f5f9');
+    const statusColor = isSuccess ? '#059669' : (log.status === 'failed' ? '#dc2626' : '#64748b');
+    const statusIcon = isSuccess ? 'bi-check-all' : (log.status === 'failed' ? 'bi-x-circle' : 'bi-clock');
+    const badgeClass = log.status === 'delivered' ? 'bg-success' : (log.status === 'sent' ? 'bg-primary' : (log.status === 'failed' ? 'bg-danger' : 'bg-secondary'));
+
+    item.innerHTML = `
+        <div class="d-flex justify-content-between align-items-start mb-2 flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <div class="rounded-circle p-2 d-flex align-items-center justify-content-center" style="width:34px;height:34px;background:${statusBg};color:${statusColor};">
+                    <i class="bi ${statusIcon}"></i>
+                </div>
+                <div>
+                    <span class="fw-bold text-dark" style="font-size:0.95rem;">${log.sender_id || 'AQAR'}</span>
+                    <span class="text-muted mx-1">&bull;</span>
+                    <small class="text-muted">${log.sent_at} (الآن)</small>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge rounded-pill px-3 py-1 ${badgeClass}">${log.status_display || log.status}</span>
+                <span class="badge bg-light text-muted border rounded-pill px-2 py-1 small">${log.parts_count} جزء</span>
+            </div>
+        </div>
+        <div class="p-3 rounded-3 mt-2 position-relative" style="background:#ffffff; border:1px solid #e2e8f0; font-size:0.92rem; line-height:1.7;">
+            ${log.message_body.replace(/\\n/g, '<br>')}
+        </div>
+        <div class="d-flex justify-content-between align-items-center mt-2 text-muted" style="font-size:0.8rem;">
+            <span><i class="bi bi-person me-1"></i>بواسطة: <strong>${log.sent_by}</strong></span>
+        </div>
+    `;
+
+    listGroup.insertBefore(item, listGroup.firstChild);
+}
+</script>

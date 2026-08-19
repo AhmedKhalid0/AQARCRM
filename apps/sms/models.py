@@ -133,6 +133,52 @@ class SMSTemplate(models.Model):
     def __str__(self):
         return f"{self.title} ({self.get_category_display()})"
 
+    @classmethod
+    def seed_default_templates(cls):
+        """إنشاء القوالب الافتراضية للرسائل إذا لم تكن موجودة"""
+        defaults = [
+            {
+                'title': 'ترحيب بعميل جديد',
+                'category': 'welcome',
+                'message_body': 'مرحباً بك {full_name} في شركة {company_name}. يسعدنا اهتمامكم بمشاريعنا وسيتواصل معكم مستشارك العقاري {assigned_agent} قريباً.',
+            },
+            {
+                'title': 'تأكيد موعد معاينة / اجتماع',
+                'category': 'meeting_confirmation',
+                'message_body': 'عزيزنا {full_name}، نؤكد موعدكم لمعاينة مشاريع {company_name} مع المستشار العقاري {assigned_agent}. نتطلع للقائكم.',
+            },
+            {
+                'title': 'تذكير بموعد استحقاق قسط',
+                'category': 'payment_reminder',
+                'message_body': 'عزيزنا {full_name}، نود تذكيركم بموعد استحقاق قسط وحدتكم {unit_number} بمشروع {project_name} بقيمة {amount} ج.م. شكراً لتعاملكم مع {company_name}.',
+            },
+            {
+                'title': 'تذكير بموعد استحقاق شيك',
+                'category': 'cheque_reminder',
+                'message_body': 'عزيزنا {full_name}، نود لفت عنايتكم بموعد استحقاق الشيك الخاص بوحدتكم {unit_number} بمشروع {project_name}. شكراً لتعاونكم مع {company_name}.',
+            },
+            {
+                'title': 'إشعار تحصيل شيك بنجاح',
+                'category': 'cheque_collected',
+                'message_body': 'عزيزنا {full_name}، تم بنجاح تحصيل الشيك الخاص بوحدتكم {unit_number} بمشروع {project_name}. شكراً لالتزامكم مع {company_name}.',
+            },
+            {
+                'title': 'عرض ترويجي / إطلاق مرحلة جديدة',
+                'category': 'promotional',
+                'message_body': 'عميلنا العزيز {full_name}، يسر شركة {company_name} دعوتكم للاطلاع على أحدث عروض الوحدات الحصرية بمشروع {project_name}. للتفاصيل تواصل معنا.',
+            },
+            {
+                'title': 'تواصل عام واستفسار',
+                'category': 'general',
+                'message_body': 'عزيزنا {full_name}، شكراً لتواصلكم مع شركة {company_name}. مستشارك العقاري: {assigned_agent}. نتمنى لكم يوماً سعيداً.',
+            },
+        ]
+        for item in defaults:
+            cls.objects.get_or_create(
+                title=item['title'],
+                defaults=item
+            )
+
 
 class SMSCampaign(models.Model):
     """سجل حملات الإرسال الجماعي"""

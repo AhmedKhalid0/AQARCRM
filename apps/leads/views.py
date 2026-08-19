@@ -195,9 +195,15 @@ def lead_detail_view(request, pk):
     from apps.activities.seed_templates import seed_default_whatsapp_templates
     from apps.projects.models import Project, Unit
     from apps.brokers.models import BrokerCompany, BrokerCommission
+    from apps.sms.models import SMSTemplate, SMSMessageLog, SMSGatewayConfig
     seed_default_whatsapp_templates()
+    SMSTemplate.seed_default_templates()
 
     whatsapp_templates = WhatsAppTemplate.objects.filter(is_active=True).order_by('order', 'title')
+    sms_templates = SMSTemplate.objects.filter(is_active=True).order_by('category', 'title')
+    sms_logs = SMSMessageLog.objects.filter(lead=lead).select_related('sent_by').order_by('-sent_at')
+    sms_config = SMSGatewayConfig.get_solo()
+
     all_projects = Project.objects.filter(is_active=True).order_by('name')
     all_units = Unit.objects.filter(is_active=True).select_related('project')[:100]
     client_requests = lead.requests.select_related('status', 'preferred_unit_type', 'preferred_project', 'selected_unit').order_by('-created_at')
@@ -220,6 +226,9 @@ def lead_detail_view(request, pk):
         'broker_commissions': broker_commissions,
         'is_manager': is_manager,
         'whatsapp_templates': whatsapp_templates,
+        'sms_templates': sms_templates,
+        'sms_logs': sms_logs,
+        'sms_config': sms_config,
         'all_projects': all_projects,
         'all_units': all_units,
     }
