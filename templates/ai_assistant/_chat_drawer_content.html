@@ -1,0 +1,11 @@
+{% if messages %}
+    {% for msg in messages %}
+        {% if msg.sender == 'user' %}
+            {% include 'ai_assistant/_message_pair.html' with user_msg=msg msg=None %}
+        {% else %}
+            {% include 'ai_assistant/_message_pair.html' with user_msg=None msg=msg %}
+        {% endif %}
+    {% endfor %}
+{% else %}
+    {% include 'ai_assistant/_empty_state.html' %}
+{% endif %}

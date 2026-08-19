@@ -76,6 +76,11 @@
                 <i class="bi bi-speedometer2 text-info"></i>
                 <span>لوحة التحكم</span>
             </a>
+            <button type="button" class="sidebar__link w-100 border-0 bg-transparent text-start" data-bs-toggle="offcanvas" data-bs-target="#aiChatDrawer" style="cursor: pointer;">
+                <i class="bi bi-robot text-primary"></i>
+                <span>المساعد التحليلي الذكي</span>
+                <span class="badge bg-primary bg-opacity-25 text-primary ms-auto" style="font-size: 0.65rem;">AI</span>
+            </button>
 
             <!-- ─── 2. LEADS & SALES ─── -->
             <div class="sidebar__section-title">
@@ -385,6 +390,12 @@
                     </div>
                 </div>
 
+                <!-- AI Executive Analyst Button -->
+                <button type="button" class="top-navbar__ai-btn shadow-sm" data-bs-toggle="offcanvas" data-bs-target="#aiChatDrawer" title="المساعد التحليلي الذكي (Chat with Data)">
+                    <i class="bi bi-robot fs-6"></i>
+                    <span class="d-none d-sm-inline">المساعد الذكي</span>
+                </button>
+
                 <!-- PWA Install App Button -->
                 <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 d-none pwa-install-btn shadow-sm" onclick="installPWA()" title="تثبيت تطبيق عقار CRM على هاتفك">
                     <i class="bi bi-phone me-1"></i> <span class="d-none d-sm-inline">تثبيت التطبيق</span>
@@ -619,8 +630,17 @@
     <!-- Global Reusable Lead Picker Component -->
     <script src="{% static 'js/lead_picker.js' %}"></script>
 
+    <!-- Chart.js (Global for Reports & AI Assistant) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+
     <!-- PWA Service Worker & Controller -->
     <script src="{% static 'js/pwa.js' %}"></script>
+
+    <!-- AI Executive Assistant Drawer & Script -->
+    {% if user.is_authenticated %}
+        {% include 'ai_assistant/_chat_drawer.html' %}
+        <script src="{% static 'js/ai_chat.js' %}"></script>
+    {% endif %}
 
     {% block extra_js %}{% endblock %}
 </body>

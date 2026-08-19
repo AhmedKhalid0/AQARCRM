@@ -56,6 +56,7 @@ LOCAL_APPS = [
     'apps.meta_leads',
     'apps.cheques',
     'apps.sms',
+    'apps.ai_assistant',
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -223,4 +224,8 @@ CACHES = {
 # Cookie names to prevent collisions on localhost with other projects
 SESSION_COOKIE_NAME = 'aqarcrm_sessionid'
 CSRF_COOKIE_NAME = 'aqarcrm_csrftoken'
+
+# AI Assistant Configuration (Google Gemini)
+GEMINI_API_KEY = config('GEMINI_API_KEY', default='')
+GEMINI_MODEL_NAME = config('GEMINI_MODEL_NAME', default='gemini-1.5-flash')
 

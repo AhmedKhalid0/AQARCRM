@@ -38,6 +38,7 @@ urlpatterns = [
     path('meta-leads/', include('apps.meta_leads.urls')),
     path('cheques/', include('apps.cheques.urls')),
     path('sms/', include('apps.sms.urls')),
+    path('ai/', include('apps.ai_assistant.urls')),
 
     # API URLs
     path('api/v1/auth/', include('apps.accounts.api_urls')),
