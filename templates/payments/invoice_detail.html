@@ -284,14 +284,14 @@
                                             سداد <i class="bi bi-arrow-left-short"></i>
                                         </button>
                                         
-                                        {% if inst.status == 'overdue' or inst.due_date <= reminder_threshold %}
-                                        <button class="btn btn-sm btn-success rounded-pill px-2" 
+                                        <!-- WhatsApp Reminder Button (Always Available) -->
+                                        <button class="btn btn-sm {% if inst.status == 'overdue' or inst.due_date <= reminder_threshold %}btn-success{% else %}btn-outline-success{% endif %} rounded-pill px-2" 
                                                 onclick="sendInstallmentReminder('{{ invoice.lead.phone }}', '{{ invoice.invoice_number }}', '{{ inst.label|escapejs }}', '{{ inst.due_date|date:"Y-m-d" }}', '{{ inst.total_remaining|stringformat:"s" }}', '{{ inst.status }}')"
                                                 title="إرسال تذكير بالسداد عبر واتساب">
                                             <i class="bi bi-whatsapp"></i>
                                         </button>
-                                        {% endif %}
                                         
+                                        <!-- SMS Reminder Button -->
                                         <button class="btn btn-sm btn-outline-info rounded-pill px-2" 
                                                 onclick="openInstallmentSMSModal({{ inst.pk }}, '{{ inst.label|escapejs }}', '{{ inst.due_date|date:"Y-m-d" }}', '{{ inst.total_remaining|stringformat:"s" }}', '{{ inst.status }}')"
                                                 title="إرسال تذكير بالقسط عبر SMS">
