@@ -331,3 +331,157 @@ def sms_bulk_send_leads_ajax(request):
         'failed': result['failed'],
         'msg': f"تم إرسال {result['sent']} رسالة بنجاح (وفشل {result['failed']}) من أصل {result['total']} عميل."
     })
+
+
+# ─── SMS Automations Views ───────────────────────────────────────────────────
+
+@login_required
+def sms_automations_view(request):
+    """شاشة إدارة قواعد الرسائل المؤتمتة والتلقائية"""
+    from .models import SMSAutomationRule, SMSAutomationExecutionLog
+    SMSAutomationRule.seed_default_rules()
+
+    rules = SMSAutomationRule.objects.all().order_by('id')
+    recent_logs = SMSAutomationExecutionLog.objects.select_related('rule', 'lead').order_by('-executed_at')[:25]
+
+    total_rules = rules.count()
+    active_rules = rules.filter(is_active=True).count()
+    total_auto_sent = sum(r.total_sent for r in rules)
+
+    context = {
+        'rules': rules,
+        'recent_logs': recent_logs,
+        'total_rules': total_rules,
+        'active_rules': active_rules,
+        'total_auto_sent': total_auto_sent,
+    }
+    return render(request, 'sms/automations.html', context)
+
+
+@login_required
+def sms_automation_toggle_ajax(request, rule_id):
+    """تبديل حالة تفعيل القاعدة المؤتمتة عبر AJAX"""
+    if request.method != 'POST':
+        return JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405)
+
+    from .models import SMSAutomationRule
+    rule = get_object_or_404(SMSAutomationRule, pk=rule_id)
+
+    try:
+        data = json.loads(request.body)
+        if 'is_active' in data:
+            rule.is_active = bool(data['is_active'])
+        else:
+            rule.is_active = not rule.is_active
+    except Exception:
+        rule.is_active = not rule.is_active
+
+    rule.save(update_fields=['is_active'])
+    status_text = 'تم تفعيل' if rule.is_active else 'تم تعطيل'
+
+    return JsonResponse({
+        'ok': True,
+        'rule_id': rule.id,
+        'is_active': rule.is_active,
+        'msg': f'{status_text} قاعدة "{rule.title}" بنجاح'
+    })
+
+
+@login_required
+def sms_automation_edit_view(request, rule_id):
+    """تعديل نص وإعدادات قاعدة أتمتة محددة"""
+    from .models import SMSAutomationRule
+    from .forms import SMSAutomationRuleForm
+
+    rule = get_object_or_404(SMSAutomationRule, pk=rule_id)
+
+    if request.method == 'POST':
+        form = SMSAutomationRuleForm(request.POST, instance=rule)
+        if form.is_valid():
+            form.save()
+            messages.success(request, f'تم تحديث إعدادات قاعدة "{rule.title}" بنجاح.')
+            return redirect('sms_automations')
+    else:
+        form = SMSAutomationRuleForm(instance=rule)
+
+    context = {
+        'rule': rule,
+        'form': form,
+    }
+    return render(request, 'sms/automation_edit.html', context)
+
+
+@login_required
+def sms_automation_test_ajax(request, rule_id):
+    """إرسال رسالة تجربة ومحاكاة لقاعدة الأتمتة المحددة"""
+    if request.method != 'POST':
+        return JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405)
+
+    from .models import SMSAutomationRule
+    from apps.settings_app.models import SystemSettings
+
+    rule = get_object_or_404(SMSAutomationRule, pk=rule_id)
+    test_phone = request.POST.get('test_phone', '').strip()
+
+    if not test_phone:
+        return JsonResponse({'ok': False, 'error': 'رقم هاتف التجربة مطلوب'})
+
+    try:
+        settings_obj = SystemSettings.get_settings()
+        company_name = settings_obj.company_name or "شركة عقار"
+    except Exception:
+        company_name = "شركة عقار"
+
+    # Mock context variables for simulation
+    sample_context = {
+        'full_name': 'أحمد محمد',
+        'phone': test_phone,
+        'amount': '150,000',
+        'due_date': timezone.now().strftime('%Y/%m/%d'),
+        'unit_number': 'A-102',
+        'project_name': 'كمبوند الروضة',
+        'company_name': company_name,
+        'receipt_number': 'REC-9941',
+        'assigned_agent': request.user.get_full_name() or request.user.username,
+        'contract_date': timezone.now().strftime('%Y/%m/%d'),
+        'invoice_number': 'CON-00128',
+    }
+
+    rendered_text = SMSTemplateRenderer.render(rule.message_template, sample_context)
+
+    success, log = SMSService.send_single_sms(
+        phone=test_phone,
+        message_text=f"[تجربة أتمتة: {rule.title}]\n{rendered_text}",
+        user=request.user,
+        sender_id=rule.sender_id or None
+    )
+
+    if success:
+        return JsonResponse({
+            'ok': True,
+            'msg': f'تم إرسال نموذج تجريبي لقاعدة "{rule.title}" إلى {test_phone} بنجاح'
+        })
+    else:
+        return JsonResponse({
+            'ok': False,
+            'error': log.error_message or 'تعذر إرسال التجربة'
+        })
+
+
+@login_required
+def sms_automations_run_now_ajax(request):
+    """تشغيل وفحص يدوي فوري لكافة المؤتمتات اليومية"""
+    if request.method != 'POST':
+        return JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405)
+
+    from .automation_services import SMSAutomationService
+    result = SMSAutomationService.run_daily_automations()
+
+    return JsonResponse({
+        'ok': True,
+        'total_sent': result['total_sent'],
+        'due_sent': result['due_reminders']['sent'],
+        'overdue_sent': result['overdue_alerts']['sent'],
+        'msg': f"اكتمل الفحص الفوري. تم إرسال {result['total_sent']} رسالة مؤتمتة (تذكيرات أقساط: {result['due_reminders']['sent']}، متأخرات: {result['overdue_alerts']['sent']})."
+    })
+

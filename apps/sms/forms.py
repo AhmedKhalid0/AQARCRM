@@ -73,3 +73,19 @@ class BulkSMSSendForm(forms.Form):
             'placeholder': 'أرقام إضافية مفصولة بفواصل أو أسطر جديدة (اختياري)...'
         })
     )
+
+
+class SMSAutomationRuleForm(forms.ModelForm):
+    class Meta:
+        from .models import SMSAutomationRule
+        model = SMSAutomationRule
+        fields = ['title', 'is_active', 'days_offset', 'message_template', 'sender_id', 'description']
+        widgets = {
+            'title': forms.TextInput(attrs={'class': 'form-control rounded-3'}),
+            'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'days_offset': forms.NumberInput(attrs={'class': 'form-control rounded-3'}),
+            'message_template': forms.Textarea(attrs={'class': 'form-control rounded-3 font-monospace', 'rows': 4}),
+            'sender_id': forms.TextInput(attrs={'class': 'form-control rounded-3', 'placeholder': 'افتراضي البوابة'}),
+            'description': forms.Textarea(attrs={'class': 'form-control rounded-3', 'rows': 2}),
+        }
+

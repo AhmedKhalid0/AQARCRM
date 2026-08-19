@@ -28,6 +28,9 @@
             <button type="button" class="btn btn-outline-secondary rounded-pill px-3 fw-bold" data-bs-toggle="modal" data-bs-target="#testSmsModal">
                 <i class="bi bi-lightning-charge-fill me-1 text-warning"></i> اختبار البوابة
             </button>
+            <a href="{% url 'sms_automations' %}" class="btn btn-outline-success rounded-pill px-3 fw-bold">
+                <i class="bi bi-robot me-1"></i> الرسائل المؤتمتة
+            </a>
             <a href="{% url 'sms_templates_list' %}" class="btn btn-outline-primary rounded-pill px-3 fw-bold">
                 <i class="bi bi-file-earmark-text me-1"></i> القوالب ({{ total_templates }})
             </a>

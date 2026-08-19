@@ -1,0 +1,152 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}تعديل قاعدة الأتمتة: {{ rule.title }} | {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-3 px-md-4 py-4" dir="rtl">
+
+    <!-- Header Section -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1 small">
+                    <li class="breadcrumb-item"><a href="{% url 'sms_dashboard' %}" class="text-decoration-none text-muted">بوابة الرسائل</a></li>
+                    <li class="breadcrumb-item"><a href="{% url 'sms_automations' %}" class="text-decoration-none text-muted">الرسائل المؤتمتة</a></li>
+                    <li class="breadcrumb-item active text-primary fw-bold" aria-current="page">تعديل القاعدة</li>
+                </ol>
+            </nav>
+            <h3 class="fw-black text-dark mb-0 d-flex align-items-center gap-2">
+                <i class="bi bi-pencil-square text-primary"></i>
+                تعديل إعدادات وقالب: {{ rule.title }}
+            </h3>
+        </div>
+
+        <div>
+            <a href="{% url 'sms_automations' %}" class="btn btn-light rounded-pill px-3 border shadow-sm">
+                <i class="bi bi-arrow-right"></i> رجوع للرسائل المؤتمتة
+            </a>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Edit Form Card -->
+        <div class="col-12 col-lg-8">
+            <div class="card border-0 shadow-sm rounded-4 p-4">
+                <form method="post" novalidate>
+                    {% csrf_token %}
+
+                    <div class="mb-4">
+                        <label class="form-label fw-bold text-dark">عنوان القاعدة:</label>
+                        {{ form.title }}
+                        {% if form.title.errors %}<div class="text-danger small">{{ form.title.errors }}</div>{% endif %}
+                    </div>
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-12 col-md-6">
+                            <div class="p-3 bg-light rounded-3 border">
+                                <label class="form-label fw-bold text-dark d-block">حالة القاعدة:</label>
+                                <div class="form-check form-switch fs-5 m-0 d-flex align-items-center gap-2">
+                                    {{ form.is_active }}
+                                    <label class="form-check-label small fw-semibold text-dark cursor-pointer" for="{{ form.is_active.id_for_label }}">
+                                        تفعيل هذه الأتمتة والإرسال التلقائي
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <div class="p-3 bg-light rounded-3 border">
+                                <label class="form-label fw-bold text-dark">التوقيت / عدد الأيام (Days Offset):</label>
+                                {{ form.days_offset }}
+                                <div class="text-muted small mt-1">
+                                    0 = فور وقوع الحدث مباشرة | 3 = قبل موعد الاستحقاق بـ 3 أيام.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label fw-bold text-dark">اسم الراسل المخصص (اختياري):</label>
+                        {{ form.sender_id }}
+                        <div class="text-muted small mt-1">اتركه فارغاً لاستخدام اسم الراسل المعتمد في إعدادات البوابة.</div>
+                    </div>
+
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label fw-bold text-dark mb-0">قالب نص الرسالة التلقائية:</label>
+                            <span class="badge bg-primary bg-opacity-10 text-primary small">يدعم المتغيرات الذكية</span>
+                        </div>
+                        {{ form.message_template }}
+                        {% if form.message_template.errors %}<div class="text-danger small">{{ form.message_template.errors }}</div>{% endif %}
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label fw-bold text-dark">وصف توضيحي للقاعدة:</label>
+                        {{ form.description }}
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 pt-3 border-top">
+                        <a href="{% url 'sms_automations' %}" class="btn btn-light rounded-pill px-4">إلغاء</a>
+                        <button type="submit" class="btn btn-primary rounded-pill px-5 fw-bold shadow-sm">
+                            <i class="bi bi-check2-circle me-1"></i> حفظ التعديلات
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Sidebar Cheat Sheet -->
+        <div class="col-12 col-lg-4">
+            <div class="card border-0 shadow-sm rounded-4 p-4 mb-4 bg-white">
+                <h5 class="fw-bold text-dark mb-3 d-flex align-items-center gap-2">
+                    <i class="bi bi-code-square text-primary"></i>
+                    المتغيرات المتاحة للقالب
+                </h5>
+                <p class="text-muted small">انقر على أي متغير لنسخه وإدراجه في نص الرسالة وسيتم استبداله تلقائياً ببيانات العميل الحقيقية عند الإرسال:</p>
+
+                <div class="d-flex flex-column gap-2">
+                    <div class="p-2 bg-light rounded-3 border d-flex justify-content-between align-items-center">
+                        <code class="text-primary fw-bold font-monospace">{full_name}</code>
+                        <span class="small text-muted">اسم العميل الكامل</span>
+                    </div>
+                    <div class="p-2 bg-light rounded-3 border d-flex justify-content-between align-items-center">
+                        <code class="text-primary fw-bold font-monospace">{amount}</code>
+                        <span class="small text-muted">مبلغ القسط / الدفعة</span>
+                    </div>
+                    <div class="p-2 bg-light rounded-3 border d-flex justify-content-between align-items-center">
+                        <code class="text-primary fw-bold font-monospace">{due_date}</code>
+                        <span class="small text-muted">تاريخ استحقاق القسط</span>
+                    </div>
+                    <div class="p-2 bg-light rounded-3 border d-flex justify-content-between align-items-center">
+                        <code class="text-primary fw-bold font-monospace">{unit_number}</code>
+                        <span class="small text-muted">رقم الوحدة السكنية</span>
+                    </div>
+                    <div class="p-2 bg-light rounded-3 border d-flex justify-content-between align-items-center">
+                        <code class="text-primary fw-bold font-monospace">{project_name}</code>
+                        <span class="small text-muted">اسم المشروع العقاري</span>
+                    </div>
+                    <div class="p-2 bg-light rounded-3 border d-flex justify-content-between align-items-center">
+                        <code class="text-primary fw-bold font-monospace">{company_name}</code>
+                        <span class="small text-muted">اسم شركتكم</span>
+                    </div>
+                    <div class="p-2 bg-light rounded-3 border d-flex justify-content-between align-items-center">
+                        <code class="text-primary fw-bold font-monospace">{receipt_number}</code>
+                        <span class="small text-muted">رقم إيصال السداد</span>
+                    </div>
+                    <div class="p-2 bg-light rounded-3 border d-flex justify-content-between align-items-center">
+                        <code class="text-primary fw-bold font-monospace">{assigned_agent}</code>
+                        <span class="small text-muted">اسم مسؤول المبيعات</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm rounded-4 p-4 bg-primary bg-opacity-10 text-primary">
+                <h6 class="fw-bold mb-2"><i class="bi bi-shield-check me-1"></i> حماية من التكرار</h6>
+                <p class="small mb-0 text-dark">النظام مزود بنظام بصمة وتتبع يضمن عدم إرسال تذكير مكرر لنفس القسط أو العقد في نفس اليوم نهائياً.</p>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

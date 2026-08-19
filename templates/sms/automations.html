@@ -1,0 +1,442 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}الرسائل المؤتمتة والتلقائية | {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-3 px-md-4 py-4" dir="rtl">
+
+    <!-- Header Section -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1 small">
+                    <li class="breadcrumb-item"><a href="{% url 'sms_dashboard' %}" class="text-decoration-none text-muted">بوابة الرسائل</a></li>
+                    <li class="breadcrumb-item active text-primary fw-bold" aria-current="page">الرسائل المؤتمتة</li>
+                </ol>
+            </nav>
+            <h3 class="fw-black text-dark mb-0 d-flex align-items-center gap-2">
+                <i class="bi bi-robot text-primary"></i>
+                قواعد الرسائل المؤتمتة والتلقائية (SMS Automations)
+            </h3>
+            <p class="text-muted small mb-0 mt-1">تفعيل وإدارة رسائل التذكير التلقائية بالأقساط، الترحيب بالعملاء، وتأكيد السداد لتعزيز ولاء العملاء واحترافية الشركة.</p>
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-primary rounded-pill px-3 shadow-sm d-flex align-items-center gap-2" id="btnRunNow" onclick="runAutomationsNow()">
+                <i class="bi bi-play-circle-fill"></i>
+                <span>فحص وتشغيل المؤتمتات الآن</span>
+            </button>
+            <a href="{% url 'sms_dashboard' %}" class="btn btn-light rounded-pill px-3 border shadow-sm">
+                <i class="bi bi-arrow-right"></i> لوحة التحكم
+            </a>
+        </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-2">
+            <ul class="nav nav-pills nav-fill gap-1">
+                <li class="nav-item">
+                    <a class="nav-link rounded-3 text-muted fw-semibold py-2" href="{% url 'sms_dashboard' %}">
+                        <i class="bi bi-speedometer2 me-1"></i> لوحة المؤشرات
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link rounded-3 text-muted fw-semibold py-2" href="{% url 'sms_send' %}">
+                        <i class="bi bi-send-fill me-1"></i> إرسال رسائل SMS
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link rounded-3 text-muted fw-semibold py-2" href="{% url 'sms_logs' %}">
+                        <i class="bi bi-journal-text me-1"></i> سجل الرسائل
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link rounded-3 text-muted fw-semibold py-2" href="{% url 'sms_templates_list' %}">
+                        <i class="bi bi-file-earmark-text me-1"></i> قوالب الرسائل
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link active rounded-3 bg-primary fw-bold py-2 shadow-sm" href="{% url 'sms_automations' %}">
+                        <i class="bi bi-robot me-1"></i> الرسائل المؤتمتة
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link rounded-3 text-muted fw-semibold py-2" href="{% url 'sms_settings' %}">
+                        <i class="bi bi-gear-fill me-1"></i> إعدادات البوابات
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Metrics Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-4">
+            <div class="card border-0 shadow-sm rounded-4 h-100 p-3 bg-white">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="rounded-3 p-3 bg-primary bg-opacity-10 text-primary fs-3">
+                        <i class="bi bi-toggles2"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small fw-semibold">إجمالي القواعد المؤتمتة</div>
+                        <div class="fs-4 fw-black text-dark">{{ total_rules }} قواعد</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-6 col-md-4">
+            <div class="card border-0 shadow-sm rounded-4 h-100 p-3 bg-white">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="rounded-3 p-3 bg-success bg-opacity-10 text-success fs-3">
+                        <i class="bi bi-check-circle-fill"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small fw-semibold">القواعد النشطة قيد العمل</div>
+                        <div class="fs-4 fw-black text-success">{{ active_rules }} مفعلة</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <div class="card border-0 shadow-sm rounded-4 h-100 p-3 bg-white">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="rounded-3 p-3 bg-info bg-opacity-10 text-info fs-3">
+                        <i class="bi bi-send-check-fill"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small fw-semibold">إجمالي الرسائل التلقائية المرسلة</div>
+                        <div class="fs-4 fw-black text-info">{{ total_auto_sent|default:"0" }} رسالة</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alert Banner -->
+    <div class="alert alert-primary bg-primary bg-opacity-10 border-0 rounded-4 p-3 mb-4 d-flex align-items-center justify-content-between">
+        <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-info-circle-fill fs-5 text-primary"></i>
+            <span class="small text-dark">
+                <strong>كيف تعمل الرسائل المؤتمتة؟</strong> يتم فحص مواعيد الأقساط والأحداث يومياً وبشكل فوري عند إتمام العمليات (مثل التعاقد أو سداد دفعة)، ويتم إرسال الرسالة آلياً للعميل مع منع التكرار تماماً.
+            </span>
+        </div>
+    </div>
+
+    <!-- Rules Grid -->
+    <div class="row g-4 mb-5">
+        {% for rule in rules %}
+        <div class="col-12 col-lg-6">
+            <div class="card border-0 shadow-sm rounded-4 h-100 position-relative overflow-hidden transition-card" id="rule-card-{{ rule.id }}" style="border-right: 5px solid {% if rule.is_active %}#0d6efd{% else %}#adb5bd{% endif %} !important;">
+                <div class="card-body p-4">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="rounded-circle p-2 {% if rule.is_active %}bg-primary bg-opacity-10 text-primary{% else %}bg-light text-muted{% endif %} fs-4">
+                                {% if rule.trigger_type == 'installment_reminder' %}
+                                    <i class="bi bi-calendar-event"></i>
+                                {% elif rule.trigger_type == 'contract_welcome' %}
+                                    <i class="bi bi-award-fill"></i>
+                                {% elif rule.trigger_type == 'payment_received' %}
+                                    <i class="bi bi-receipt-cutoff"></i>
+                                {% elif rule.trigger_type == 'installment_overdue' %}
+                                    <i class="bi bi-exclamation-triangle-fill"></i>
+                                {% elif rule.trigger_type == 'lead_welcome' %}
+                                    <i class="bi bi-person-plus-fill"></i>
+                                {% else %}
+                                    <i class="bi bi-bell-fill"></i>
+                                {% endif %}
+                            </div>
+                            <div>
+                                <h5 class="fw-bold text-dark mb-0">{{ rule.title }}</h5>
+                                <span class="badge {% if rule.is_active %}bg-success bg-opacity-10 text-success{% else %}bg-secondary bg-opacity-10 text-secondary{% endif %} rounded-pill px-2 py-1 small" id="badge-status-{{ rule.id }}">
+                                    {% if rule.is_active %}مفعلة وتعمل تلقائياً{% else %}معطلة حالياً{% endif %}
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Toggle Switch -->
+                        <div class="form-check form-switch fs-4 m-0" title="تشغيل / إيقاف الأتمتة">
+                            <input class="form-check-input cursor-pointer" type="checkbox" role="switch" id="toggle-{{ rule.id }}" {% if rule.is_active %}checked{% endif %} onchange="toggleRule({{ rule.id }}, this.checked)">
+                        </div>
+                    </div>
+
+                    <p class="text-muted small mb-3">{{ rule.description }}</p>
+
+                    <!-- Timing Offset Badge -->
+                    <div class="mb-3 d-flex flex-wrap gap-2">
+                        <span class="badge bg-light text-dark border rounded-pill px-3 py-2 small">
+                            <i class="bi bi-clock-history text-primary me-1"></i>
+                            التوقيت: 
+                            {% if rule.days_offset == 0 %}
+                                <strong>فور وقوع الحدث مباشرة (Real-time)</strong>
+                            {% elif rule.days_offset > 0 %}
+                                <strong>قبل الموعد بـ {{ rule.days_offset }} أيام</strong>
+                            {% else %}
+                                <strong>بعد الموعد</strong>
+                            {% endif %}
+                        </span>
+                        {% if rule.sender_id %}
+                        <span class="badge bg-light text-dark border rounded-pill px-3 py-2 small">
+                            <i class="bi bi-tag text-info me-1"></i> الراسل: {{ rule.sender_id }}
+                        </span>
+                        {% endif %}
+                    </div>
+
+                    <!-- Message Template Box -->
+                    <div class="bg-light bg-opacity-75 p-3 rounded-3 border mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="text-muted small fw-bold"><i class="bi bi-chat-quote me-1"></i> قالب الرسالة:</span>
+                        </div>
+                        <div class="small text-dark font-monospace text-break" style="white-space: pre-wrap; line-height: 1.6;">{{ rule.message_template }}</div>
+                    </div>
+
+                    <!-- Footer Info & Actions -->
+                    <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                        <div class="small text-muted">
+                            <i class="bi bi-send me-1"></i> تم إرسال: <strong class="text-dark">{{ rule.total_sent }}</strong> مرة
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="openTestModal({{ rule.id }}, '{{ rule.title|escapejs }}')">
+                                <i class="bi bi-phone"></i> تجربة
+                            </button>
+                            <a href="{% url 'sms_automation_edit' rule.id %}" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold">
+                                <i class="bi bi-pencil-square"></i> تعديل
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Recent Automations Execution Logs -->
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+        <div class="card-header bg-white py-3 px-4 d-flex justify-content-between align-items-center">
+            <h5 class="fw-bold text-dark mb-0 d-flex align-items-center gap-2">
+                <i class="bi bi-activity text-primary"></i>
+                آخر عمليات الإرسال المؤتمتة (Recent Automations Activity)
+            </h5>
+            <a href="{% url 'sms_logs' %}" class="btn btn-sm btn-outline-primary rounded-pill px-3">عرض كافة السجلات</a>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="bg-light">
+                        <tr>
+                            <th class="ps-4">القاعدة المؤتمتة</th>
+                            <th>المستلم</th>
+                            <th>العميل المرتبط</th>
+                            <th>المعرف / الحدث</th>
+                            <th>الحالة</th>
+                            <th class="pe-4">وقت الإرسال</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in recent_logs %}
+                        <tr>
+                            <td class="ps-4">
+                                <span class="fw-bold text-dark">{{ log.rule.title }}</span>
+                            </td>
+                            <td class="font-monospace text-primary fw-bold" dir="ltr">{{ log.recipient_phone }}</td>
+                            <td>
+                                {% if log.lead %}
+                                    <a href="{% url 'lead_detail' log.lead.pk %}" class="text-decoration-none fw-bold text-dark">{{ log.lead.full_name }}</a>
+                                {% else %}
+                                    <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            <td><span class="badge bg-light text-muted border font-monospace">{{ log.target_identifier }}</span></td>
+                            <td>
+                                <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-3 py-1">
+                                    <i class="bi bi-check2-circle me-1"></i> تم التنفيذ
+                                </span>
+                            </td>
+                            <td class="pe-4 text-muted small">{{ log.executed_at|date:"Y-m-d H:i" }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center py-4 text-muted">
+                                <i class="bi bi-clock-history fs-3 d-block mb-1"></i>
+                                لم يتم تسجيل أي إرسال مؤتمت بعد. سيتم تسجيل العمليات فور انطلاق القواعد.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Test Automation Modal -->
+<div class="modal fade" id="testModal" tabindex="-1" aria-hidden="true" dir="rtl">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold text-dark d-flex align-items-center gap-2">
+                    <i class="bi bi-phone-vibrate text-primary"></i>
+                    إرسال نموذج تجربة لقاعدة: <span id="modalRuleTitle" class="text-primary"></span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body py-4">
+                <p class="text-muted small mb-3">سيتم توليد عينة تجريبية من الرسالة بالمتغيرات الوهمية وإرسالها إلى رقم هاتفك لمعاينة شكل الرسالة كما ستصل للعميل.</p>
+                <div class="mb-3">
+                    <label class="form-label fw-bold small text-dark">رقم هاتف التجربة (مصر: 01xxxxxxxxx أو دولي):</label>
+                    <input type="text" id="modalTestPhone" class="form-control rounded-3 font-monospace text-start" placeholder="010xxxxxxxx" dir="ltr" value="01012345678">
+                </div>
+                <div id="modalTestResult" class="d-none"></div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-light rounded-pill px-3" data-bs-dismiss="modal">إلغاء</button>
+                <button type="button" class="btn btn-primary rounded-pill px-4 fw-bold" id="btnSendTest" onclick="submitTestSend()">
+                    <i class="bi bi-send-fill me-1"></i> إرسال التجربة الآن
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentTestRuleId = null;
+
+function toggleRule(ruleId, isChecked) {
+    const card = document.getElementById(`rule-card-${ruleId}`);
+    const badge = document.getElementById(`badge-status-${ruleId}`);
+    
+    fetch(`{% url 'sms_automations' %}${ruleId}/toggle/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token }}'
+        },
+        body: JSON.stringify({ is_active: isChecked })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.ok) {
+            if (isChecked) {
+                card.style.borderRight = '5px solid #0d6efd';
+                badge.className = 'badge bg-success bg-opacity-10 text-success rounded-pill px-2 py-1 small';
+                badge.textContent = 'مفعلة وتعمل تلقائياً';
+            } else {
+                card.style.borderRight = '5px solid #adb5bd';
+                badge.className = 'badge bg-secondary bg-opacity-10 text-secondary rounded-pill px-2 py-1 small';
+                badge.textContent = 'معطلة حالياً';
+            }
+        } else {
+            alert(data.error || 'حدث خطأ أثناء تبديل الحالة');
+        }
+    })
+    .catch(err => {
+        console.error(err);
+        alert('حدث خطأ في الاتصال بالسيرفر');
+    });
+}
+
+function openTestModal(ruleId, ruleTitle) {
+    currentTestRuleId = ruleId;
+    document.getElementById('modalRuleTitle').textContent = ruleTitle;
+    document.getElementById('modalTestResult').className = 'd-none';
+    const modal = new bootstrap.Modal(document.getElementById('testModal'));
+    modal.show();
+}
+
+function submitTestSend() {
+    if (!currentTestRuleId) return;
+    const phone = document.getElementById('modalTestPhone').value.trim();
+    const resultDiv = document.getElementById('modalTestResult');
+    const btn = document.getElementById('btnSendTest');
+
+    if (!phone) {
+        alert('يرجى كتابة رقم الهاتف أولاً');
+        return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> جاري الإرسال...';
+    resultDiv.className = 'd-none';
+
+    const formData = new FormData();
+    formData.append('test_phone', phone);
+
+    fetch(`{% url 'sms_automations' %}${currentTestRuleId}/test/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}'
+        },
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-send-fill me-1"></i> إرسال التجربة الآن';
+        resultDiv.classList.remove('d-none');
+        if (data.ok) {
+            resultDiv.className = 'alert alert-success rounded-3 small p-2 mt-2';
+            resultDiv.textContent = data.msg;
+        } else {
+            resultDiv.className = 'alert alert-danger rounded-3 small p-2 mt-2';
+            resultDiv.textContent = data.error || 'تعذر إرسال التجربة';
+        }
+    })
+    .catch(err => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-send-fill me-1"></i> إرسال التجربة الآن';
+        resultDiv.classList.remove('d-none');
+        resultDiv.className = 'alert alert-danger rounded-3 small p-2 mt-2';
+        resultDiv.textContent = 'حدث خطأ أثناء معالجة الطلب';
+    });
+}
+
+function runAutomationsNow() {
+    const btn = document.getElementById('btnRunNow');
+    if (!confirm('هل ترغب في فحص وإرسال تذكيرات الأقساط المستحقة الآن يدوياً؟')) return;
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> جاري الفحص والإرسال...';
+
+    fetch(`{% url 'sms_automations_run_now_ajax' %}`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}'
+        }
+    })
+    .then(r => r.json())
+    .then(data => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-play-circle-fill"></i> <span>فحص وتشغيل المؤتمتات الآن</span>';
+        if (data.ok) {
+            alert(data.msg);
+            location.reload();
+        } else {
+            alert(data.error || 'حدث خطأ أثناء التشغيل');
+        }
+    })
+    .catch(err => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-play-circle-fill"></i> <span>فحص وتشغيل المؤتمتات الآن</span>';
+        alert('حدث خطأ في الاتصال');
+    });
+}
+</script>
+
+<style>
+.transition-card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.transition-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 25px rgba(0,0,0,0.08) !important;
+}
+.cursor-pointer {
+    cursor: pointer;
+}
+</style>
+{% endblock %}

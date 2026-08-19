@@ -12,6 +12,13 @@ urlpatterns = [
     path('templates/<int:pk>/delete/', views.sms_template_delete_view, name='sms_template_delete'),
     path('settings/', views.sms_settings_view, name='sms_settings'),
 
+    # Automations
+    path('automations/', views.sms_automations_view, name='sms_automations'),
+    path('automations/<int:rule_id>/edit/', views.sms_automation_edit_view, name='sms_automation_edit'),
+    path('automations/<int:rule_id>/toggle/', views.sms_automation_toggle_ajax, name='sms_automation_toggle_ajax'),
+    path('automations/<int:rule_id>/test/', views.sms_automation_test_ajax, name='sms_automation_test_ajax'),
+    path('automations/run-now/', views.sms_automations_run_now_ajax, name='sms_automations_run_now_ajax'),
+
     # AJAX API Endpoints
     path('api/test-connection/', views.sms_test_connection_ajax, name='sms_test_connection_ajax'),
     path('api/bulk-send-leads/', views.sms_bulk_send_leads_ajax, name='sms_bulk_send_leads_ajax'),

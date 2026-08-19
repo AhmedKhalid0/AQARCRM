@@ -237,3 +237,137 @@ class SMSMessageLog(models.Model):
 
     def __str__(self):
         return f"{self.recipient_phone} - {self.get_status_display()} ({self.sent_at.strftime('%Y-%m-%d %H:%M')})"
+
+
+class SMSAutomationRule(models.Model):
+    """قاعدة رسالة مؤتمتة / إرسال تلقائي"""
+    TRIGGER_CHOICES = [
+        ('installment_reminder', 'تذكير قبل ميعاد استحقاق القسط'),
+        ('installment_overdue', 'تنبيه عند تأخر سداد القسط'),
+        ('contract_welcome', 'تهنئة وترحيب بعميل تعاقد جديد (شراء وحدة)'),
+        ('payment_received', 'شكر وتأكيد استلام سداد القسط/الدفعة'),
+        ('lead_welcome', 'ترحيب بالعميل الجديد فور تسجيله'),
+        ('activity_reminder', 'تذكير بموعد المعاينة أو الاجتماع'),
+    ]
+
+    trigger_type = models.CharField(
+        max_length=50,
+        choices=TRIGGER_CHOICES,
+        unique=True,
+        verbose_name='نوع الحدث المؤتمت'
+    )
+    title = models.CharField(max_length=150, verbose_name='عنوان القاعدة')
+    description = models.TextField(blank=True, verbose_name='وصف القاعدة وفائدتها')
+    is_active = models.BooleanField(default=True, verbose_name='تفعيل الأتمتة')
+    days_offset = models.IntegerField(
+        default=3,
+        verbose_name='عدد الأيام (قبل / بعد الحدث)',
+        help_text='مثال: 3 للأقساط المستحقة بعد 3 أيام، أو 1 للأقساط المتأخرة منذ يوم'
+    )
+    message_template = models.TextField(
+        verbose_name='قالب نص الرسالة المؤتمتة',
+        help_text='المتغيرات المدعومة: {full_name}, {amount}, {due_date}, {unit_number}, {project_name}, {company_name}, {receipt_number}, {assigned_agent}'
+    )
+    sender_id = models.CharField(
+        max_length=50,
+        blank=True,
+        verbose_name='اسم الراسل المخصص',
+        help_text='اتركه فارغاً لاستخدام اسم الراسل الافتراضي للبوابة'
+    )
+    total_sent = models.PositiveIntegerField(default=0, verbose_name='إجمالي الرسائل المرسلة')
+    last_run_at = models.DateTimeField(null=True, blank=True, verbose_name='تاريخ آخر تشغيل')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'قاعدة رسالة مؤتمتة'
+        verbose_name_plural = 'قواعد الرسائل المؤتمتة'
+        ordering = ['id']
+
+    def __str__(self):
+        return f"{self.title} ({'نشط' if self.is_active else 'معطل'})"
+
+    @classmethod
+    def seed_default_rules(cls):
+        """إنشاء القواعد الافتراضية الست إذا لم تكن موجودة"""
+        defaults = [
+            {
+                'trigger_type': 'installment_reminder',
+                'title': 'تذكير قبل ميعاد القسط',
+                'description': 'إرسال تذكير تلقائي وودي للعميل قبل موعد استحقاق القسط بـ 3 أيام.',
+                'is_active': True,
+                'days_offset': 3,
+                'message_template': 'عزيزنا {full_name}، نود تذكيركم بموعد استحقاق قسط وحدتكم {unit_number} بمشروع {project_name} بقيمة {amount} ج.م والمستحق بتاريخ {due_date}. شكراً لثقتكم بشركة {company_name}.',
+            },
+            {
+                'trigger_type': 'contract_welcome',
+                'title': 'تهنئة وترحيب عند شراء وحدة وتعاقد جديد',
+                'description': 'إرسال تهنئة فورية للعميل بمجرد إتمام التعاقد وحجز الوحدة في النظام.',
+                'is_active': True,
+                'days_offset': 0,
+                'message_template': 'ألف مبروك عزيزنا {full_name}! نبارك لكم تعاقدكم على الوحدة {unit_number} بمشروع {project_name}. يسعدنا دائماً خدمتكم في شركة {company_name}. مسؤول المبيعات: {assigned_agent}.',
+            },
+            {
+                'trigger_type': 'payment_received',
+                'title': 'تأكيد وشكر استلام سداد القسط',
+                'description': 'إرسال إشعار فوري للعميل عند تسجيل سداد القسط وتأكيد استلام المبلغ ورقم الإيصال.',
+                'is_active': True,
+                'days_offset': 0,
+                'message_template': 'عزيزنا {full_name}، تم بنجاح استلام سداد دفعتكم بقيمة {amount} ج.م للوحدة {unit_number} بمشروع {project_name} (إيصال رقم: {receipt_number}). شكراً لالتزامكم مع {company_name}.',
+            },
+            {
+                'trigger_type': 'installment_overdue',
+                'title': 'تنبيه تأخر سداد القسط',
+                'description': 'إرسال تنبيه ودي للعميل عند تجاوز تاريخ الاستحقاق دون سداد.',
+                'is_active': False,
+                'days_offset': 2,
+                'message_template': 'عزيزنا {full_name}، نود لفت عنايتكم بأن قسط الوحدة {unit_number} بمشروع {project_name} بقيمة {amount} ج.م كان مستحقاً بتاريخ {due_date}. يرجى التكرم بالسداد أو التواصل معنا بشركة {company_name}.',
+            },
+            {
+                'trigger_type': 'lead_welcome',
+                'title': 'ترحيب بالعميل الجديد عند التسجيل',
+                'description': 'إرسال رسالة ترحيبية بالعميل فور تسجيل بياناته في النظام من الحملات أو المبيعات.',
+                'is_active': True,
+                'days_offset': 0,
+                'message_template': 'مرحباً بك {full_name} في شركة {company_name}. يسعدنا اهتمامكم بمشاريعنا وسيقوم مستشارك العقاري {assigned_agent} بالتواصل معكم قريباً.',
+            },
+            {
+                'trigger_type': 'activity_reminder',
+                'title': 'تذكير بموعد المعاينة أو الاجتماع',
+                'description': 'تذكير العميل بموعد زيارة الموقع أو جلسة المعاينة المجدولة.',
+                'is_active': True,
+                'days_offset': 1,
+                'message_template': 'عزيزنا {full_name}، نود تذكيركم بموعدكم غداً للمعاينة الخاصة بمشاريع {company_name} مع المستشار {assigned_agent}. نتطلع للقائكم.',
+            },
+        ]
+        for item in defaults:
+            cls.objects.get_or_create(
+                trigger_type=item['trigger_type'],
+                defaults=item
+            )
+
+
+class SMSAutomationExecutionLog(models.Model):
+    """سجل تنفيذ الأتمتة لمنع تكرار الإرسال لنفس الحدث/القسط"""
+    rule = models.ForeignKey(SMSAutomationRule, on_delete=models.CASCADE, related_name='execution_logs')
+    target_identifier = models.CharField(
+        max_length=150,
+        db_index=True,
+        verbose_name='المعرف المستهدف',
+        help_text='مثال: installment_105_due_3days أو contract_25'
+    )
+    recipient_phone = models.CharField(max_length=30, verbose_name='رقم الهاتف')
+    lead = models.ForeignKey('leads.Lead', on_delete=models.SET_NULL, null=True, blank=True, verbose_name='العميل')
+    status = models.CharField(max_length=20, default='sent', verbose_name='الحالة')
+    executed_at = models.DateTimeField(auto_now_add=True, db_index=True, verbose_name='وقت التنفيذ')
+
+    class Meta:
+        verbose_name = 'سجل تنفيذ أتمتة'
+        verbose_name_plural = 'سجلات تنفيذ الأتمتة'
+        indexes = [
+            models.Index(fields=['rule', 'target_identifier']),
+        ]
+
+    def __str__(self):
+        return f"{self.rule.title} -> {self.recipient_phone} ({self.executed_at.strftime('%Y-%m-%d %H:%M')})"
+
