@@ -7,10 +7,13 @@ class SMSGatewayConfig(models.Model):
     """إعدادات بوابة الرسائل النصية القصيرة (Solo Model)"""
     PROVIDER_CHOICES = [
         ('mock', 'وضع المحاكاة والتجربة (Mock Simulator)'),
-        ('twilio', 'Twilio SMS Gateway (International)'),
-        ('victorylink', 'VictoryLink SMS (Egypt Local)'),
-        ('taqtak', 'Taqtak SMS Gateway (Egypt Local)'),
-        ('generic_http', 'Generic HTTP / REST API (Custom Gateway)'),
+        ('victorylink', '1. VictoryLink (فيكتوري لينك مصر)'),
+        ('smsmisr', '2. SMS Misr (إس إم إس مصر - smsmisr.com)'),
+        ('vodafone', '3. Vodafone Egypt SMS (فودافون مصر للأعمال)'),
+        ('orange', '4. Orange Egypt SMS (أورانج مصر للأعمال)'),
+        ('cequens', '5. CEQUENS Egypt (سيكوينز مصر)'),
+        ('twilio', 'Twilio SMS Gateway (دولي)'),
+        ('generic_http', 'بوابة مخصصة (Generic HTTP / REST API)'),
     ]
 
     provider = models.CharField(

@@ -1,6 +1,7 @@
 import re
 import json
 import uuid
+import base64
 import urllib.request
 import urllib.parse
 import urllib.error
@@ -186,7 +187,7 @@ class TwilioSMSProvider(BaseSMSProvider):
 
 
 class VictoryLinkSMSProvider(BaseSMSProvider):
-    """مزود خدمة VictoryLink المصري المحلي"""
+    """1. مزود خدمة VictoryLink المصري المحلي"""
 
     def send_sms(self, to_phone: str, message_text: str, sender_id: str = None) -> tuple[bool, str, str]:
         username = self.config.account_sid
@@ -214,11 +215,155 @@ class VictoryLinkSMSProvider(BaseSMSProvider):
             req = urllib.request.Request(full_url, method='GET')
             with urllib.request.urlopen(req, timeout=15) as response:
                 res_text = response.read().decode('utf-8').strip()
-                if '0' in res_text or 'success' in res_text.lower():
+                if '0' in res_text or 'success' in res_text.lower() or 'accepted' in res_text.lower():
                     return True, f"VL-{uuid.uuid4().hex[:8]}", ""
                 return False, "", f"استجابة VictoryLink: {res_text}"
         except Exception as e:
             return False, "", f"تعذر الاتصال بـ VictoryLink: {str(e)}"
+
+
+class SMSMisrProvider(BaseSMSProvider):
+    """2. مزود خدمة SMS Misr (إس إم إس مصر - smsmisr.com)"""
+
+    def send_sms(self, to_phone: str, message_text: str, sender_id: str = None) -> tuple[bool, str, str]:
+        username = self.config.account_sid
+        password = self.config.auth_token
+        sender = self.config.sender_id or sender_id or 'AQAR'
+
+        if not username or not password:
+            return False, "", "بيانات اعتماد SMS Misr غير مكتملة (Username/Password مفقودة)"
+
+        endpoint = "https://smsmisr.com/api/webapi/"
+        is_ar = SMSCharacterCounter.analyze(message_text)['is_arabic']
+        
+        # 2 = Arabic, 1 = English/GSM7
+        params = {
+            'username': username,
+            'password': password,
+            'sender': sender,
+            'mobile': to_phone.replace('+', ''),
+            'message': message_text,
+            'language': 2 if is_ar else 1,
+            'environment': 1  # 1 = Live production
+        }
+
+        query_string = urllib.parse.urlencode(params)
+        full_url = f"{endpoint}?{query_string}"
+
+        try:
+            req = urllib.request.Request(full_url, method='POST')
+            with urllib.request.urlopen(req, timeout=15) as response:
+                res_text = response.read().decode('utf-8').strip()
+                # SMS Misr codes: 1901 = Success, or JSON response
+                if '1901' in res_text or 'code":1901' in res_text or 'success' in res_text.lower():
+                    return True, f"MISR-{uuid.uuid4().hex[:8]}", ""
+                return False, "", f"استجابة SMS Misr: {res_text}"
+        except Exception as e:
+            return False, "", f"تعذر الاتصال بـ SMS Misr: {str(e)}"
+
+
+class VodafoneEgyptSMSProvider(BaseSMSProvider):
+    """3. مزود خدمة Vodafone Egypt SMS Gateway (فودافون مصر للأعمال)"""
+
+    def send_sms(self, to_phone: str, message_text: str, sender_id: str = None) -> tuple[bool, str, str]:
+        sender = self.config.sender_id or sender_id or 'AQAR'
+        endpoint = self.config.custom_api_url or "https://messaging.vodafone.com.eg/api/v1/messages"
+        
+        headers = {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+        }
+        if self.config.api_key:
+            headers['Authorization'] = f"Bearer {self.config.api_key}"
+        elif self.config.account_sid and self.config.auth_token:
+            auth_str = f"{self.config.account_sid}:{self.config.auth_token}"
+            encoded = base64.b64encode(auth_str.encode('utf-8')).decode('utf-8')
+            headers['Authorization'] = f"Basic {encoded}"
+
+        payload = json.dumps({
+            'sender': sender,
+            'receiver': to_phone.replace('+', ''),
+            'message': message_text
+        }).encode('utf-8')
+
+        try:
+            req = urllib.request.Request(endpoint, data=payload, headers=headers, method='POST')
+            with urllib.request.urlopen(req, timeout=15) as response:
+                res_body = response.read().decode('utf-8')
+                return True, f"VF-{uuid.uuid4().hex[:8]}", ""
+        except urllib.error.HTTPError as e:
+            return False, "", f"خطأ Vodafone Gateway ({e.code}): {e.reason}"
+        except Exception as e:
+            return False, "", f"تعذر الاتصال بـ Vodafone Egypt: {str(e)}"
+
+
+class OrangeEgyptSMSProvider(BaseSMSProvider):
+    """4. مزود خدمة Orange Egypt SMS (أورانج مصر للأعمال)"""
+
+    def send_sms(self, to_phone: str, message_text: str, sender_id: str = None) -> tuple[bool, str, str]:
+        sender = self.config.sender_id or sender_id or 'AQAR'
+        endpoint = self.config.custom_api_url or "https://bulksms.orange.eg/api/sms/send"
+
+        headers = {'Content-Type': 'application/json'}
+        if self.config.api_key:
+            headers['Authorization'] = f"Bearer {self.config.api_key}"
+        elif self.config.account_sid and self.config.auth_token:
+            auth_str = f"{self.config.account_sid}:{self.config.auth_token}"
+            encoded = base64.b64encode(auth_str.encode('utf-8')).decode('utf-8')
+            headers['Authorization'] = f"Basic {encoded}"
+
+        payload = json.dumps({
+            'username': self.config.account_sid,
+            'password': self.config.auth_token,
+            'sender': sender,
+            'recipient': to_phone.replace('+', ''),
+            'message': message_text
+        }).encode('utf-8')
+
+        try:
+            req = urllib.request.Request(endpoint, data=payload, headers=headers, method='POST')
+            with urllib.request.urlopen(req, timeout=15) as response:
+                res_body = response.read().decode('utf-8')
+                return True, f"ORG-{uuid.uuid4().hex[:8]}", ""
+        except urllib.error.HTTPError as e:
+            return False, "", f"خطأ Orange Gateway ({e.code}): {e.reason}"
+        except Exception as e:
+            return False, "", f"تعذر الاتصال بـ Orange Egypt: {str(e)}"
+
+
+class CequensSMSProvider(BaseSMSProvider):
+    """5. مزود خدمة CEQUENS (سيكوينز مصر - Cairo CPaaS)"""
+
+    def send_sms(self, to_phone: str, message_text: str, sender_id: str = None) -> tuple[bool, str, str]:
+        api_token = self.config.api_key or self.config.auth_token
+        sender = self.config.sender_id or sender_id or 'AQAR'
+
+        if not api_token:
+            return False, "", "مفتاح API Key الخاص بـ CEQUENS مفقود"
+
+        endpoint = "https://api.cequens.com/sms/v1/messages"
+        headers = {
+            'Authorization': f"Bearer {api_token}",
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+        }
+
+        payload = json.dumps({
+            'senderName': sender,
+            'messageType': 'text',
+            'recipients': to_phone.replace('+', ''),
+            'messageText': message_text
+        }).encode('utf-8')
+
+        try:
+            req = urllib.request.Request(endpoint, data=payload, headers=headers, method='POST')
+            with urllib.request.urlopen(req, timeout=15) as response:
+                res_body = response.read().decode('utf-8')
+                return True, f"CEQ-{uuid.uuid4().hex[:8]}", ""
+        except urllib.error.HTTPError as e:
+            return False, "", f"خطأ CEQUENS Gateway ({e.code}): {e.reason}"
+        except Exception as e:
+            return False, "", f"تعذر الاتصال بـ CEQUENS: {str(e)}"
 
 
 class GenericHTTPSMSProvider(BaseSMSProvider):
@@ -272,6 +417,14 @@ class SMSGatewayFactory:
             return TwilioSMSProvider(config)
         elif p == 'victorylink':
             return VictoryLinkSMSProvider(config)
+        elif p == 'smsmisr':
+            return SMSMisrProvider(config)
+        elif p == 'vodafone':
+            return VodafoneEgyptSMSProvider(config)
+        elif p == 'orange':
+            return OrangeEgyptSMSProvider(config)
+        elif p == 'cequens':
+            return CequensSMSProvider(config)
         elif p == 'generic_http':
             return GenericHTTPSMSProvider(config)
         else:

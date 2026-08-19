@@ -214,3 +214,66 @@ class TestSMSGatewayModule:
         resp = client.get(reverse('sms_settings'))
         assert resp.status_code == 200
         assert 'إعدادات بوابات الرسائل' in resp.content.decode('utf-8')
+
+    def test_egyptian_providers_adapters(self, monkeypatch):
+        """اختبار تكامل محولات أشهر 5 مزودي خدمة في مصر"""
+        from unittest.mock import MagicMock
+        import urllib.request
+        from apps.sms.services import (
+            VictoryLinkSMSProvider,
+            SMSMisrProvider,
+            VodafoneEgyptSMSProvider,
+            OrangeEgyptSMSProvider,
+            CequensSMSProvider,
+        )
+
+        mock_response = MagicMock()
+        mock_response.read.return_value = b'{"status":"success","code":1901,"message":"Accepted"}'
+        mock_response.__enter__.return_value = mock_response
+        monkeypatch.setattr(urllib.request, 'urlopen', lambda *args, **kwargs: mock_response)
+
+        # 1. VictoryLink
+        self.config.provider = 'victorylink'
+        self.config.account_sid = 'vl_user'
+        self.config.auth_token = 'vl_pass'
+        self.config.sender_id = 'AQAR'
+        self.config.save()
+        vl_provider = VictoryLinkSMSProvider(self.config)
+        ok, msg_id, err = vl_provider.send_sms('+201012345678', 'رسالة فيكتوري لينك')
+        assert ok is True
+        assert msg_id.startswith('VL-')
+
+        # 2. SMS Misr
+        self.config.provider = 'smsmisr'
+        self.config.save()
+        misr_provider = SMSMisrProvider(self.config)
+        ok, msg_id, err = misr_provider.send_sms('+201012345678', 'رسالة إس إم إس مصر')
+        assert ok is True
+        assert msg_id.startswith('MISR-')
+
+        # 3. Vodafone Egypt
+        self.config.provider = 'vodafone'
+        self.config.api_key = 'vf_token_123'
+        self.config.save()
+        vf_provider = VodafoneEgyptSMSProvider(self.config)
+        ok, msg_id, err = vf_provider.send_sms('+201012345678', 'رسالة فودافون مصر')
+        assert ok is True
+        assert msg_id.startswith('VF-')
+
+        # 4. Orange Egypt
+        self.config.provider = 'orange'
+        self.config.save()
+        org_provider = OrangeEgyptSMSProvider(self.config)
+        ok, msg_id, err = org_provider.send_sms('+201012345678', 'رسالة أورانج مصر')
+        assert ok is True
+        assert msg_id.startswith('ORG-')
+
+        # 5. CEQUENS Egypt
+        self.config.provider = 'cequens'
+        self.config.api_key = 'ceq_api_key_456'
+        self.config.save()
+        ceq_provider = CequensSMSProvider(self.config)
+        ok, msg_id, err = ceq_provider.send_sms('+201012345678', 'رسالة سيكوينز مصر')
+        assert ok is True
+        assert msg_id.startswith('CEQ-')
+

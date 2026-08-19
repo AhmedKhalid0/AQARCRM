@@ -45,9 +45,13 @@
                 <div class="col-6 col-md-3">
                     <select name="provider" class="form-select rounded-3" onchange="this.form.submit()">
                         <option value="">-- كافة المزودين --</option>
-                        <option value="mock" {% if provider_filter == 'mock' %}selected{% endif %}>Mock Simulator</option>
+                        <option value="victorylink" {% if provider_filter == 'victorylink' %}selected{% endif %}>VictoryLink (فيكتوري لينك)</option>
+                        <option value="smsmisr" {% if provider_filter == 'smsmisr' %}selected{% endif %}>SMS Misr (إس إم إس مصر)</option>
+                        <option value="vodafone" {% if provider_filter == 'vodafone' %}selected{% endif %}>Vodafone Egypt (فودافون مصر)</option>
+                        <option value="orange" {% if provider_filter == 'orange' %}selected{% endif %}>Orange Egypt (أورانج مصر)</option>
+                        <option value="cequens" {% if provider_filter == 'cequens' %}selected{% endif %}>CEQUENS (سيكوينز مصر)</option>
                         <option value="twilio" {% if provider_filter == 'twilio' %}selected{% endif %}>Twilio</option>
-                        <option value="victorylink" {% if provider_filter == 'victorylink' %}selected{% endif %}>VictoryLink</option>
+                        <option value="mock" {% if provider_filter == 'mock' %}selected{% endif %}>Mock Simulator</option>
                         <option value="generic_http" {% if provider_filter == 'generic_http' %}selected{% endif %}>Generic HTTP</option>
                     </select>
                 </div>

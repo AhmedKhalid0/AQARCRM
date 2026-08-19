@@ -5,12 +5,12 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid py-4" style="max-width: 960px;">
+<div class="container-fluid py-4" style="max-width: 980px;">
     <!-- Header -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
         <div>
             <h2 class="fw-bold mb-1 text-dark"><i class="bi bi-gear-fill text-dark me-2"></i>إعدادات بوابات الرسائل القصيرة (SMS Providers)</h2>
-            <p class="text-muted small mb-0">تهيئة وتفعيل مزود الرسائل (Twilio, VictoryLink, Mock Simulator, أو Generic REST Gateway).</p>
+            <p class="text-muted small mb-0">تهيئة وتفعيل مزودي خدمة الرسائل النصية المعتمدين في مصر والدول العربية.</p>
         </div>
         <div class="d-flex gap-2">
             <button type="button" class="btn btn-warning rounded-pill px-3 fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#testSmsModal">
@@ -19,6 +19,58 @@
             <a href="{% url 'sms_dashboard' %}" class="btn btn-light rounded-pill px-3 fw-medium">
                 <i class="bi bi-arrow-right me-1"></i> لوحة الرسائل
             </a>
+        </div>
+    </div>
+
+    <!-- Egyptian Providers Overview Cards -->
+    <div class="card border-0 shadow-sm rounded-4 bg-primary bg-opacity-10 mb-4">
+        <div class="card-body p-4">
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="badge bg-primary text-white rounded-pill px-3 py-1 fw-bold">
+                    <i class="bi bi-patch-check-fill me-1"></i> بوابات الرسائل في جمهورية مصر العربية
+                </span>
+            </div>
+            <p class="small text-dark mb-3">
+                يدعم النظام أشهر 5 مزودي خدمة للرسائل النصية القصيرة المعتمدين لدى شركات التطوير والتسويق العقاري في مصر:
+            </p>
+            <div class="row g-2">
+                <div class="col-12 col-md-4">
+                    <div class="p-2 bg-white rounded-3 border small">
+                        <strong class="text-primary d-block">1. VictoryLink (فيكتوري لينك)</strong>
+                        <span class="text-muted" style="font-size: 0.75rem;">البوابة الأكثر استخداماً للشركات العقارية</span>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="p-2 bg-white rounded-3 border small">
+                        <strong class="text-primary d-block">2. SMS Misr (إس إم إس مصر)</strong>
+                        <span class="text-muted" style="font-size: 0.75rem;">منصة smsmisr.com عالية الاستقرار</span>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="p-2 bg-white rounded-3 border small">
+                        <strong class="text-primary d-block">3. Vodafone Egypt (فودافون مصر)</strong>
+                        <span class="text-muted" style="font-size: 0.75rem;">Vodafone Business SMS Gateway</span>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="p-2 bg-white rounded-3 border small">
+                        <strong class="text-primary d-block">4. Orange Egypt (أورانج مصر)</strong>
+                        <span class="text-muted" style="font-size: 0.75rem;">Orange Business Services Bulk SMS</span>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="p-2 bg-white rounded-3 border small">
+                        <strong class="text-primary d-block">5. CEQUENS Egypt (سيكوينز مصر)</strong>
+                        <span class="text-muted" style="font-size: 0.75rem;">منصة الاتصالات المؤسسية وسرعة التسليم</span>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="p-2 bg-white rounded-3 border small">
+                        <strong class="text-secondary d-block">محاكي تجريبي + Twilio + Generic REST</strong>
+                        <span class="text-muted" style="font-size: 0.75rem;">للتجربة المجانية أو البوابات الدولية</span>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -32,13 +84,13 @@
                     <div class="col-12 col-md-6">
                         <label class="form-label fw-bold small text-muted">مزود خدمة الرسائل النشط</label>
                         {{ form.provider }}
-                        <div class="form-text small">يمكنك التبديل لوضع المحاكاة (Mock) في أي وقت لتجربة النظام مجاناً.</div>
+                        <div class="form-text small" id="providerHelpText">اختر مزود الخدمة الذي تملك حساباً وتعاقداً معه.</div>
                     </div>
 
                     <div class="col-12 col-md-6">
-                        <label class="form-label fw-bold small text-muted">اسم الراسل (Sender ID)</label>
+                        <label class="form-label fw-bold small text-muted">اسم الراسل المعتمد (Sender ID)</label>
                         {{ form.sender_id }}
-                        <div class="form-text small">اسم الشركة المعتمد الذي يظهر للمستلم (مثال: AQAR CRM).</div>
+                        <div class="form-text small">اسم الشركة المسجل لدى مزود الخدمة (مثال: AQAR CRM).</div>
                     </div>
 
                     <div class="col-12">
@@ -48,28 +100,36 @@
                         </div>
                     </div>
 
-                    <!-- Twilio / API Credentials Section -->
-                    <div class="col-12" id="twilioFieldsSection">
+                    <!-- Provider Specific Instructions Alert -->
+                    <div class="col-12" id="providerNoticeSection">
+                        <div class="alert alert-info rounded-3 py-2 px-3 small mb-0 d-flex align-items-center gap-2">
+                            <i class="bi bi-info-circle-fill fs-5 text-primary"></i>
+                            <span id="providerNoticeText">يرجى تعبئة بيانات الحساب الممنوحة لك من مزود الخدمة.</span>
+                        </div>
+                    </div>
+
+                    <!-- Standard API Credentials Section -->
+                    <div class="col-12" id="credentialsSection">
                         <h6 class="fw-bold text-dark border-bottom pb-2 mb-3"><i class="bi bi-key-fill text-primary me-2"></i>بيانات الاعتماد والمفاتيح (Credentials)</h6>
                         <div class="row g-3">
-                            <div class="col-12 col-md-6">
-                                <label class="form-label fw-bold small text-muted">Account SID / Username</label>
+                            <div class="col-12 col-md-6" id="fieldAccountSid">
+                                <label class="form-label fw-bold small text-muted" id="labelAccountSid">اسم المستخدم / Account SID / Username</label>
                                 {{ form.account_sid }}
                             </div>
-                            <div class="col-12 col-md-6">
-                                <label class="form-label fw-bold small text-muted">Auth Token / Password</label>
+                            <div class="col-12 col-md-6" id="fieldAuthToken">
+                                <label class="form-label fw-bold small text-muted" id="labelAuthToken">كلمة المرور / Auth Token / Password</label>
                                 {{ form.auth_token }}
                             </div>
-                            <div class="col-12 col-md-6">
-                                <label class="form-label fw-bold small text-muted">API Key (اختياري)</label>
+                            <div class="col-12 col-md-6" id="fieldApiKey">
+                                <label class="form-label fw-bold small text-muted" id="labelApiKey">مفتاح API Key (Bearer Token)</label>
                                 {{ form.api_key }}
                             </div>
-                            <div class="col-12 col-md-6">
-                                <label class="form-label fw-bold small text-muted">API Secret (اختياري)</label>
+                            <div class="col-12 col-md-6" id="fieldApiSecret">
+                                <label class="form-label fw-bold small text-muted" id="labelApiSecret">API Secret (اختياري)</label>
                                 {{ form.api_secret }}
                             </div>
-                            <div class="col-12 col-md-6">
-                                <label class="form-label fw-bold small text-muted">From Number (رقم الراسل الدولي لـ Twilio)</label>
+                            <div class="col-12 col-md-6" id="fieldFromNumber">
+                                <label class="form-label fw-bold small text-muted">From Number (خاص بـ Twilio)</label>
                                 {{ form.from_number }}
                             </div>
                         </div>
@@ -152,20 +212,97 @@
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const providerSelect = document.getElementById('id_provider');
-    const twilioSection = document.getElementById('twilioFieldsSection');
+    const credentialsSection = document.getElementById('credentialsSection');
     const genericSection = document.getElementById('genericHttpFieldsSection');
+    const fieldFromNumber = document.getElementById('fieldFromNumber');
+    const providerNoticeText = document.getElementById('providerNoticeText');
+    const labelAccountSid = document.getElementById('labelAccountSid');
+    const labelAuthToken = document.getElementById('labelAuthToken');
+    const labelApiKey = document.getElementById('labelApiKey');
+
+    const providerGuides = {
+        'victorylink': {
+            notice: 'بوابة VictoryLink مصر: أدخل اسم المستخدم (UserName) وكلمة المرور (Password) واسم الراسل المعتمد.',
+            userLabel: 'اسم المستخدم (UserName)',
+            passLabel: 'كلمة المرور (Password)',
+            keyLabel: 'API Key (اختياري)',
+            showFrom: false
+        },
+        'smsmisr': {
+            notice: 'بوابة SMS Misr (smsmisr.com): أدخل اسم المستخدم (Username) وكلمة المرور (Password) واسم الراسل (Sender).',
+            userLabel: 'اسم المستخدم (Username)',
+            passLabel: 'كلمة المرور (Password)',
+            keyLabel: 'API Key (اختياري)',
+            showFrom: false
+        },
+        'vodafone': {
+            notice: 'بوابة Vodafone Egypt SMS Gateway: أدخل API Key أو بيانات الدخول (Username/Password) واسم الراسل.',
+            userLabel: 'اسم المستخدم / Account ID',
+            passLabel: 'كلمة المرور / Password',
+            keyLabel: 'Bearer API Key (مفتاح الـ API)',
+            showFrom: false
+        },
+        'orange': {
+            notice: 'بوابة Orange Egypt Business SMS: أدخل بيانات حساب أورانج مصر للأعمال واسم الراسل.',
+            userLabel: 'اسم المستخدم / Username',
+            passLabel: 'كلمة المرور / Password',
+            keyLabel: 'API Key / Token',
+            showFrom: false
+        },
+        'cequens': {
+            notice: 'بوابة CEQUENS Egypt CPaaS: أدخل مفتاح API Key (Bearer Token) واسم الراسل المسجل (Sender Name).',
+            userLabel: 'Account Username (اختياري)',
+            passLabel: 'Auth Token / Secret',
+            keyLabel: 'CEQUENS API Key (مفتاح الـ API الأساسي)',
+            showFrom: false
+        },
+        'twilio': {
+            notice: 'بوابة Twilio العالمية: أدخل Account SID و Auth Token و From Number ورقم الراسل.',
+            userLabel: 'Account SID',
+            passLabel: 'Auth Token',
+            keyLabel: 'API Key',
+            showFrom: true
+        },
+        'generic_http': {
+            notice: 'البوابة المخصصة: قم بتحديد رابط الـ API ورؤوس الطلب وقالب البيانات.',
+            userLabel: 'Username / Key',
+            passLabel: 'Password / Secret',
+            keyLabel: 'API Key',
+            showFrom: false
+        },
+        'mock': {
+            notice: 'وضع المحاكاة التجريبي (Mock Simulator): لا يتطلب أي بيانات اعتماد خارجية. الرسائل ستُرسل بنجاح داخل النظام مجاناً.',
+            userLabel: 'اسم المستخدم',
+            passLabel: 'كلمة المرور',
+            keyLabel: 'API Key',
+            showFrom: false
+        }
+    };
 
     function handleProviderChange() {
         const val = providerSelect.value;
+        const guide = providerGuides[val] || providerGuides['mock'];
+
+        providerNoticeText.textContent = guide.notice;
+        labelAccountSid.textContent = guide.userLabel;
+        labelAuthToken.textContent = guide.passLabel;
+        labelApiKey.textContent = guide.keyLabel;
+
+        if (guide.showFrom) {
+            fieldFromNumber.classList.remove('d-none');
+        } else {
+            fieldFromNumber.classList.add('d-none');
+        }
+
         if (val === 'generic_http') {
             genericSection.classList.remove('d-none');
-            twilioSection.classList.add('d-none');
+            credentialsSection.classList.remove('d-none');
         } else if (val === 'mock') {
             genericSection.classList.add('d-none');
-            twilioSection.classList.add('d-none');
+            credentialsSection.classList.add('d-none');
         } else {
             genericSection.classList.add('d-none');
-            twilioSection.classList.remove('d-none');
+            credentialsSection.classList.remove('d-none');
         }
     }
 
