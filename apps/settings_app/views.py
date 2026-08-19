@@ -9,7 +9,7 @@ from .models import SystemSettings, DynamicChoice, DynamicChoiceOption
 from .forms import (
     SystemSettingsForm, StageForm, UnitTypeForm, UnitStatusForm,
     LeadSourceForm, PaymentPlanTemplateForm, RequestStatusForm,
-    WhatsAppSettingsForm, LeadDistributionSettingsForm
+    WhatsAppSettingsForm, LeadDistributionSettingsForm, AIAssistantSettingsForm
 )
 from apps.pipeline.models import Stage
 from apps.projects.models import UnitType, UnitStatus
@@ -39,6 +39,7 @@ def settings_dashboard_view(request):
     settings_form = SystemSettingsForm(instance=sys_settings)
     distribution_form = LeadDistributionSettingsForm(instance=sys_settings)
     whatsapp_form = WhatsAppSettingsForm(instance=sys_settings)
+    ai_form = AIAssistantSettingsForm(instance=sys_settings)
     unassigned_leads_count = Lead.objects.filter(is_active=True, assigned_to__isnull=True).count()
 
     context = {
@@ -46,6 +47,7 @@ def settings_dashboard_view(request):
         'settings_form': settings_form,
         'distribution_form': distribution_form,
         'whatsapp_form': whatsapp_form,
+        'ai_form': ai_form,
         'unassigned_leads_count': unassigned_leads_count,
         'stages': Stage.objects.all().order_by('order'),
         'unit_types': UnitType.objects.all().order_by('id'),
@@ -126,6 +128,22 @@ def save_whatsapp_settings_view(request):
         messages.success(request, 'تم حفظ رسائل الواتساب بنجاح.')
     else:
         messages.error(request, 'خطأ في حفظ رسائل الواتساب.')
+    return redirect('settings_dashboard')
+
+
+@_admin_required
+def save_ai_settings_view(request):
+    """Save AI Assistant governance, rate limit, and role controls."""
+    if request.method != 'POST':
+        return redirect('settings_dashboard')
+
+    sys_settings = SystemSettings.get_settings()
+    form = AIAssistantSettingsForm(request.POST, instance=sys_settings)
+    if form.is_valid():
+        form.save()
+        messages.success(request, 'تم حفظ إعدادات وحوكمة المساعد الذكي بنجاح.')
+    else:
+        messages.error(request, 'خطأ في حفظ إعدادات المساعد الذكي.')
     return redirect('settings_dashboard')
 
 

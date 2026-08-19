@@ -10,6 +10,7 @@ urlpatterns = [
     path('distribution/save/', views.save_distribution_settings_view, name='settings_distribution_save'),
     path('distribution/distribute-unassigned/', views.distribute_unassigned_leads_view, name='settings_distribute_unassigned'),
     path('whatsapp/save/', views.save_whatsapp_settings_view, name='settings_whatsapp_save'),
+    path('ai/save/', views.save_ai_settings_view, name='settings_ai_save'),
 
     # Stage CRUD
     path('stage/add/', views.save_stage_view, name='settings_stage_add'),

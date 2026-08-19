@@ -107,6 +107,23 @@ class SMSContractSettingsForm(forms.ModelForm):
         }
 
 
+class AIAssistantSettingsForm(forms.ModelForm):
+    class Meta:
+        model = SystemSettings
+        fields = [
+            'ai_assistant_enabled',
+            'ai_daily_limit_per_user',
+            'ai_rate_limit_per_minute',
+            'ai_allowed_roles',
+        ]
+        widgets = {
+            'ai_assistant_enabled': forms.CheckboxInput(attrs=CHK),
+            'ai_daily_limit_per_user': forms.NumberInput(attrs={**FC, 'placeholder': '50'}),
+            'ai_rate_limit_per_minute': forms.NumberInput(attrs={**FC, 'placeholder': '5'}),
+            'ai_allowed_roles': forms.TextInput(attrs={**FC, 'placeholder': 'admin,sales_manager,general_manager'}),
+        }
+
+
 class StageForm(forms.ModelForm):
     class Meta:
         model = Stage

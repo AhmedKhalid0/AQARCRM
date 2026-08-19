@@ -433,6 +433,12 @@
             </a>
         </li>
         <li class="nav-item">
+            <a class="nav-link" data-bs-toggle="pill" href="#tab-ai-governance">
+                <i class="bi bi-robot text-warning"></i>
+                <span>المساعد الذكي والحوكمة</span>
+            </a>
+        </li>
+        <li class="nav-item">
             <a class="nav-link" data-bs-toggle="pill" href="#tab-backup">
                 <i class="bi bi-cloud-arrow-down-fill text-dark"></i>
                 <span>النسخ الاحتياطي</span>
@@ -874,6 +880,92 @@
                 </div>
             </div>
             {% endif %}
+        </div>
+
+        <!-- 8. AI Assistant Governance & Safety Controls -->
+        <div class="tab-pane fade" id="tab-ai-governance">
+            <div class="card border-0 rounded-4 shadow-sm overflow-hidden mb-4">
+                <div class="card-header bg-white py-3 px-4 d-flex align-items-center justify-content-between border-bottom">
+                    <div class="d-flex align-items-center gap-3">
+                        <span class="p-2 rounded-3 bg-warning-subtle text-dark d-inline-flex align-items-center justify-content-center" style="width:40px;height:40px;">
+                            <i class="bi bi-robot fs-5 text-warning"></i>
+                        </span>
+                        <div>
+                            <h5 class="mb-0 fw-bold text-dark fs-6">حوكمة وضوابط المساعد التحليلي الذكي (AI Assistant Governance)</h5>
+                            <p class="text-muted small mb-0">إدارة صلاحيات الوصول، حدود الاستهلاك ومعدل الأسئلة، وصمامات الأمان ضد سوء الاستخدام</p>
+                        </div>
+                    </div>
+                </div>
+
+                <form method="POST" action="{% url 'settings_ai_save' %}">
+                    {% csrf_token %}
+                    <div class="card-body p-4">
+                        <div class="row g-4">
+                            <!-- Master Switch -->
+                            <div class="col-12">
+                                <div class="p-3 bg-light rounded-4 border d-flex align-items-center justify-content-between">
+                                    <div>
+                                        <h6 class="fw-bold text-dark mb-1">المفتاح الرئيسي للمساعد الذكي (Master Switch)</h6>
+                                        <p class="text-muted small mb-0">عند إيقاف هذا الخيار، يتم تعطيل المساعد الذكي وإيقاف نافذة الشات عن كافة المستخدمين فوراً.</p>
+                                    </div>
+                                    <div class="form-check form-switch fs-4 mb-0">
+                                        {{ ai_form.ai_assistant_enabled }}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Rate Limits & Quotas -->
+                            <div class="col-md-6">
+                                <div class="p-3 bg-light rounded-4 border h-100">
+                                    <h6 class="fw-bold text-dark mb-3"><i class="bi bi-speedometer2 text-primary me-2"></i>حدود الاستهلاك ومعدل الطلبات</h6>
+                                    
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-bold text-secondary">الحد الأقصى للأسئلة في الدقيقة لكل مستخدم (Rate Limit / min)</label>
+                                        {{ ai_form.ai_rate_limit_per_minute }}
+                                        <small class="text-muted d-block mt-1">لحماية السيرفر من الإغراق والضغط المتزامن (الافتراضي: 5 أسئلة/دقيقة).</small>
+                                    </div>
+
+                                    <div class="mb-0">
+                                        <label class="form-label small fw-bold text-secondary">الحد الأقصى للأسئلة اليومية لكل موظف (Daily Quota)</label>
+                                        {{ ai_form.ai_daily_limit_per_user }}
+                                        <small class="text-muted d-block mt-1">الرصيد المسموح به يومياً لكل مستخدم (0 تعني غير محدود، الافتراضي: 50 سؤال/يوم).</small>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Roles & Active Guardrails -->
+                            <div class="col-md-6">
+                                <div class="p-3 bg-light rounded-4 border h-100">
+                                    <h6 class="fw-bold text-dark mb-3"><i class="bi bi-shield-lock-fill text-success me-2"></i>صلاحيات الأدوار وصمامات الأمان النشطة</h6>
+                                    
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-bold text-secondary">الأدوار المصرح لها باستخدام الشات التحليلي</label>
+                                        {{ ai_form.ai_allowed_roles }}
+                                        <small class="text-muted d-block mt-1">أدخل مفاتيح الأدوار مفصولة بفواصل (مثال: admin,sales_manager,general_manager).</small>
+                                    </div>
+
+                                    <div class="p-2 bg-white rounded-3 border small text-muted">
+                                        <div class="fw-bold text-dark mb-1"><i class="bi bi-check-circle-fill text-success me-1"></i> صمامات الأمان الإجبارية المطبقة آلياً:</div>
+                                        <ul class="mb-0 ps-3">
+                                            <li>قراءة فقط (SELECT Only) وحظر تام لأوامر الحذف والتعديل.</li>
+                                            <li>حظر حقول كلمات المرور والرموز المشفرة وجداول النظام.</li>
+                                            <li>كشف ومنع محاولات كسر الحماية (Prompt Injection).</li>
+                                            <li>تقييد النتائج بحد أقصى 50 صف لحفظ سرعة النظام.</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card-footer bg-white border-top py-3 px-4 d-flex align-items-center justify-content-end">
+                        <button type="submit" class="btn btn-primary rounded-pill px-5 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-2">
+                            <i class="bi bi-check2-circle fs-5"></i>
+                            <span>حفظ ضوابط وحوكمة الذكاء الاصطناعي</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 </div>

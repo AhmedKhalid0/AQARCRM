@@ -12,9 +12,16 @@ from .models import AIChatSession, AIChatMessage
 from .services.ai_engine import AIAssistantEngine
 
 
+from .services.rate_limiter import check_ai_rate_limits
+from .services.sql_guardrail import check_prompt_injection
+
+
 @login_required
 def ai_chat_drawer_view(request):
     """Renders the AI chat drawer with active conversation and quick prompt chips."""
+    # Check authorization
+    is_allowed, auth_error = check_ai_rate_limits(request.user)
+
     session, _ = AIChatSession.objects.get_or_create(
         user=request.user,
         is_active=True,
@@ -34,6 +41,8 @@ def ai_chat_drawer_view(request):
         'session': session,
         'messages': messages,
         'quick_prompts': quick_prompts,
+        'is_allowed': is_allowed,
+        'auth_error': auth_error,
     }
     
     if request.headers.get('HX-Request'):
@@ -52,6 +61,32 @@ def ai_chat_send_message_view(request):
     if not question:
         return HttpResponse('<div class="alert alert-warning p-2 small m-2">يرجى كتابة سؤال أو اختيار أحد الاقتراحات السريعة.</div>')
 
+    # 1. Rate Limit & Governance Check
+    is_allowed, rate_error = check_ai_rate_limits(request.user)
+    if not is_allowed:
+        session, _ = AIChatSession.objects.get_or_create(user=request.user, is_active=True)
+        user_msg = AIChatMessage.objects.create(session=session, sender='user', content=question)
+        bot_msg = AIChatMessage.objects.create(
+            session=session,
+            sender='assistant',
+            content=f"⛔ **قيود الاستخدام:**\n{rate_error}",
+            is_error=True
+        )
+        return render(request, 'ai_assistant/_message_pair.html', {'user_msg': user_msg, 'msg': bot_msg, 'session': session})
+
+    # 2. Prompt Injection & Length Guardrail
+    is_safe_prompt, injection_error = check_prompt_injection(question)
+    if not is_safe_prompt:
+        session, _ = AIChatSession.objects.get_or_create(user=request.user, is_active=True)
+        user_msg = AIChatMessage.objects.create(session=session, sender='user', content=question)
+        bot_msg = AIChatMessage.objects.create(
+            session=session,
+            sender='assistant',
+            content=f"🛡️ **صمام الأمان:**\n{injection_error}",
+            is_error=True
+        )
+        return render(request, 'ai_assistant/_message_pair.html', {'user_msg': user_msg, 'msg': bot_msg, 'session': session})
+
     if session_id:
         session = get_object_or_404(AIChatSession, id=session_id, user=request.user)
     else:
@@ -61,18 +96,18 @@ def ai_chat_send_message_view(request):
             defaults={'title': question[:50]}
         )
 
-    # 1. Save user message
+    # 3. Save user message
     user_msg = AIChatMessage.objects.create(
         session=session,
         sender='user',
         content=question
     )
 
-    # 2. Process via AI Engine
+    # 4. Process via AI Engine
     engine = AIAssistantEngine()
     ai_result = engine.process_user_query(question)
 
-    # 3. Save assistant message
+    # 5. Save assistant message
     assistant_msg = AIChatMessage.objects.create(
         session=session,
         sender='assistant',

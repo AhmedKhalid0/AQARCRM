@@ -113,6 +113,27 @@ class SystemSettings(models.Model):
         verbose_name='رسالة تأكيد سداد قسط (SMS)'
     )
 
+    # ─── AI Assistant Governance & Safety Settings ───
+    ai_assistant_enabled = models.BooleanField(
+        default=True,
+        verbose_name='تفعيل المساعد التحليلي الذكي (AI Assistant)'
+    )
+    ai_daily_limit_per_user = models.PositiveIntegerField(
+        default=50,
+        verbose_name='الحد الأقصى للأسئلة اليومية لكل مستخدم',
+        help_text='0 تعني بدون حد أقصى'
+    )
+    ai_rate_limit_per_minute = models.PositiveIntegerField(
+        default=5,
+        verbose_name='الحد الأقصى للأسئلة في الدقيقة لكل مستخدم'
+    )
+    ai_allowed_roles = models.CharField(
+        max_length=255,
+        default='admin,sales_manager,general_manager',
+        verbose_name='الأدوار المسموح لها باستخدام الذكاء الاصطناعي',
+        help_text='قائمة الأدوار مفصولة بفواصل، مثل: admin,sales_manager,general_manager'
+    )
+
     class Meta:
         verbose_name = 'إعدادات النظام'
         verbose_name_plural = 'إعدادات النظام'
