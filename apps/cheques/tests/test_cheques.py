@@ -294,7 +294,7 @@ class TestChequesModule:
         assert resp.json()['success'] is True
 
     def test_cheque_batch_generate_view(self, client):
-        """اختبار صفحة توليد شيكات الأقساط من العقد (GET و POST)"""
+        """اختبار صفحة توليد شيكات الأقساط من العقد مع التحديد اليدوي للأقساط (GET و POST)"""
         client.force_login(self.user)
         url = reverse('cheque_batch_generate', args=[self.invoice.pk])
 
@@ -302,18 +302,50 @@ class TestChequesModule:
         resp = client.get(url)
         assert resp.status_code == 200
         content = resp.content.decode('utf-8')
-        assert 'توليد شيكات أقساط العقد آلياً' in content
+        assert 'توليد شيكات أقساط العقد' in content
         assert self.invoice.invoice_number in content
+        assert 'selected_installments' in content
 
-        # 2. POST Request
+        # 2. POST with specific 2 installments selected
+        inst_ids = [self.inst1.pk, self.inst2.pk]
         post_data = {
             'starting_number': '700101',
             'bank_name': 'بنك مصر',
             'branch': 'فرع الدقي',
             'drawer_name': self.lead.full_name,
-            'drawer_account_no': '1234567890'
+            'drawer_account_no': '1234567890',
+            'selected_installments': inst_ids
         }
         resp = client.post(url, data=post_data)
         assert resp.status_code == 302  # redirect to invoice_detail
+        
+        # Only 2 cheques created for inst1 and inst2
+        created_chqs = Cheque.objects.filter(invoice=self.invoice, bank_name='بنك مصر').order_by('cheque_number')
+        assert created_chqs.count() == 2
+        assert created_chqs[0].cheque_number == '700101'
+        assert created_chqs[0].installment == self.inst1
+        assert created_chqs[1].cheque_number == '700102'
+        assert created_chqs[1].installment == self.inst2
+
+        # 3. POST with remaining 3rd installment
+        post_data_remaining = {
+            'starting_number': '700103',
+            'bank_name': 'بنك مصر',
+            'branch': 'فرع الدقي',
+            'drawer_name': self.lead.full_name,
+            'drawer_account_no': '1234567890',
+            'selected_installments': [self.inst3.pk]
+        }
+        resp = client.post(url, data=post_data_remaining)
+        assert resp.status_code == 302
         assert Cheque.objects.filter(invoice=self.invoice, bank_name='بنك مصر').count() == 3
+
+        # 4. POST with no installments selected should return error
+        resp = client.post(url, data={
+            'starting_number': '800000',
+            'bank_name': 'CIB',
+        })
+        assert resp.status_code == 200
+        assert 'يرجى تحديد قسط واحد على الأقل' in resp.content.decode('utf-8')
+
 

@@ -363,7 +363,7 @@ def portfolio_print_view(request, pk):
 
 @login_required
 def cheque_batch_generate_view(request, invoice_pk):
-    """توليد دفتر شيكات متسلسل للأقساط من صفحة العقد"""
+    """توليد دفتر شيكات متسلسل للأقساط من صفحة العقد مع إمكانية التحديد اليدوي للأقساط"""
     invoice = get_object_or_404(Invoice.objects.select_related('lead'), pk=invoice_pk)
     unpaid_installments = invoice.installments.filter(
         status__in=['pending', 'partial', 'overdue']
@@ -373,7 +373,11 @@ def cheque_batch_generate_view(request, invoice_pk):
 
     if request.method == 'POST':
         form = ChequeBatchGenerateForm(request.POST)
-        if form.is_valid():
+        selected_installment_ids = request.POST.getlist('selected_installments')
+
+        if not selected_installment_ids:
+            messages.error(request, 'يرجى تحديد قسط واحد على الأقل لتوليد الشيك له.')
+        elif form.is_valid():
             created = ChequeBatchService.generate_cheques_from_invoice(
                 invoice=invoice,
                 starting_number=form.cleaned_data['starting_number'],
@@ -381,10 +385,14 @@ def cheque_batch_generate_view(request, invoice_pk):
                 branch=form.cleaned_data['branch'],
                 drawer_name=form.cleaned_data['drawer_name'],
                 drawer_account_no=form.cleaned_data['drawer_account_no'],
-                user=request.user
+                user=request.user,
+                installment_ids=selected_installment_ids
             )
-            messages.success(request, f'تم بنجاح توليد {len(created)} شيك وربطها بأقساط العقد.')
-            return redirect('invoice_detail', pk=invoice.pk)
+            if created:
+                messages.success(request, f'تم بنجاح توليد {len(created)} شيك وربطها بالأقساط المحددة.')
+                return redirect('invoice_detail', pk=invoice.pk)
+            else:
+                messages.warning(request, 'لم يتم توليد أي شيكات لأن الأقساط المحددة مرتبطة بشيكات بالفعل أو مسددة.')
     else:
         form = ChequeBatchGenerateForm(initial={
             'drawer_name': invoice.lead.full_name

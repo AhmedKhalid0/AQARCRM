@@ -13,16 +13,21 @@ class ChequeBatchService:
 
     @classmethod
     @transaction.atomic
-    def generate_cheques_from_invoice(cls, invoice, starting_number, bank_name, branch='', drawer_name='', drawer_account_no='', user=None):
+    def generate_cheques_from_invoice(cls, invoice, starting_number, bank_name, branch='', drawer_name='', drawer_account_no='', user=None, installment_ids=None):
         """
-        توليد شيكات لكافة الأقساط غير المدفوعة التي لا تملك شيكات مسبقة
+        توليد شيكات للأقساط المحددة أو كافة الأقساط غير المدفوعة التي لا تملك شيكات مسبقة
         """
         # Fetch unpaid installments without active cheque
-        installments = invoice.installments.filter(
+        installments_qs = invoice.installments.filter(
             status__in=['pending', 'partial', 'overdue']
         ).exclude(
             cheques__status__in=['in_safe', 'in_portfolio', 'collected']
-        ).order_by('installment_number', 'due_date')
+        )
+
+        if installment_ids is not None:
+            installments_qs = installments_qs.filter(pk__in=installment_ids)
+
+        installments = installments_qs.order_by('installment_number', 'due_date')
 
         if not installments.exists():
             return []
@@ -55,14 +60,14 @@ class ChequeBatchService:
                 due_date=inst.due_date,
                 status='in_safe',
                 created_by=user,
-                notes=f"تم التوليد التلقائي للقسط رقم {inst.installment_number} ({inst.label})"
+                notes=f"تم التوليد للقسط رقم {inst.installment_number} ({inst.label})"
             )
 
             ChequeActionLog.objects.create(
                 cheque=cheque,
                 action='created',
                 performed_by=user,
-                notes=f"تم توليد الشيك آلياً وربطه بالقسط رقم {inst.installment_number}"
+                notes=f"تم توليد الشيك وربطه بالقسط رقم {inst.installment_number}"
             )
             created_cheques.append(cheque)
 
