@@ -299,3 +299,38 @@ def backup_delete_view(request, filename):
     else:
         messages.error(request, 'لم يتم العثور على الملف.')
     return redirect('settings_dashboard')
+
+
+# ─── PWA (Progressive Web App) Views ──────────────────────────────────────────
+
+def manifest_view(request):
+    """Serve PWA Web App Manifest."""
+    import os
+    from django.conf import settings
+    manifest_path = os.path.join(settings.BASE_DIR, 'static', 'manifest.json')
+    if os.path.exists(manifest_path):
+        with open(manifest_path, 'r', encoding='utf-8') as f:
+            content = f.read()
+        return HttpResponse(content, content_type='application/manifest+json; charset=utf-8')
+    return JsonResponse({'name': 'AQAR CRM', 'short_name': 'AQAR CRM'})
+
+
+def service_worker_view(request):
+    """Serve PWA Service Worker with root scope permission."""
+    import os
+    from django.conf import settings
+    sw_path = os.path.join(settings.BASE_DIR, 'static', 'sw.js')
+    if os.path.exists(sw_path):
+        with open(sw_path, 'r', encoding='utf-8') as f:
+            content = f.read()
+        response = HttpResponse(content, content_type='application/javascript; charset=utf-8')
+        response['Service-Worker-Allowed'] = '/'
+        response['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        return response
+    return HttpResponse('// SW not found', content_type='application/javascript')
+
+
+def offline_view(request):
+    """Serve PWA Offline fallback page."""
+    return render(request, 'offline.html')
+

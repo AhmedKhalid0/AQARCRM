@@ -22,6 +22,17 @@
     <link rel="stylesheet" href="{% static 'css/main.css' %}">
     <link rel="stylesheet" href="{% static 'css/components.css' %}">
 
+    <!-- PWA Web App Manifest & Mobile Meta Tags -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#1e40af">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="عقار CRM">
+    <link rel="apple-touch-icon" href="{% static 'icons/apple-touch-icon.png' %}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{% static 'icons/favicon-32x32.png' %}">
+    <link rel="icon" type="image/png" sizes="16x16" href="{% static 'icons/favicon-16x16.png' %}">
+
     <!-- TomSelect — Searchable Dropdowns -->
     <link href="https://cdn.jsdelivr.net/npm/tom-select@2.4.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
     <style>
@@ -371,14 +382,20 @@
                     </div>
                 </div>
 
+                <!-- PWA Install App Button -->
+                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 d-none pwa-install-btn shadow-sm" onclick="installPWA()" title="تثبيت تطبيق عقار CRM على هاتفك">
+                    <i class="bi bi-phone me-1"></i> <span class="d-none d-sm-inline">تثبيت التطبيق</span>
+                </button>
+
                 <!-- User Menu -->
                 <div class="dropdown">
                     <button class="top-navbar__user-btn dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
                         <span class="top-navbar__user-avatar">{{ request.user.first_name|first }}</span>
                         <span class="d-none d-md-inline">{{ request.user.get_full_name }}</span>
                     </button>
-                    <ul class="dropdown-menu dropdown-menu-end">
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 rounded-4">
                         <li><a class="dropdown-item" href="#"><i class="bi bi-person me-2"></i>الملف الشخصي</a></li>
+                        <li><a class="dropdown-item d-none pwa-install-btn text-primary fw-medium" href="javascript:void(0)" onclick="installPWA()"><i class="bi bi-download me-2"></i>تثبيت التطبيق على الهاتف</a></li>
                         <li><hr class="dropdown-divider"></li>
                         <li><a class="dropdown-item text-danger" href="{% url 'logout' %}"><i class="bi bi-box-arrow-right me-2"></i>تسجيل الخروج</a></li>
                     </ul>
@@ -598,6 +615,9 @@
 
     <!-- Global Reusable Lead Picker Component -->
     <script src="{% static 'js/lead_picker.js' %}"></script>
+
+    <!-- PWA Service Worker & Controller -->
+    <script src="{% static 'js/pwa.js' %}"></script>
 
     {% block extra_js %}{% endblock %}
 </body>

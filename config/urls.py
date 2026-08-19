@@ -6,8 +6,14 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from apps.leads.views import check_phone_api
+from apps.settings_app.views import manifest_view, service_worker_view, offline_view
 
 urlpatterns = [
+    # PWA Endpoints (Served at Root Scope)
+    path('manifest.json', manifest_view, name='pwa_manifest'),
+    path('sw.js', service_worker_view, name='pwa_sw'),
+    path('offline/', offline_view, name='pwa_offline'),
+
     # Django Admin
     path('admin/', admin.site.urls),
 
