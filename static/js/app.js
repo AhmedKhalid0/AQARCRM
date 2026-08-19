@@ -3,23 +3,49 @@
  */
 document.addEventListener('DOMContentLoaded', function() {
 
-    // Sidebar Toggle
+    // Sidebar Toggle & Mobile Backdrop
     const sidebarToggle = document.getElementById('sidebarToggle');
     const sidebar = document.getElementById('sidebar');
+    let backdrop = document.querySelector('.sidebar-backdrop');
+    if (!backdrop) {
+        backdrop = document.createElement('div');
+        backdrop.className = 'sidebar-backdrop';
+        document.body.appendChild(backdrop);
+    }
+
+    function toggleSidebar(open) {
+        if (!sidebar) return;
+        if (open === undefined) {
+            sidebar.classList.toggle('show');
+        } else if (open) {
+            sidebar.classList.add('show');
+        } else {
+            sidebar.classList.remove('show');
+        }
+        if (sidebar.classList.contains('show')) {
+            backdrop.classList.add('show');
+        } else {
+            backdrop.classList.remove('show');
+        }
+    }
 
     if (sidebarToggle && sidebar) {
-        sidebarToggle.addEventListener('click', () => {
-            sidebar.classList.toggle('show');
+        sidebarToggle.addEventListener('click', (e) => {
+            e.stopPropagation();
+            toggleSidebar();
         });
 
-        // Close sidebar on outside click (mobile)
-        document.addEventListener('click', (e) => {
-            if (window.innerWidth < 992 &&
-                sidebar.classList.contains('show') &&
-                !sidebar.contains(e.target) &&
-                !sidebarToggle.contains(e.target)) {
-                sidebar.classList.remove('show');
-            }
+        backdrop.addEventListener('click', () => {
+            toggleSidebar(false);
+        });
+
+        // Close sidebar on navigation click (mobile)
+        sidebar.querySelectorAll('.sidebar__link, .sidebar__sublink').forEach(link => {
+            link.addEventListener('click', () => {
+                if (window.innerWidth < 992) {
+                    toggleSidebar(false);
+                }
+            });
         });
     }
 

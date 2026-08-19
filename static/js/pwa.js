@@ -85,7 +85,7 @@
     }
   };
 
-  // 5. TOGGLE INSTALL BUTTONS IN UI
+  // 5. TOGGLE INSTALL BUTTONS & SHOW SMART PROMPT IN UI
   function toggleInstallButtons(show) {
     const installElements = document.querySelectorAll('.pwa-install-btn, #pwaInstallBanner');
     installElements.forEach(el => {
@@ -95,7 +95,58 @@
         el.classList.add('d-none');
       }
     });
+
+    if (show) {
+      setTimeout(showFloatingBanner, 1500);
+    } else {
+      const banner = document.getElementById('pwaFloatingBanner');
+      if (banner) banner.remove();
+    }
   }
+
+  // 6. SHOW / HIDE SMART FLOATING PROMPT BANNER
+  function showFloatingBanner() {
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    if (isStandalone) return;
+
+    if (sessionStorage.getItem('pwa_banner_dismissed') === '1') return;
+
+    let banner = document.getElementById('pwaFloatingBanner');
+    if (!banner) {
+      const bannerHtml = `
+        <div id="pwaFloatingBanner" class="pwa-floating-banner" dir="rtl">
+          <div class="pwa-floating-banner__content">
+            <div class="pwa-floating-banner__icon">
+              <img src="/static/icons/icon-96x96.png" alt="AQAR CRM">
+            </div>
+            <div class="pwa-floating-banner__info">
+              <strong class="pwa-floating-banner__title">تطبيق عقار CRM</strong>
+              <span class="pwa-floating-banner__desc">ثبّت التطبيق لتجربة أسرع بدون متصفح</span>
+            </div>
+          </div>
+          <div class="pwa-floating-banner__actions">
+            <button type="button" class="btn-install" onclick="installPWA()">
+              <i class="bi bi-download me-1"></i> تثبيت
+            </button>
+            <button type="button" class="btn-close-pwa" onclick="dismissPWABanner()" title="إغلاق">
+              <i class="bi bi-x-lg"></i>
+            </button>
+          </div>
+        </div>`;
+      document.body.insertAdjacentHTML('beforeend', bannerHtml);
+    }
+  }
+
+  window.dismissPWABanner = function() {
+    const banner = document.getElementById('pwaFloatingBanner');
+    if (banner) {
+      banner.style.transition = 'all 0.3s ease';
+      banner.style.opacity = '0';
+      banner.style.transform = 'translateY(40px)';
+      setTimeout(() => banner.remove(), 300);
+    }
+    sessionStorage.setItem('pwa_banner_dismissed', '1');
+  };
 
   // 6. NETWORK STATUS MONITORING
   window.addEventListener('offline', function() {
@@ -203,11 +254,10 @@
     return document.getElementById('pwaIosModal');
   }
 
-  // Initial check on load for iOS
+  // Initial check on load for all browsers / devices
   document.addEventListener('DOMContentLoaded', function() {
-    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-    if (isIOS && !isStandalone) {
+    if (!isStandalone) {
       toggleInstallButtons(true);
     }
   });

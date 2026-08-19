@@ -65,6 +65,9 @@
                 <span class="sidebar__brand-text">{{ sys_company_name|default:"عقاري" }}</span>
             </div>
             <span class="sidebar__brand-badge">CRM</span>
+            <button type="button" class="btn btn-sm btn-link text-white-50 p-0 ms-auto d-lg-none" onclick="document.getElementById('sidebar')?.classList.remove('show'); document.querySelector('.sidebar-backdrop')?.classList.remove('show');" title="إغلاق القائمة">
+                <i class="bi bi-x-lg fs-5"></i>
+            </button>
         </div>
 
         <nav class="sidebar__nav">
