@@ -130,7 +130,10 @@
             <table class="table table-hover align-middle mb-0" style="border-collapse: separate; border-spacing: 0; font-family: 'Cairo', sans-serif;">
                 <thead class="bg-light text-secondary" style="font-size: 0.95rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">
                     <tr>
-                        <th class="py-3 px-4 border-0" style="border-top-right-radius: 8px; color: var(--neutral-700);">العميل</th>
+                        <th class="py-3 px-3 text-center border-0" style="width: 40px; border-top-right-radius: 8px;">
+                            <input type="checkbox" id="selectAllLeads" class="form-check-input" title="تحديد الكل">
+                        </th>
+                        <th class="py-3 border-0" style="color: var(--neutral-700);">العميل</th>
                         <th class="py-3 border-0" style="color: var(--neutral-700);">الجدية والتقييم</th>
                         <th class="py-3 border-0" style="color: var(--neutral-700);">الهاتف</th>
                         <th class="py-3 border-0" style="color: var(--neutral-700);">المرحلة</th>
@@ -143,7 +146,10 @@
                 <tbody>
                     {% for lead in leads %}
                     <tr id="lead-row-{{ lead.pk }}">
-                        <td class="px-4">
+                        <td class="px-3 text-center">
+                            <input type="checkbox" class="form-check-input lead-select-checkbox" data-lead-id="{{ lead.pk }}" data-lead-name="{{ lead.full_name }}" data-lead-phone="{{ lead.phone }}">
+                        </td>
+                        <td class="px-2">
                             <div class="d-flex align-items-center gap-2">
                                 <a href="{% url 'lead_detail' lead.pk %}" class="fw-bold text-decoration-none" style="color:var(--primary-700); font-size: 1.1rem;">{{ lead.full_name }}</a>
                                 {% if is_stale_filter %}
@@ -253,6 +259,81 @@
 </div>
 {% include 'components/_pagination.html' %}
 
+<!-- Floating Bulk Actions Bar -->
+<div id="bulkActionsBar" class="position-fixed bottom-0 start-50 translate-middle-x mb-4 p-3 bg-white rounded-pill shadow-lg border d-none align-items-center gap-3 z-3" style="min-width: 340px; transition: all 0.3s ease;">
+    <div class="d-flex align-items-center gap-2 ps-2">
+        <span class="badge bg-primary rounded-pill px-3 py-2 fs-6" id="selectedLeadsCount">0</span>
+        <span class="fw-bold text-dark">عميل محدد</span>
+    </div>
+    <div class="vr"></div>
+    <button type="button" class="btn btn-primary rounded-pill px-4 fw-bold shadow-sm" id="btnOpenBulkSmsModal">
+        <i class="bi bi-chat-left-text-fill me-1"></i> إرسال رسائل SMS للمحددين
+    </button>
+    <button type="button" class="btn btn-light rounded-circle p-2" id="btnClearSelection" title="إلغاء التحديد">
+        <i class="bi bi-x-lg"></i>
+    </button>
+</div>
+
+<!-- Bulk SMS Modal -->
+<div class="modal fade" id="bulkSmsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header border-0 pb-0">
+                <div>
+                    <h5 class="modal-title fw-bold text-dark"><i class="bi bi-send-fill text-primary me-2"></i>إرسال رسائل SMS للعملاء المحددين</h5>
+                    <p class="text-muted small mb-0">سيتم إرسال رسالة نصية مخصصة لكل عميل من الـ <strong id="modalSelectedCount" class="text-primary">0</strong> عملاء المحددين.</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="mb-3">
+                    <label class="form-label fw-bold small text-muted">اختيار قالب رسالة جاهز (اختياري)</label>
+                    <select id="modalTemplateSelect" class="form-select rounded-3">
+                        <option value="">-- كتابة نص مخصص (بدون قالب) --</option>
+                        {% for tmpl in sms_templates %}
+                        <option value="{{ tmpl.id }}">{{ tmpl.title }} ({{ tmpl.get_category_display }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Placeholders Helper -->
+                <div class="mb-3">
+                    <label class="form-label fw-bold small text-muted d-block mb-1">المتغيرات المخصصة لكل عميل (انقر للإدراج):</label>
+                    <div class="d-flex flex-wrap gap-1">
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill modal-tag-btn" data-tag="{full_name}">{full_name} (اسم العميل)</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill modal-tag-btn" data-tag="{company_name}">{company_name} (الشركة)</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill modal-tag-btn" data-tag="{assigned_agent}">{assigned_agent} (المندوب)</button>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold small text-muted">نص الرسالة</label>
+                    <textarea id="modalMessageBody" class="form-control rounded-3" rows="4" placeholder="اكتب نص الرسالة هنا..."></textarea>
+                </div>
+
+                <!-- Character & Parts Counter -->
+                <div class="p-3 bg-light rounded-3 border d-flex justify-content-between align-items-center text-muted small mb-3">
+                    <div>
+                        الحروف: <strong id="modalCharCount" class="text-dark">0</strong> |
+                        الترميز: <span id="modalEncoding" class="badge bg-secondary rounded-pill">GSM-7</span> |
+                        الأجزاء: <strong id="modalPartsCount" class="text-primary">1</strong>
+                    </div>
+                    <div>المتبقي بالجزء: <strong id="modalCharsLeft" class="text-dark">160</strong></div>
+                </div>
+
+                <div id="modalSmsResultAlert" class="alert d-none rounded-3 py-2 small mb-0"></div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-light rounded-pill px-3" data-bs-dismiss="modal">إلغاء</button>
+                <button type="button" id="btnExecuteBulkSms" class="btn btn-primary rounded-pill px-4 fw-bold shadow-sm">
+                    <span id="bulkSmsSpinner" class="spinner-border spinner-border-sm me-1 d-none"></span>
+                    <i class="bi bi-send-fill me-1" id="bulkSmsIcon"></i> إرسال الآن لجميع المحددين
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Loss Reason Modal -->
 <div class="modal fade" id="lossReasonModal" tabindex="-1">
     <div class="modal-dialog modal-sm">
@@ -338,6 +419,221 @@
                     // Reset defaultSelected
                     Array.from(selectEl.options).forEach(o => o.defaultSelected = o.selected);
                 }
+            });
+        }
+
+        // ==========================================
+        // Bulk SMS & Selection Management
+        // ==========================================
+        const selectAllCheckbox = document.getElementById('selectAllLeads');
+        const leadCheckboxes = document.querySelectorAll('.lead-select-checkbox');
+        const bulkActionsBar = document.getElementById('bulkActionsBar');
+        const selectedLeadsCount = document.getElementById('selectedLeadsCount');
+        const btnClearSelection = document.getElementById('btnClearSelection');
+        const btnOpenBulkSmsModal = document.getElementById('btnOpenBulkSmsModal');
+        const bulkSmsModalEl = document.getElementById('bulkSmsModal');
+        const bulkSmsModal = new bootstrap.Modal(bulkSmsModalEl);
+        const modalSelectedCount = document.getElementById('modalSelectedCount');
+        const modalTemplateSelect = document.getElementById('modalTemplateSelect');
+        const modalMessageBody = document.getElementById('modalMessageBody');
+        const modalCharCount = document.getElementById('modalCharCount');
+        const modalEncoding = document.getElementById('modalEncoding');
+        const modalPartsCount = document.getElementById('modalPartsCount');
+        const modalCharsLeft = document.getElementById('modalCharsLeft');
+        const btnExecuteBulkSms = document.getElementById('btnExecuteBulkSms');
+        const bulkSmsSpinner = document.getElementById('bulkSmsSpinner');
+        const bulkSmsIcon = document.getElementById('bulkSmsIcon');
+        const modalSmsResultAlert = document.getElementById('modalSmsResultAlert');
+
+        const templatesDict = {
+            {% for tmpl in sms_templates %}
+            "{{ tmpl.id }}": `{{ tmpl.message_body|escapejs }}`,
+            {% endfor %}
+        };
+
+        function getSelectedLeadIds() {
+            const ids = [];
+            document.querySelectorAll('.lead-select-checkbox:checked').forEach(cb => {
+                ids.push(cb.dataset.leadId);
+            });
+            return ids;
+        }
+
+        function updateBulkBar() {
+            const selected = getSelectedLeadIds();
+            const count = selected.length;
+            selectedLeadsCount.textContent = count;
+            if (count > 0) {
+                bulkActionsBar.classList.remove('d-none');
+                bulkActionsBar.classList.add('d-flex');
+            } else {
+                bulkActionsBar.classList.remove('d-flex');
+                bulkActionsBar.classList.add('d-none');
+            }
+        }
+
+        if (selectAllCheckbox) {
+            selectAllCheckbox.addEventListener('change', function() {
+                leadCheckboxes.forEach(cb => {
+                    cb.checked = selectAllCheckbox.checked;
+                });
+                updateBulkBar();
+            });
+        }
+
+        leadCheckboxes.forEach(cb => {
+            cb.addEventListener('change', function() {
+                if (!this.checked && selectAllCheckbox) {
+                    selectAllCheckbox.checked = false;
+                }
+                updateBulkBar();
+            });
+        });
+
+        if (btnClearSelection) {
+            btnClearSelection.addEventListener('click', function() {
+                leadCheckboxes.forEach(cb => cb.checked = false);
+                if (selectAllCheckbox) selectAllCheckbox.checked = false;
+                updateBulkBar();
+            });
+        }
+
+        if (btnOpenBulkSmsModal) {
+            btnOpenBulkSmsModal.addEventListener('click', function() {
+                const selected = getSelectedLeadIds();
+                if (selected.length === 0) {
+                    alert('يرجى تحديد عميل واحد على الأقل.');
+                    return;
+                }
+                modalSelectedCount.textContent = selected.length;
+                modalSmsResultAlert.classList.add('d-none');
+                btnExecuteBulkSms.disabled = false;
+                bulkSmsModal.show();
+            });
+        }
+
+        if (modalTemplateSelect) {
+            modalTemplateSelect.addEventListener('change', function() {
+                if (this.value && templatesDict[this.value]) {
+                    modalMessageBody.value = templatesDict[this.value];
+                    updateModalAnalysis();
+                }
+            });
+        }
+
+        document.querySelectorAll('.modal-tag-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const tag = this.dataset.tag;
+                const start = modalMessageBody.selectionStart;
+                const end = modalMessageBody.selectionEnd;
+                const val = modalMessageBody.value;
+                modalMessageBody.value = val.substring(0, start) + tag + val.substring(end);
+                modalMessageBody.focus();
+                modalMessageBody.selectionStart = modalMessageBody.selectionEnd = start + tag.length;
+                updateModalAnalysis();
+            });
+        });
+
+        function updateModalAnalysis() {
+            const text = modalMessageBody.value;
+            const length = text.length;
+            const isArabic = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(text);
+            let parts = 0;
+            let remaining = 0;
+
+            if (isArabic) {
+                modalEncoding.textContent = 'عربي (UCS-2)';
+                modalEncoding.className = 'badge bg-primary rounded-pill';
+                if (length <= 70) {
+                    parts = length > 0 ? 1 : 0;
+                    remaining = 70 - length;
+                } else {
+                    parts = Math.ceil(length / 67);
+                    remaining = (parts * 67) - length;
+                }
+            } else {
+                modalEncoding.textContent = 'GSM-7 (English)';
+                modalEncoding.className = 'badge bg-secondary rounded-pill';
+                if (length <= 160) {
+                    parts = length > 0 ? 1 : 0;
+                    remaining = 160 - length;
+                } else {
+                    parts = Math.ceil(length / 153);
+                    remaining = (parts * 153) - length;
+                }
+            }
+
+            modalCharCount.textContent = length;
+            modalPartsCount.textContent = Math.max(1, parts);
+            modalCharsLeft.textContent = remaining;
+        }
+
+        if (modalMessageBody) {
+            modalMessageBody.addEventListener('input', updateModalAnalysis);
+        }
+
+        if (btnExecuteBulkSms) {
+            btnExecuteBulkSms.addEventListener('click', function() {
+                const leadIds = getSelectedLeadIds();
+                const bodyText = modalMessageBody.value.trim();
+                const templateId = modalTemplateSelect ? modalTemplateSelect.value : '';
+
+                if (leadIds.length === 0) {
+                    alert('لم يتم تحديد أي عملاء');
+                    return;
+                }
+                if (!bodyText && !templateId) {
+                    alert('يرجى كتابة نص الرسالة أو اختيار قالب');
+                    return;
+                }
+
+                btnExecuteBulkSms.disabled = true;
+                bulkSmsSpinner.classList.remove('d-none');
+                bulkSmsIcon.classList.add('d-none');
+                modalSmsResultAlert.classList.add('d-none');
+
+                fetch("{% url 'sms_bulk_send_leads_ajax' %}", {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': csrfToken,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        lead_ids: leadIds,
+                        message_body: bodyText,
+                        template_id: templateId
+                    })
+                })
+                .then(res => res.json())
+                .then(data => {
+                    btnExecuteBulkSms.disabled = false;
+                    bulkSmsSpinner.classList.add('d-none');
+                    bulkSmsIcon.classList.remove('d-none');
+                    modalSmsResultAlert.classList.remove('d-none', 'alert-success', 'alert-danger');
+
+                    if (data.ok) {
+                        modalSmsResultAlert.classList.add('alert-success');
+                        modalSmsResultAlert.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> ${data.msg}`;
+                        setTimeout(() => {
+                            bulkSmsModal.hide();
+                            // clear selection
+                            leadCheckboxes.forEach(cb => cb.checked = false);
+                            if (selectAllCheckbox) selectAllCheckbox.checked = false;
+                            updateBulkBar();
+                        }, 2000);
+                    } else {
+                        modalSmsResultAlert.classList.add('alert-danger');
+                        modalSmsResultAlert.innerHTML = `<i class="bi bi-exclamation-triangle-fill me-1"></i> ${data.error || 'فشل إرسال الرسائل'}`;
+                    }
+                })
+                .catch(err => {
+                    btnExecuteBulkSms.disabled = false;
+                    bulkSmsSpinner.classList.add('d-none');
+                    bulkSmsIcon.classList.remove('d-none');
+                    modalSmsResultAlert.classList.remove('d-none', 'alert-success');
+                    modalSmsResultAlert.classList.add('alert-danger');
+                    modalSmsResultAlert.innerHTML = 'حدث خطأ في الاتصال بالخادم أثناء الإرسال.';
+                });
             });
         }
     });

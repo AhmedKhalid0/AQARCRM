@@ -15,6 +15,8 @@ from .forms import LeadForm, LeadQuickForm
 from apps.pipeline.models import Stage, LeadStageHistory
 from apps.accounts.permissions import has_role
 from apps.activities.models import Activity
+from apps.sms.models import SMSTemplate
+from django.conf import settings
 
 
 def _get_lead_queryset(user):
@@ -124,6 +126,7 @@ def lead_list_view(request):
         'inquiry_count': inquiry_count,
         'agents': agents,
         'is_manager': is_manager,
+        'sms_templates': SMSTemplate.objects.filter(is_active=True),
     }
     return render(request, 'leads/lead_list.html', context)
 

@@ -1,0 +1,232 @@
+{% extends 'base.html' %}
+{% block title %}إعدادات بوابة الرسائل النصية SMS{% endblock %}
+{% block breadcrumb %}
+<a href="{% url 'sms_dashboard' %}" class="text-decoration-none text-muted">بوابة الرسائل</a> / <span>إعدادات المزود</span>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4" style="max-width: 960px;">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-1 text-dark"><i class="bi bi-gear-fill text-dark me-2"></i>إعدادات بوابات الرسائل القصيرة (SMS Providers)</h2>
+            <p class="text-muted small mb-0">تهيئة وتفعيل مزود الرسائل (Twilio, VictoryLink, Mock Simulator, أو Generic REST Gateway).</p>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-warning rounded-pill px-3 fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#testSmsModal">
+                <i class="bi bi-lightning-charge-fill me-1"></i> اختبار البوابة
+            </button>
+            <a href="{% url 'sms_dashboard' %}" class="btn btn-light rounded-pill px-3 fw-medium">
+                <i class="bi bi-arrow-right me-1"></i> لوحة الرسائل
+            </a>
+        </div>
+    </div>
+
+    <!-- Form Card -->
+    <div class="card border-0 shadow-sm rounded-4 bg-white">
+        <div class="card-body p-4 p-md-5">
+            <form method="post">
+                {% csrf_token %}
+                <div class="row g-4">
+                    <!-- Provider Selection -->
+                    <div class="col-12 col-md-6">
+                        <label class="form-label fw-bold small text-muted">مزود خدمة الرسائل النشط</label>
+                        {{ form.provider }}
+                        <div class="form-text small">يمكنك التبديل لوضع المحاكاة (Mock) في أي وقت لتجربة النظام مجاناً.</div>
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <label class="form-label fw-bold small text-muted">اسم الراسل (Sender ID)</label>
+                        {{ form.sender_id }}
+                        <div class="form-text small">اسم الشركة المعتمد الذي يظهر للمستلم (مثال: AQAR CRM).</div>
+                    </div>
+
+                    <div class="col-12">
+                        <div class="form-check form-switch p-3 bg-light rounded-3 border">
+                            {{ form.is_active }}
+                            <label class="form-check-label fw-bold text-dark ms-2" for="{{ form.is_active.id_for_label }}">تفعيل خدمة الرسائل في النظام</label>
+                        </div>
+                    </div>
+
+                    <!-- Twilio / API Credentials Section -->
+                    <div class="col-12" id="twilioFieldsSection">
+                        <h6 class="fw-bold text-dark border-bottom pb-2 mb-3"><i class="bi bi-key-fill text-primary me-2"></i>بيانات الاعتماد والمفاتيح (Credentials)</h6>
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-bold small text-muted">Account SID / Username</label>
+                                {{ form.account_sid }}
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-bold small text-muted">Auth Token / Password</label>
+                                {{ form.auth_token }}
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-bold small text-muted">API Key (اختياري)</label>
+                                {{ form.api_key }}
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-bold small text-muted">API Secret (اختياري)</label>
+                                {{ form.api_secret }}
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-bold small text-muted">From Number (رقم الراسل الدولي لـ Twilio)</label>
+                                {{ form.from_number }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Generic HTTP REST Gateway Section -->
+                    <div class="col-12 d-none" id="genericHttpFieldsSection">
+                        <h6 class="fw-bold text-dark border-bottom pb-2 mb-3"><i class="bi bi-hdd-network-fill text-success me-2"></i>إعدادات البوابة المخصصة (Generic HTTP Gateway)</h6>
+                        <div class="row g-3">
+                            <div class="col-12 col-md-8">
+                                <label class="form-label fw-bold small text-muted">رابط الـ API (Endpoint URL)</label>
+                                {{ form.custom_api_url }}
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label fw-bold small text-muted">طريقة الطلب (HTTP Method)</label>
+                                {{ form.custom_http_method }}
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-bold small text-muted">رؤوس الطلب (Headers JSON)</label>
+                                {{ form.custom_headers_json }}
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-bold small text-muted">قالب البيانات (Payload Template)</label>
+                                {{ form.custom_payload_template }}
+                                <div class="form-text small">المتغيرات المدعومة: {to}, {text}, {sender}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Test Recipient -->
+                    <div class="col-12">
+                        <h6 class="fw-bold text-dark border-bottom pb-2 mb-3"><i class="bi bi-phone-fill text-warning me-2"></i>رقم هاتف الفحص والتجربة الافتراضي</h6>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label fw-bold small text-muted">رقم هاتف التجربة</label>
+                            {{ form.test_recipient }}
+                        </div>
+                    </div>
+
+                    <div class="col-12 pt-3 border-top d-flex gap-2">
+                        <button type="submit" class="btn btn-primary rounded-pill px-5 fw-bold shadow-sm">
+                            <i class="bi bi-check-lg me-1"></i> حفظ الإعدادات
+                        </button>
+                        <a href="{% url 'sms_dashboard' %}" class="btn btn-light rounded-pill px-4">إلغاء</a>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Test SMS Modal -->
+<div class="modal fade" id="testSmsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold"><i class="bi bi-lightning-charge-fill text-warning me-2"></i>اختبار اتصال بوابة SMS</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="text-muted small mb-3">سيتم إرسال رسالة نصية تجريبية للتحقق من الاتصال بمزود الخدمة الحالي (<strong>{{ config.get_provider_display }}</strong>).</p>
+                <div class="mb-3">
+                    <label class="form-label fw-bold small text-muted">رقم هاتف التجربة</label>
+                    <input type="text" id="testPhoneInputModal" class="form-control rounded-3 font-monospace" dir="ltr" value="{{ config.test_recipient|default:'01000000000' }}" placeholder="010xxxxxxxx">
+                </div>
+                <div id="testResultAlertModal" class="alert d-none rounded-3 py-2 small mb-0"></div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-light rounded-pill px-3" data-bs-dismiss="modal">إلغاء</button>
+                <button type="button" id="btnRunTestModal" class="btn btn-warning rounded-pill px-4 fw-bold shadow-sm">
+                    <span id="btnRunTestModalSpinner" class="spinner-border spinner-border-sm me-1 d-none"></span>
+                    <i class="bi bi-send-fill me-1" id="btnRunTestModalIcon"></i> إرسال التجربة
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const providerSelect = document.getElementById('id_provider');
+    const twilioSection = document.getElementById('twilioFieldsSection');
+    const genericSection = document.getElementById('genericHttpFieldsSection');
+
+    function handleProviderChange() {
+        const val = providerSelect.value;
+        if (val === 'generic_http') {
+            genericSection.classList.remove('d-none');
+            twilioSection.classList.add('d-none');
+        } else if (val === 'mock') {
+            genericSection.classList.add('d-none');
+            twilioSection.classList.add('d-none');
+        } else {
+            genericSection.classList.add('d-none');
+            twilioSection.classList.remove('d-none');
+        }
+    }
+
+    if (providerSelect) {
+        providerSelect.addEventListener('change', handleProviderChange);
+        handleProviderChange();
+    }
+
+    // Modal Test SMS Action
+    const btnRunTest = document.getElementById('btnRunTestModal');
+    const testPhoneInput = document.getElementById('testPhoneInputModal');
+    const testResultAlert = document.getElementById('testResultAlertModal');
+    const spinner = document.getElementById('btnRunTestModalSpinner');
+    const icon = document.getElementById('btnRunTestModalIcon');
+
+    if (btnRunTest) {
+        btnRunTest.addEventListener('click', function() {
+            const phone = testPhoneInput.value.trim();
+            if (!phone) {
+                alert('يرجى كتابة رقم الهاتف');
+                return;
+            }
+
+            btnRunTest.disabled = true;
+            spinner.classList.remove('d-none');
+            icon.classList.add('d-none');
+            testResultAlert.classList.add('d-none');
+
+            fetch("{% url 'sms_test_connection_ajax' %}", {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}',
+                    'Content-Type': 'application/x-www-form-urlencoded'
+                },
+                body: new URLSearchParams({ test_phone: phone })
+            })
+            .then(res => res.json())
+            .then(data => {
+                btnRunTest.disabled = false;
+                spinner.classList.add('d-none');
+                icon.classList.remove('d-none');
+                testResultAlert.classList.remove('d-none', 'alert-success', 'alert-danger');
+
+                if (data.ok) {
+                    testResultAlert.classList.add('alert-success');
+                    testResultAlert.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> ' + data.msg;
+                } else {
+                    testResultAlert.classList.add('alert-danger');
+                    testResultAlert.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i> ' + (data.error || 'فشل إرسال الرسالة');
+                }
+            })
+            .catch(err => {
+                btnRunTest.disabled = false;
+                spinner.classList.add('d-none');
+                icon.classList.remove('d-none');
+                testResultAlert.classList.remove('d-none', 'alert-success');
+                testResultAlert.classList.add('alert-danger');
+                testResultAlert.innerHTML = 'حدث خطأ في الاتصال بالخادم.';
+            });
+        });
+    }
+});
+</script>
+{% endblock %}

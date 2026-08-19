@@ -1,0 +1,341 @@
+{% extends 'base.html' %}
+{% block title %}إرسال رسائل SMS جماعية وفردية{% endblock %}
+{% block breadcrumb %}
+<a href="{% url 'sms_dashboard' %}" class="text-decoration-none text-muted">بوابة الرسائل</a> / <span>إرسال رسائل SMS</span>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-1 text-dark"><i class="bi bi-send-fill text-primary me-2"></i>إرسال رسائل SMS (حملة مخصصة)</h2>
+            <p class="text-muted small mb-0">إرسال رسائل نصية مخصصة للعملاء مع دعم المتغيرات الديناميكية مثل اسم العميل والمشروع.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'sms_templates_list' %}" class="btn btn-outline-secondary rounded-pill px-3 fw-medium">
+                <i class="bi bi-file-earmark-text me-1"></i> إدارة القوالب
+            </a>
+            <a href="{% url 'sms_dashboard' %}" class="btn btn-light rounded-pill px-3 fw-medium">
+                <i class="bi bi-arrow-right me-1"></i> لوحة الرسائل
+            </a>
+        </div>
+    </div>
+
+    <form method="post" id="smsSendForm">
+        {% csrf_token %}
+        <div class="row g-4">
+            <!-- Left Column: Form Setup -->
+            <div class="col-12 col-lg-8">
+                <!-- Target Audience Section -->
+                <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+                    <div class="card-header bg-transparent border-0 pt-4 px-4 pb-0">
+                        <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-people-fill text-primary me-2"></i>1. تحديد الفئة المستهدفة (المستلمين)</h5>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label class="form-label fw-bold small text-muted">عنوان الحملة (اختياري)</label>
+                                {{ form.campaign_title }}
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-bold small text-muted">طريقة اختيار العملاء</label>
+                                <div class="d-flex flex-wrap gap-3 p-3 bg-light rounded-3 border">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="radio" name="target_audience" id="target_custom" value="custom_phones" checked>
+                                        <label class="form-check-label fw-medium" for="target_custom">
+                                            أرقام مخصصة / قائمة يدوية
+                                        </label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="radio" name="target_audience" id="target_stage" value="by_stage">
+                                        <label class="form-check-label fw-medium" for="target_stage">
+                                            عملاء مرحلة بيعية معينة
+                                        </label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="radio" name="target_audience" id="target_tier" value="by_tier">
+                                        <label class="form-check-label fw-medium" for="target_tier">
+                                            عملاء تصنيف جودة محدد (A/B/C/D)
+                                        </label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="radio" name="target_audience" id="target_all" value="all_leads">
+                                        <label class="form-check-label fw-medium text-danger" for="target_all">
+                                            كافة العملاء النشطين
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Stage Select Box (Conditional) -->
+                            <div class="col-12 col-md-6 d-none" id="stageSelectContainer">
+                                <label class="form-label fw-bold small text-muted">اختر مرحلة المبيعات</label>
+                                <select name="stage_filter" class="form-select rounded-3">
+                                    <option value="">-- اختر المرحلة --</option>
+                                    {% for s in stages %}
+                                    <option value="{{ s.id }}">{{ s.name_ar }} ({{ s.leads.count }} عميل)</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <!-- Quality Tier Select Box (Conditional) -->
+                            <div class="col-12 col-md-6 d-none" id="tierSelectContainer">
+                                <label class="form-label fw-bold small text-muted">اختر تصنيف جودة العميل</label>
+                                <select name="tier_filter" class="form-select rounded-3">
+                                    <option value="">-- اختر التصنيف --</option>
+                                    <option value="A">Grade A (عملاء جادين جداً / Hot)</option>
+                                    <option value="B">Grade B (عملاء مهتمين / Warm)</option>
+                                    <option value="C">Grade C (استفسارات عامة / Cold)</option>
+                                    <option value="D">Grade D (غير محدد)</option>
+                                </select>
+                            </div>
+
+                            <!-- Manual Phone Numbers -->
+                            <div class="col-12" id="customPhonesContainer">
+                                <label class="form-label fw-bold small text-muted">أرقام الهواتف المستلمة</label>
+                                {{ form.custom_phones }}
+                                <div class="form-text small">يمكنك كتابة عدة أرقام مفصولة بفاصلة أو كتابة كل رقم في سطر مستقل.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Message Composition Section -->
+                <div class="card border-0 shadow-sm rounded-4 bg-white">
+                    <div class="card-header bg-transparent border-0 pt-4 px-4 pb-0 d-flex justify-content-between align-items-center">
+                        <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-pencil-square text-success me-2"></i>2. صياغة نص الرسالة</h5>
+                        <div>
+                            <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-3 py-1">
+                                الراسل: <strong>{{ config.sender_id }}</strong>
+                            </span>
+                        </div>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold small text-muted">اختيار قالب جاهز</label>
+                            {{ form.template }}
+                        </div>
+
+                        <!-- Placeholder Chips -->
+                        <div class="mb-3">
+                            <label class="form-label fw-bold small text-muted d-block mb-1">إدراج متغيرات ديناميكية مخصصة لكل عميل (انقر للإدراج):</label>
+                            <div class="d-flex flex-wrap gap-1">
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill tag-insert-btn" data-tag="{full_name}">
+                                    <i class="bi bi-plus me-1"></i>{full_name} (اسم العميل)
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill tag-insert-btn" data-tag="{company_name}">
+                                    <i class="bi bi-plus me-1"></i>{company_name} (اسم الشركة)
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill tag-insert-btn" data-tag="{assigned_agent}">
+                                    <i class="bi bi-plus me-1"></i>{assigned_agent} (اسم المندوب)
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill tag-insert-btn" data-tag="{project_name}">
+                                    <i class="bi bi-plus me-1"></i>{project_name} (المشروع)
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill tag-insert-btn" data-tag="{unit_number}">
+                                    <i class="bi bi-plus me-1"></i>{unit_number} (الوحدة)
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill tag-insert-btn" data-tag="{due_date}">
+                                    <i class="bi bi-plus me-1"></i>{due_date} (تاريخ الاستحقاق)
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill tag-insert-btn" data-tag="{amount}">
+                                    <i class="bi bi-plus me-1"></i>{amount} (المبلغ)
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold small text-muted">نص الرسالة</label>
+                            {{ form.message_body }}
+                        </div>
+
+                        <!-- Real-time SMS Character & Parts Counter -->
+                        <div class="p-3 bg-light rounded-3 border d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div class="d-flex align-items-center gap-3">
+                                <div>
+                                    <span class="text-muted small">عدد الحروف:</span>
+                                    <strong id="charCount" class="text-dark fs-6 ms-1">0</strong>
+                                </div>
+                                <div>
+                                    <span class="text-muted small">لغة الترميز:</span>
+                                    <span id="charEncoding" class="badge bg-secondary rounded-pill ms-1">GSM-7 (English)</span>
+                                </div>
+                                <div>
+                                    <span class="text-muted small">عدد أجزاء الرسالة (SMS Parts):</span>
+                                    <strong id="partsCount" class="text-primary fs-6 ms-1">1</strong>
+                                </div>
+                            </div>
+                            <div class="text-muted small">
+                                المتبقي في الجزء الحالي: <span id="charsLeft" class="fw-bold text-dark">160</span> حرف
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Live Mobile Preview & Action -->
+            <div class="col-12 col-lg-4">
+                <!-- Phone Mockup Preview Card -->
+                <div class="card border-0 shadow-sm rounded-4 bg-white mb-4 sticky-top" style="top: 2rem;">
+                    <div class="card-header bg-transparent border-0 pt-4 px-4 pb-0 text-center">
+                        <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-phone me-1 text-primary"></i>معاينة حية على الهاتف</h6>
+                    </div>
+                    <div class="card-body p-4">
+                        <!-- Mobile Shell -->
+                        <div class="mx-auto p-3 rounded-4 shadow-sm border bg-light" style="max-width: 320px; min-height: 380px;">
+                            <!-- Header bar inside mobile -->
+                            <div class="d-flex align-items-center justify-content-between pb-2 border-bottom mb-3 text-muted small">
+                                <div><i class="bi bi-reception-4 me-1"></i> AQAR NET</div>
+                                <div class="fw-bold text-dark">{{ config.sender_id }}</div>
+                                <div>100% <i class="bi bi-battery-full"></i></div>
+                            </div>
+
+                            <!-- SMS Bubble -->
+                            <div class="bg-white p-3 rounded-4 shadow-xs border text-dark text-start" style="font-size: 0.85rem; line-height: 1.5;" id="previewBubble">
+                                <em>اكتب نص الرسالة لتظهر المعاينة هنا...</em>
+                            </div>
+                            <div class="text-start mt-1 text-muted" style="font-size: 0.7rem;">
+                                الآن • عبر {{ config.sender_id }}
+                            </div>
+                        </div>
+
+                        <div class="mt-4 d-grid gap-2">
+                            <button type="submit" class="btn btn-primary rounded-pill py-3 fw-bold shadow-sm" id="btnSubmitCampaign">
+                                <i class="bi bi-send-fill me-1"></i> إرسال الحملة الآن
+                            </button>
+                            <a href="{% url 'sms_dashboard' %}" class="btn btn-outline-secondary rounded-pill py-2">إلغاء</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const messageBody = document.getElementById('bulk_message_body');
+    const templateSelect = document.getElementById('bulk_template_select');
+    const previewBubble = document.getElementById('previewBubble');
+    const charCountEl = document.getElementById('charCount');
+    const charEncodingEl = document.getElementById('charEncoding');
+    const partsCountEl = document.getElementById('partsCount');
+    const charsLeftEl = document.getElementById('charsLeft');
+
+    // Templates dictionary
+    const templatesData = {
+        {% for t in templates %}
+        "{{ t.id }}": `{{ t.message_body|escapejs }}`,
+        {% endfor %}
+    };
+
+    // Target audience toggles
+    const targetRadios = document.querySelectorAll('input[name="target_audience"]');
+    const stageSelectContainer = document.getElementById('stageSelectContainer');
+    const tierSelectContainer = document.getElementById('tierSelectContainer');
+    const customPhonesContainer = document.getElementById('customPhonesContainer');
+
+    targetRadios.forEach(radio => {
+        radio.addEventListener('change', function() {
+            stageSelectContainer.classList.add('d-none');
+            tierSelectContainer.classList.add('d-none');
+            customPhonesContainer.classList.add('d-none');
+
+            if (this.value === 'by_stage') {
+                stageSelectContainer.classList.remove('d-none');
+            } else if (this.value === 'by_tier') {
+                tierSelectContainer.classList.remove('d-none');
+            } else if (this.value === 'custom_phones') {
+                customPhonesContainer.classList.remove('d-none');
+            }
+        });
+    });
+
+    // Template selection change
+    if (templateSelect) {
+        templateSelect.addEventListener('change', function() {
+            if (this.value && templatesData[this.value]) {
+                messageBody.value = templatesData[this.value];
+                updateAnalysisAndPreview();
+            }
+        });
+    }
+
+    // Insert tag buttons
+    document.querySelectorAll('.tag-insert-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const tag = this.dataset.tag;
+            const start = messageBody.selectionStart;
+            const end = messageBody.selectionEnd;
+            const val = messageBody.value;
+            messageBody.value = val.substring(0, start) + tag + val.substring(end);
+            messageBody.focus();
+            messageBody.selectionStart = messageBody.selectionEnd = start + tag.length;
+            updateAnalysisAndPreview();
+        });
+    });
+
+    // Real-time analysis & preview
+    function updateAnalysisAndPreview() {
+        const text = messageBody.value;
+        const length = text.length;
+
+        // Arabic detection
+        const isArabic = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(text);
+
+        let parts = 0;
+        let remaining = 0;
+
+        if (isArabic) {
+            charEncodingEl.textContent = 'عربي (UCS-2)';
+            charEncodingEl.className = 'badge bg-primary rounded-pill ms-1';
+            if (length <= 70) {
+                parts = length > 0 ? 1 : 0;
+                remaining = 70 - length;
+            } else {
+                parts = Math.ceil(length / 67);
+                remaining = (parts * 67) - length;
+            }
+        } else {
+            charEncodingEl.textContent = 'GSM-7 (English)';
+            charEncodingEl.className = 'badge bg-secondary rounded-pill ms-1';
+            if (length <= 160) {
+                parts = length > 0 ? 1 : 0;
+                remaining = 160 - length;
+            } else {
+                parts = Math.ceil(length / 153);
+                remaining = (parts * 153) - length;
+            }
+        }
+
+        charCountEl.textContent = length;
+        partsCountEl.textContent = Math.max(1, parts);
+        charsLeftEl.textContent = remaining;
+
+        // Preview rendering with mock data
+        if (text.trim()) {
+            let rendered = text
+                .replace(/{full_name}/g, 'أحمد محمود')
+                .replace(/{company_name}/g, 'شركة عقار')
+                .replace(/{assigned_agent}/g, 'م/ كريم علي')
+                .replace(/{project_name}/g, 'كمبوند النخيل')
+                .replace(/{unit_number}/g, 'A-102')
+                .replace(/{due_date}/g, '01/09/2026')
+                .replace(/{amount}/g, '25,000 ج.م')
+                .replace(/{invoice_number}/g, 'CON-1002');
+
+            previewBubble.innerHTML = rendered.replace(/\n/g, '<br>');
+        } else {
+            previewBubble.innerHTML = '<em>اكتب نص الرسالة لتظهر المعاينة هنا...</em>';
+        }
+    }
+
+    messageBody.addEventListener('input', updateAnalysisAndPreview);
+    updateAnalysisAndPreview();
+});
+</script>
+{% endblock %}

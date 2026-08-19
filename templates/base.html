@@ -110,6 +110,10 @@
                 <i class="bi bi-whatsapp" style="color:#25d366;"></i>
                 <span>قوالب الواتساب</span>
             </a>
+            <a href="{% url 'sms_dashboard' %}" class="sidebar__link {% if '/sms/' in request.path %}active{% endif %}">
+                <i class="bi bi-chat-left-text-fill text-primary"></i>
+                <span>بوابة الرسائل (SMS)</span>
+            </a>
 
             <!-- ─── 4. PROJECTS & INVENTORY ─── -->
             <div class="sidebar__section-title">

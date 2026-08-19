@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block breadcrumb %}
+<a href="{% url 'sms_dashboard' %}" class="text-decoration-none text-muted">بوابة الرسائل</a> /
+<a href="{% url 'sms_templates_list' %}" class="text-decoration-none text-muted">قوالب الرسائل</a> /
+<span>{{ title }}</span>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4" style="max-width: 900px;">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-1 text-dark">{{ title }}</h2>
+            <p class="text-muted small mb-0">تحديد صياغة القالب والمتغيرات التلقائية.</p>
+        </div>
+        <a href="{% url 'sms_templates_list' %}" class="btn btn-light rounded-pill px-3 fw-medium">
+            <i class="bi bi-arrow-right me-1"></i> العودة للقوالب
+        </a>
+    </div>
+
+    <!-- Form Card -->
+    <div class="card border-0 shadow-sm rounded-4 bg-white">
+        <div class="card-body p-4 p-md-5">
+            <form method="post">
+                {% csrf_token %}
+                <div class="row g-4">
+                    <div class="col-12 col-md-8">
+                        <label class="form-label fw-bold small text-muted">عنوان القالب</label>
+                        {{ form.title }}
+                    </div>
+
+                    <div class="col-12 col-md-4">
+                        <label class="form-label fw-bold small text-muted">تصنيف القالب</label>
+                        {{ form.category }}
+                    </div>
+
+                    <!-- Placeholder Tags Helper -->
+                    <div class="col-12">
+                        <label class="form-label fw-bold small text-muted d-block mb-2">المتغيرات الديناميكية المدعومة (اضغط للإدراج المباشر في النص):</label>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill tag-insert-btn" data-tag="{full_name}">
+                                <i class="bi bi-plus me-1"></i>{full_name} (اسم العميل)
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill tag-insert-btn" data-tag="{company_name}">
+                                <i class="bi bi-plus me-1"></i>{company_name} (اسم الشركة)
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill tag-insert-btn" data-tag="{assigned_agent}">
+                                <i class="bi bi-plus me-1"></i>{assigned_agent} (اسم المندوب)
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill tag-insert-btn" data-tag="{project_name}">
+                                <i class="bi bi-plus me-1"></i>{project_name} (المشروع)
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill tag-insert-btn" data-tag="{unit_number}">
+                                <i class="bi bi-plus me-1"></i>{unit_number} (الوحدة)
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill tag-insert-btn" data-tag="{due_date}">
+                                <i class="bi bi-plus me-1"></i>{due_date} (تاريخ الاستحقاق)
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill tag-insert-btn" data-tag="{amount}">
+                                <i class="bi bi-plus me-1"></i>{amount} (المبلغ)
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label fw-bold small text-muted">نص الرسالة</label>
+                        {{ form.message_body }}
+                    </div>
+
+                    <div class="col-12">
+                        <div class="form-check form-switch">
+                            {{ form.is_active }}
+                            <label class="form-check-label fw-medium" for="{{ form.is_active.id_for_label }}">تفعيل هذا القالب للاستخدام في الحملات والتذكيرات</label>
+                        </div>
+                    </div>
+
+                    <div class="col-12 pt-3 border-top d-flex gap-2">
+                        <button type="submit" class="btn btn-primary rounded-pill px-5 fw-bold shadow-sm">
+                            <i class="bi bi-check-lg me-1"></i> حفظ القالب
+                        </button>
+                        <a href="{% url 'sms_templates_list' %}" class="btn btn-light rounded-pill px-4">إلغاء</a>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const textarea = document.getElementById('template_message_body');
+    document.querySelectorAll('.tag-insert-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const tag = this.dataset.tag;
+            const start = textarea.selectionStart;
+            const end = textarea.selectionEnd;
+            const val = textarea.value;
+            textarea.value = val.substring(0, start) + tag + val.substring(end);
+            textarea.focus();
+            textarea.selectionStart = textarea.selectionEnd = start + tag.length;
+        });
+    });
+});
+</script>
+{% endblock %}
