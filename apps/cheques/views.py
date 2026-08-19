@@ -366,8 +366,9 @@ def cheque_batch_generate_view(request, invoice_pk):
     """توليد دفتر شيكات متسلسل للأقساط من صفحة العقد"""
     invoice = get_object_or_404(Invoice.objects.select_related('lead'), pk=invoice_pk)
     unpaid_installments = invoice.installments.filter(
-        status__in=['pending', 'partial', 'overdue'],
-        cheque__isnull=True
+        status__in=['pending', 'partial', 'overdue']
+    ).exclude(
+        cheques__status__in=['in_safe', 'in_portfolio', 'collected']
     ).order_by('installment_number')
 
     if request.method == 'POST':

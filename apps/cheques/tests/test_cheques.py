@@ -292,3 +292,28 @@ class TestChequesModule:
         })
         assert resp.status_code == 200
         assert resp.json()['success'] is True
+
+    def test_cheque_batch_generate_view(self, client):
+        """اختبار صفحة توليد شيكات الأقساط من العقد (GET و POST)"""
+        client.force_login(self.user)
+        url = reverse('cheque_batch_generate', args=[self.invoice.pk])
+
+        # 1. GET Request
+        resp = client.get(url)
+        assert resp.status_code == 200
+        content = resp.content.decode('utf-8')
+        assert 'توليد شيكات أقساط العقد آلياً' in content
+        assert self.invoice.invoice_number in content
+
+        # 2. POST Request
+        post_data = {
+            'starting_number': '700101',
+            'bank_name': 'بنك مصر',
+            'branch': 'فرع الدقي',
+            'drawer_name': self.lead.full_name,
+            'drawer_account_no': '1234567890'
+        }
+        resp = client.post(url, data=post_data)
+        assert resp.status_code == 302  # redirect to invoice_detail
+        assert Cheque.objects.filter(invoice=self.invoice, bank_name='بنك مصر').count() == 3
+

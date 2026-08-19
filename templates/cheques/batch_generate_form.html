@@ -11,7 +11,7 @@
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb mb-1">
                     <li class="breadcrumb-item"><a href="{% url 'dashboard' %}" class="text-decoration-none text-muted">الرئيسية</a></li>
-                    <li class="breadcrumb-item"><a href="{% url 'invoices_list' %}" class="text-decoration-none text-muted">العقود</a></li>
+                    <li class="breadcrumb-item"><a href="{% url 'invoice_list' %}" class="text-decoration-none text-muted">العقود</a></li>
                     <li class="breadcrumb-item"><a href="{% url 'invoice_detail' invoice.pk %}" class="text-decoration-none text-muted">{{ invoice.invoice_number }}</a></li>
                     <li class="breadcrumb-item active text-primary" aria-current="page">توليد شيكات الأقساط</li>
                 </ol>
