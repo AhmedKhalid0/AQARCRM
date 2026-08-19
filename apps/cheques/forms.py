@@ -69,6 +69,9 @@ class ChequeForm(forms.ModelForm):
         }
 
 
+from django.contrib.auth.models import User
+
+
 class ChequePortfolioForm(forms.ModelForm):
     class Meta:
         model = ChequePortfolio
@@ -90,6 +93,24 @@ class ChequePortfolioForm(forms.ModelForm):
             'bank_slip_attachment': forms.FileInput(attrs={'class': 'form-control'}),
             'notes': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'أي ملاحظات إضافية'}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if 'delivered_by' in self.fields:
+            self.fields['delivered_by'].empty_label = '--- اختر المندوب / الموظف المسلّم ---'
+            self.fields['delivered_by'].queryset = User.objects.filter(
+                is_active=True
+            ).select_related('profile__role').order_by('first_name', 'last_name', 'username')
+            
+            def format_delegate_label(u):
+                full_name = u.get_full_name().strip()
+                role = getattr(getattr(u, 'profile', None), 'role', None)
+                role_label = f" ({role.name_ar})" if role else ""
+                if full_name:
+                    return f"{full_name}{role_label}"
+                return f"{u.username}{role_label}"
+
+            self.fields['delivered_by'].label_from_instance = format_delegate_label
 
 
 class ChequeCollectForm(forms.Form):

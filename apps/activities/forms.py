@@ -49,7 +49,11 @@ class ActivityForm(forms.ModelForm):
         self.fields['activity_type'].queryset = ActivityType.objects.filter(is_active=True)
         self.fields['assigned_to'].queryset = User.objects.filter(
             is_active=True, profile__isnull=False
-        ).select_related('profile')
+        ).select_related('profile__role').order_by('first_name', 'last_name', 'username')
+        self.fields['assigned_to'].label_from_instance = lambda u: (
+            f"{u.get_full_name().strip()} ({u.profile.role.name_ar})" if (u.get_full_name().strip() and hasattr(u, 'profile') and u.profile.role)
+            else (u.get_full_name().strip() or (f"{u.username} ({u.profile.role.name_ar})" if hasattr(u, 'profile') and u.profile.role else u.username))
+        )
 
         if lead_id:
             self.fields['lead'].initial = lead_id
