@@ -23,5 +23,7 @@ urlpatterns = [
     path('api/test-connection/', views.sms_test_connection_ajax, name='sms_test_connection_ajax'),
     path('api/bulk-send-leads/', views.sms_bulk_send_leads_ajax, name='sms_bulk_send_leads_ajax'),
     path('api/send-lead-sms/<int:lead_id>/', views.sms_send_single_lead_ajax, name='sms_send_single_lead_ajax'),
+    path('api/send-installment-sms/<int:installment_id>/', views.sms_send_installment_ajax, name='sms_send_installment_ajax'),
+    path('api/send-contract-sms/<int:invoice_id>/', views.sms_send_contract_ajax, name='sms_send_contract_ajax'),
 ]
 

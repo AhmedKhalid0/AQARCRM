@@ -569,3 +569,187 @@ def sms_send_single_lead_ajax(request, lead_id):
         }, status=400)
 
 
+@login_required
+def sms_send_installment_ajax(request, installment_id):
+    """إرسال رسالة SMS لتذكير أو تأكيد سداد قسط محدد وتوثيقها في النشاط والسجل"""
+    if request.method != 'POST':
+        return JsonResponse({'ok': False, 'error': 'نوع الطلب غير مسموح'}, status=405)
+
+    from apps.payments.models import Installment
+    installment = get_object_or_404(
+        Installment.objects.select_related('invoice__lead', 'invoice__unit__project'),
+        pk=installment_id
+    )
+    lead = installment.invoice.lead
+    if not lead or not lead.phone:
+        return JsonResponse({'ok': False, 'error': 'العميل لا يمتلك رقم هاتف مسجل في النظام'}, status=400)
+
+    try:
+        data = json.loads(request.body.decode('utf-8'))
+    except Exception:
+        data = request.POST
+
+    custom_message = data.get('message_body', '').strip()
+    status_type = data.get('status_type', installment.status)
+    sender_id = data.get('sender_id', '').strip() or None
+
+    from apps.settings_app.models import SystemSettings
+    from django.core.signing import Signer
+    settings = SystemSettings.get_settings()
+    signer = Signer()
+    public_token = signer.sign(installment.invoice.pk)
+    base_url = request.build_absolute_uri('/')[:-1]
+    public_url = f"{base_url}/contracts/public/{public_token}/"
+
+    unit_name = installment.invoice.unit.unit_number if installment.invoice.unit else ''
+    project_name = installment.invoice.unit.project.name if (installment.invoice.unit and installment.invoice.unit.project) else ''
+
+    context = {
+        'full_name': lead.full_name,
+        'phone': lead.phone,
+        'company_name': settings.company_name or 'عقار CRM',
+        'invoice_number': installment.invoice.invoice_number,
+        'installment_title': installment.label,
+        'installment_number': installment.installment_number,
+        'due_date': installment.due_date.strftime('%Y/%m/%d') if installment.due_date else '',
+        'remaining_amount': f"{installment.total_remaining:,.0f}",
+        'amount': f"{installment.total_remaining:,.0f}" if installment.status != 'paid' else f"{installment.paid_amount:,.0f}",
+        'project_name': project_name,
+        'unit_number': unit_name,
+        'public_url': public_url,
+    }
+
+    if not custom_message:
+        if status_type == 'paid' or installment.status == 'paid':
+            template_text = getattr(settings, 'sms_installment_paid_message', 'عزيزنا {full_name}، تم استلام سداد {installment_title} للعقد {invoice_number} بنجاح. شكراً لتعاملكم مع {company_name}.')
+        elif status_type == 'partial' or installment.status == 'partial':
+            template_text = getattr(settings, 'sms_partial_payment_message', 'عزيزنا {full_name}، نود تذكيركم بأن هناك جزء متبقي قدره {remaining_amount} ج.م من {installment_title} للعقد {invoice_number}. - {company_name}')
+        else:
+            template_text = getattr(settings, 'sms_reminder_message', 'عزيزنا {full_name}، نود تذكيركم بموعد استحقاق {installment_title} للعقد {invoice_number} بمبلغ {remaining_amount} ج.م في تاريخ {due_date}. - {company_name}')
+        rendered_message = SMSTemplateRenderer.render(template_text, context)
+    else:
+        rendered_message = SMSTemplateRenderer.render(custom_message, context)
+
+    success, log = SMSService.send_single_sms(
+        phone=lead.phone,
+        message_text=rendered_message,
+        lead=lead,
+        user=request.user,
+        sender_id=sender_id
+    )
+
+    if success:
+        from apps.activities.models import Activity, ActivityType
+        act_type = ActivityType.objects.filter(name__icontains='sms').first() or ActivityType.objects.filter(is_active=True).first()
+        if act_type:
+            Activity.objects.create(
+                lead=lead,
+                created_by=request.user,
+                activity_type=act_type,
+                title=f"إرسال رسالة SMS - {installment.label} (العقد {installment.invoice.invoice_number})",
+                description=rendered_message,
+                is_completed=True
+            )
+        return JsonResponse({
+            'ok': True,
+            'msg': f'تم إرسال رسالة الـ SMS بنجاح إلى {lead.phone}',
+            'rendered_message': rendered_message,
+            'log_id': log.id,
+            'parts_count': log.parts_count
+        })
+    else:
+        return JsonResponse({
+            'ok': False,
+            'error': log.error_message or 'فشل إرسال الرسالة عبر البوابة',
+            'rendered_message': rendered_message
+        }, status=400)
+
+
+@login_required
+def sms_send_contract_ajax(request, invoice_id):
+    """إرسال رسالة SMS بتفاصيل ورابط العقد للعميل وتوثيقها"""
+    if request.method != 'POST':
+        return JsonResponse({'ok': False, 'error': 'نوع الطلب غير مسموح'}, status=405)
+
+    from apps.payments.models import Invoice
+    invoice = get_object_or_404(
+        Invoice.objects.select_related('lead', 'unit__project'),
+        pk=invoice_id
+    )
+    lead = invoice.lead
+    if not lead or not lead.phone:
+        return JsonResponse({'ok': False, 'error': 'العميل لا يمتلك رقم هاتف مسجل في النظام'}, status=400)
+
+    try:
+        data = json.loads(request.body.decode('utf-8'))
+    except Exception:
+        data = request.POST
+
+    custom_message = data.get('message_body', '').strip()
+    sender_id = data.get('sender_id', '').strip() or None
+
+    from apps.settings_app.models import SystemSettings
+    from django.core.signing import Signer
+    settings = SystemSettings.get_settings()
+    signer = Signer()
+    public_token = signer.sign(invoice.pk)
+    base_url = request.build_absolute_uri('/')[:-1]
+    public_url = f"{base_url}/contracts/public/{public_token}/"
+
+    project_name = invoice.unit.project.name if (invoice.unit and invoice.unit.project) else ''
+    unit_name = invoice.unit.unit_number if invoice.unit else ''
+
+    context = {
+        'full_name': lead.full_name,
+        'phone': lead.phone,
+        'company_name': settings.company_name or 'عقار CRM',
+        'invoice_number': invoice.invoice_number,
+        'amount': f"{invoice.total_amount:,.0f}",
+        'remaining_amount': f"{invoice.remaining_amount:,.0f}",
+        'project_name': project_name,
+        'unit_number': unit_name,
+        'public_url': public_url,
+    }
+
+    if not custom_message:
+        template_text = getattr(settings, 'sms_contract_message', 'عزيزنا {full_name}، مرفق تفاصيل كشف حساب عقدكم رقم {invoice_number} بمشروع {project_name}. للاطلاع: {public_url} - {company_name}')
+        rendered_message = SMSTemplateRenderer.render(template_text, context)
+    else:
+        rendered_message = SMSTemplateRenderer.render(custom_message, context)
+
+    success, log = SMSService.send_single_sms(
+        phone=lead.phone,
+        message_text=rendered_message,
+        lead=lead,
+        user=request.user,
+        sender_id=sender_id
+    )
+
+    if success:
+        from apps.activities.models import Activity, ActivityType
+        act_type = ActivityType.objects.filter(name__icontains='sms').first() or ActivityType.objects.filter(is_active=True).first()
+        if act_type:
+            Activity.objects.create(
+                lead=lead,
+                created_by=request.user,
+                activity_type=act_type,
+                title=f"إرسال رسالة SMS - كشف حساب العقد {invoice.invoice_number}",
+                description=rendered_message,
+                is_completed=True
+            )
+        return JsonResponse({
+            'ok': True,
+            'msg': f'تم إرسال رسالة الـ SMS بنجاح إلى {lead.phone}',
+            'rendered_message': rendered_message,
+            'log_id': log.id,
+            'parts_count': log.parts_count
+        })
+    else:
+        return JsonResponse({
+            'ok': False,
+            'error': log.error_message or 'فشل إرسال الرسالة عبر البوابة',
+            'rendered_message': rendered_message
+        }, status=400)
+
+
+

@@ -340,16 +340,129 @@ class TestSMSGatewayModule:
         resp_get = client.get(url)
         assert resp_get.status_code == 405
 
-    def test_lead_detail_view_contains_sms_tab(self, client):
-        """التحقق من ظهور تبويب وزر ومودال الـ SMS في صفحة تفاصيل العميل"""
+    def test_send_installment_sms_ajax(self, client):
+        """اختبار إرسال تذكير وتأكيد سداد قسط عبر AJAX في صفحة العقد"""
+        from apps.projects.models import Project, Unit, UnitType, UnitStatus
+        from apps.payments.models import Invoice, Installment
+
+        unit_type, _ = UnitType.objects.get_or_create(name='apartment', defaults={'name_ar': 'شقة'})
+        status_avail, _ = UnitStatus.objects.get_or_create(name='available', defaults={'name_ar': 'متاح'})
+        project = Project.objects.create(name='كمبوند زهرة العاصمة')
+        unit = Unit.objects.create(project=project, unit_type=unit_type, status=status_avail, unit_number='U-504', area=150, price=Decimal('2500000'))
+        invoice = Invoice.objects.create(
+            invoice_number='INV-2026-991',
+            lead=self.lead1,
+            unit=unit,
+            unit_price=Decimal('2500000'),
+            total_amount=Decimal('2500000'),
+            paid_amount=Decimal('500000'),
+            status='active'
+        )
+        installment = Installment.objects.create(
+            invoice=invoice,
+            installment_number=1,
+            label='قسط الربع الأول',
+            amount=Decimal('200000'),
+            paid_amount=Decimal('0'),
+            due_date='2026-09-01',
+            status='pending'
+        )
+
         client.force_login(self.user)
-        url = reverse('lead_detail', kwargs={'pk': self.lead1.pk})
+        url = reverse('sms_send_installment_ajax', kwargs={'installment_id': installment.pk})
+
+        # 1. Send installment reminder
+        resp = client.post(
+            url,
+            data={'message_body': 'عزيزنا {full_name}، نذكركم بموعد قسط {installment_title} بقيمة {remaining_amount} ج.م'},
+            content_type='application/json'
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data['ok'] is True
+        assert 'أحمد إبراهيم' in data['rendered_message']
+        assert 'قسط الربع الأول' in data['rendered_message']
+
+        # Verify log & activity
+        log = SMSMessageLog.objects.filter(lead=self.lead1, recipient_phone='+201012345678').first()
+        assert log is not None
+        assert 'قسط الربع الأول' in log.message_body
+
+        activity = Activity.objects.filter(lead=self.lead1, title__icontains='قسط الربع الأول').first()
+        assert activity is not None
+
+    def test_send_contract_sms_ajax(self, client):
+        """اختبار إرسال رابط وتفاصيل كشف حساب العقد عبر AJAX"""
+        from apps.projects.models import Project, Unit, UnitType, UnitStatus
+        from apps.payments.models import Invoice
+
+        unit_type, _ = UnitType.objects.get_or_create(name='apartment', defaults={'name_ar': 'شقة'})
+        status_avail, _ = UnitStatus.objects.get_or_create(name='available', defaults={'name_ar': 'متاح'})
+        project = Project.objects.create(name='كمبوند اللوتس')
+        unit = Unit.objects.create(project=project, unit_type=unit_type, status=status_avail, unit_number='L-101', area=120, price=Decimal('1800000'))
+        invoice = Invoice.objects.create(
+            invoice_number='INV-2026-777',
+            lead=self.lead1,
+            unit=unit,
+            unit_price=Decimal('1800000'),
+            total_amount=Decimal('1800000'),
+            paid_amount=Decimal('300000'),
+            status='active'
+        )
+
+        client.force_login(self.user)
+        url = reverse('sms_send_contract_ajax', kwargs={'invoice_id': invoice.pk})
+
+        resp = client.post(
+            url,
+            data={'message_body': 'عزيزنا {full_name}، كشف حساب عقدكم {invoice_number} بمشروع {project_name}: {public_url}'},
+            content_type='application/json'
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data['ok'] is True
+        assert 'INV-2026-777' in data['rendered_message']
+        assert 'كمبوند اللوتس' in data['rendered_message']
+        assert '/contracts/public/' in data['rendered_message']
+
+    def test_invoice_detail_view_contains_sms_elements(self, client):
+        """اختبار وجود أزرار ومودال الـ SMS في صفحة تفاصيل العقد"""
+        from apps.projects.models import Project, Unit, UnitType, UnitStatus
+        from apps.payments.models import Invoice, Installment
+
+        unit_type, _ = UnitType.objects.get_or_create(name='apartment', defaults={'name_ar': 'شقة'})
+        status_avail, _ = UnitStatus.objects.get_or_create(name='available', defaults={'name_ar': 'متاح'})
+        project = Project.objects.create(name='كمبوند النرجس')
+        unit = Unit.objects.create(project=project, unit_type=unit_type, status=status_avail, unit_number='N-202', area=110, price=Decimal('1200000'))
+        invoice = Invoice.objects.create(
+            invoice_number='INV-2026-888',
+            lead=self.lead1,
+            unit=unit,
+            unit_price=Decimal('1200000'),
+            total_amount=Decimal('1200000'),
+            paid_amount=Decimal('0'),
+            status='active'
+        )
+        Installment.objects.create(
+            invoice=invoice,
+            installment_number=1,
+            label='دفعة حجز',
+            amount=Decimal('120000'),
+            paid_amount=Decimal('0'),
+            due_date='2026-10-01',
+            status='pending'
+        )
+
+        client.force_login(self.user)
+        url = reverse('invoice_detail', kwargs={'pk': invoice.pk})
         resp = client.get(url)
 
         assert resp.status_code == 200
         content = resp.content.decode('utf-8')
-        assert 'رسائل SMS' in content
-        assert 'smsQuickSendModal' in content
-        assert 'tab-sms' in content
+        assert 'openContractSMSModal' in content
+        assert 'openInstallmentSMSModal' in content
+        assert 'id="smsModal"' in content
+        assert 'إرسال SMS' in content
+
 
 

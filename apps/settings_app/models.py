@@ -94,6 +94,24 @@ class SystemSettings(models.Model):
         default="أهلاً بك عميلنا العزيز،\nتم استلام دفعة ({installment_title}) الخاص بالعقد رقم {invoice_number} بنجاح.\n\nنشكرك على التزامك، ونسعد دائماً بخدمتك.",
         verbose_name='رسالة تأكيد سداد قسط (واتساب)'
     )
+    
+    # ─── SMS Contract & Installment Templates ───
+    sms_contract_message = models.TextField(
+        default="عزيزنا {full_name}، مرفق تفاصيل كشف حساب عقدكم رقم {invoice_number} بمشروع {project_name}. للاطلاع: {public_url} - {company_name}",
+        verbose_name='رسالة مشاركة العقد (SMS)'
+    )
+    sms_reminder_message = models.TextField(
+        default="عزيزنا {full_name}، نود تذكيركم بموعد استحقاق {installment_title} للعقد {invoice_number} بمبلغ {remaining_amount} ج.م في تاريخ {due_date}. - {company_name}",
+        verbose_name='رسالة تذكير الأقساط (SMS)'
+    )
+    sms_partial_payment_message = models.TextField(
+        default="عزيزنا {full_name}، نود تذكيركم بأن هناك جزء متبقي قدره {remaining_amount} ج.م من {installment_title} للعقد {invoice_number}. - {company_name}",
+        verbose_name='رسالة تذكير جزء متبقي من قسط (SMS)'
+    )
+    sms_installment_paid_message = models.TextField(
+        default="عزيزنا {full_name}، تم استلام سداد {installment_title} للعقد {invoice_number} بنجاح. شكراً لتعاملكم مع {company_name}.",
+        verbose_name='رسالة تأكيد سداد قسط (SMS)'
+    )
 
     class Meta:
         verbose_name = 'إعدادات النظام'

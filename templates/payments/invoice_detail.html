@@ -38,7 +38,11 @@
             
             <!-- Send via WhatsApp Button -->
             <button class="btn btn-success rounded-pill px-3 shadow-sm" onclick="sendWhatsAppLink('{{ invoice.lead.phone }}', '{{ invoice.pk }}')">
-                <i class="bi bi-whatsapp me-1"></i> إرسال للعميل
+                <i class="bi bi-whatsapp me-1"></i> إرسال واتساب
+            </button>
+            <!-- Send via SMS Button -->
+            <button class="btn btn-outline-info rounded-pill px-3 shadow-sm" onclick="openContractSMSModal()" title="إرسال تفاصيل وكشف حساب العقد عبر SMS">
+                <i class="bi bi-chat-left-text me-1"></i> إرسال SMS
             </button>
             <!-- Copy Link Button -->
             <button class="btn btn-outline-primary rounded-pill px-3 shadow-sm" onclick="copyPublicLink()">
@@ -274,7 +278,7 @@
                                 </td>
                                 <td class="text-center">
                                     {% if inst.status != 'paid' and inst.status != 'cancelled' and invoice.status == 'active' %}
-                                    <div class="d-flex justify-content-center gap-2">
+                                    <div class="d-flex justify-content-center align-items-center gap-1 flex-wrap">
                                         <button class="btn btn-sm btn-primary rounded-pill px-3" 
                                                 onclick="openPayModal({{ inst.pk }}, '{{ inst.label }}', '{{ inst.total_remaining|stringformat:"s" }}')">
                                             سداد <i class="bi bi-arrow-left-short"></i>
@@ -282,19 +286,30 @@
                                         
                                         {% if inst.status == 'overdue' or inst.due_date <= reminder_threshold %}
                                         <button class="btn btn-sm btn-success rounded-pill px-2" 
-                                                onclick="sendInstallmentReminder('{{ invoice.lead.phone }}', '{{ invoice.invoice_number }}', '{{ inst.label }}', '{{ inst.due_date|date:"Y-m-d" }}', '{{ inst.total_remaining|stringformat:"s" }}', '{{ inst.status }}')"
-                                                title="إرسال تذكير بالسداد">
+                                                onclick="sendInstallmentReminder('{{ invoice.lead.phone }}', '{{ invoice.invoice_number }}', '{{ inst.label|escapejs }}', '{{ inst.due_date|date:"Y-m-d" }}', '{{ inst.total_remaining|stringformat:"s" }}', '{{ inst.status }}')"
+                                                title="إرسال تذكير بالسداد عبر واتساب">
                                             <i class="bi bi-whatsapp"></i>
                                         </button>
                                         {% endif %}
+                                        
+                                        <button class="btn btn-sm btn-outline-info rounded-pill px-2" 
+                                                onclick="openInstallmentSMSModal({{ inst.pk }}, '{{ inst.label|escapejs }}', '{{ inst.due_date|date:"Y-m-d" }}', '{{ inst.total_remaining|stringformat:"s" }}', '{{ inst.status }}')"
+                                                title="إرسال تذكير بالقسط عبر SMS">
+                                            <i class="bi bi-chat-left-dots"></i>
+                                        </button>
                                     </div>
                                     {% elif inst.status == 'paid' %}
-                                    <div class="d-flex justify-content-center align-items-center gap-2">
+                                    <div class="d-flex justify-content-center align-items-center gap-1 flex-wrap">
                                         <i class="bi bi-check-circle-fill text-success fs-5"></i>
                                         <button class="btn btn-sm btn-outline-success rounded-pill px-2" 
-                                                onclick="sendInstallmentReminder('{{ invoice.lead.phone }}', '{{ invoice.invoice_number }}', '{{ inst.label }}', '{{ inst.due_date|date:"Y-m-d" }}', '0', '{{ inst.status }}')"
-                                                title="إرسال تأكيد سداد (إيصال)">
+                                                onclick="sendInstallmentReminder('{{ invoice.lead.phone }}', '{{ invoice.invoice_number }}', '{{ inst.label|escapejs }}', '{{ inst.due_date|date:"Y-m-d" }}', '0', '{{ inst.status }}')"
+                                                title="إرسال تأكيد سداد (إيصال) عبر واتساب">
                                             <i class="bi bi-whatsapp"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-info rounded-pill px-2" 
+                                                onclick="openInstallmentSMSModal({{ inst.pk }}, '{{ inst.label|escapejs }}', '{{ inst.due_date|date:"Y-m-d" }}', '{{ inst.paid_amount|stringformat:"s" }}', '{{ inst.status }}')"
+                                                title="إرسال إشعار تأكيد السداد عبر SMS">
+                                            <i class="bi bi-chat-left-dots"></i>
                                         </button>
                                     </div>
                                     {% else %}
@@ -852,6 +867,104 @@
     </div>
 </div>
 
+<!-- SMS Send Modal -->
+<div class="modal fade" id="smsModal" tabindex="-1" aria-labelledby="smsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <div class="modal-header bg-gradient bg-primary text-white border-bottom-0 p-4">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="rounded-circle bg-white bg-opacity-25 p-2 d-flex align-items-center justify-content-center" style="width: 44px; height: 44px;">
+                        <i class="bi bi-chat-left-text-fill fs-5 text-white"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title fw-bold mb-0 text-white" id="smsModalTitle">إرسال رسالة SMS</h5>
+                        <small class="text-white-50" id="smsModalSubtitle">تذكير بموعد القسط للعميل</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            
+            <div class="modal-body p-4">
+                <!-- Recipient Info Banner -->
+                <div class="p-3 bg-light rounded-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2 border">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-person-circle fs-4 text-primary"></i>
+                        <div>
+                            <span class="d-block fw-bold text-dark" id="smsLeadName">{{ invoice.lead.full_name }}</span>
+                            <span class="text-muted small" dir="ltr" id="smsLeadPhone"><i class="bi bi-telephone me-1"></i>{{ invoice.lead.phone }}</span>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="badge {% if sms_gateway_config.is_active %}bg-success-subtle text-success border border-success-subtle{% else %}bg-warning-subtle text-warning border border-warning-subtle{% endif %} px-3 py-2 rounded-pill">
+                            <i class="bi bi-broadcast me-1"></i> البوابة: {{ sms_gateway_config.get_provider_display }}
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Template Selector -->
+                <div class="mb-3">
+                    <label class="form-label fw-bold small text-muted d-flex justify-content-between">
+                        <span><i class="bi bi-collection me-1"></i> اختيار قالب جاهز</span>
+                        <span class="text-muted" style="font-size: 0.8rem;">(اختياري)</span>
+                    </label>
+                    <select class="form-select rounded-3" id="smsTemplateSelect" onchange="onSMSTemplateChange()">
+                        <option value="">-- رسالة مخصصة / نص افتراضي --</option>
+                        {% for tmpl in sms_templates %}
+                        <option value="{{ tmpl.pk }}" data-body="{{ tmpl.message_body }}">{{ tmpl.title }} ({{ tmpl.get_category_display }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Message Body -->
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label for="smsMessageText" class="form-label fw-bold mb-0"><i class="bi bi-pencil-square me-1 text-primary"></i>نص الرسالة</label>
+                        <div class="small text-muted" id="smsCharCount">
+                            <span id="smsLength">0</span> حرف | <span id="smsParts" class="badge bg-primary-subtle text-primary rounded-pill px-2">جزء 1</span>
+                        </div>
+                    </div>
+                    <textarea class="form-control rounded-3 font-monospace p-3" id="smsMessageText" rows="4" style="font-size: 0.95rem; line-height: 1.6;" placeholder="اكتب نص الرسالة هنا..." oninput="updateSMSCounters()"></textarea>
+                </div>
+
+                <!-- Variable placeholders quick chips -->
+                <div class="mb-2">
+                    <small class="text-muted d-block mb-1"><i class="bi bi-magic me-1"></i>إدراج متغيرات سريعة:</small>
+                    <div class="d-flex flex-wrap gap-1">
+                        <button type="button" class="btn btn-sm btn-light border rounded-pill px-2 py-1 small" onclick="insertSMSPlaceholder('{full_name}')">{full_name}</button>
+                        <button type="button" class="btn btn-sm btn-light border rounded-pill px-2 py-1 small" onclick="insertSMSPlaceholder('{invoice_number}')">{invoice_number}</button>
+                        <button type="button" class="btn btn-sm btn-light border rounded-pill px-2 py-1 small" onclick="insertSMSPlaceholder('{installment_title}')">{installment_title}</button>
+                        <button type="button" class="btn btn-sm btn-light border rounded-pill px-2 py-1 small" onclick="insertSMSPlaceholder('{due_date}')">{due_date}</button>
+                        <button type="button" class="btn btn-sm btn-light border rounded-pill px-2 py-1 small" onclick="insertSMSPlaceholder('{remaining_amount}')">{remaining_amount}</button>
+                        <button type="button" class="btn btn-sm btn-light border rounded-pill px-2 py-1 small" onclick="insertSMSPlaceholder('{company_name}')">{company_name}</button>
+                        <button type="button" class="btn btn-sm btn-light border rounded-pill px-2 py-1 small" onclick="insertSMSPlaceholder('{public_url}')">{public_url}</button>
+                    </div>
+                </div>
+
+                <!-- Live Preview Alert -->
+                <div class="alert alert-secondary bg-white border rounded-3 p-3 mb-0 mt-3 shadow-sm">
+                    <div class="d-flex align-items-center gap-2 mb-1 text-primary fw-bold small">
+                        <i class="bi bi-eye"></i> معاينة النص الفعلي للعميل:
+                    </div>
+                    <div id="smsLivePreview" class="text-dark small" style="white-space: pre-wrap; line-height: 1.6;">
+                        ...
+                    </div>
+                </div>
+
+                <div id="smsErrorAlert" class="alert alert-danger rounded-3 mt-3 d-none">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i> <span id="smsErrorMsg"></span>
+                </div>
+            </div>
+
+            <div class="modal-footer bg-light border-top-0 p-4">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">إلغاء</button>
+                <button type="button" class="btn btn-primary rounded-pill px-4" id="btnSubmitSMS" onclick="submitSMS()">
+                    <i class="bi bi-send-fill me-1"></i> إرسال SMS الآن
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
 function openPayModal(instPk, label, remaining) {
     document.getElementById('payForm').action = '/contracts/installment/' + instPk + '/pay/';
@@ -923,6 +1036,239 @@ function sendInstallmentReminder(phone, invoiceNumber, instTitle, dueDate, remai
     const message = encodeURIComponent(template);
     
     window.open(`https://wa.me/${formattedPhone}?text=${message}`, '_blank');
+}
+
+// ─── SMS Integration Logic ───────────────────────────────────────────────────
+let currentSMSContext = {
+    mode: 'installment', // 'installment' or 'contract'
+    id: null,
+    leadPhone: '{{ invoice.lead.phone|escapejs }}',
+    leadName: '{{ invoice.lead.full_name|escapejs }}',
+    companyName: '{{ company_name|default:"AQAR CRM"|escapejs }}',
+    invoiceNumber: '{{ invoice.invoice_number|escapejs }}',
+    installmentTitle: '',
+    dueDate: '',
+    remainingAmount: '',
+    status: '',
+    publicUrl: window.location.origin + "{% url 'invoice_public' public_token %}",
+    projectName: '{{ invoice.unit.project.name|default:""|escapejs }}',
+    unitNumber: '{{ invoice.unit.unit_number|default:""|escapejs }}',
+};
+
+const defaultSMSMessages = {
+    contract: `{{ sms_contract_message|default:"عزيزنا {full_name}، مرفق تفاصيل كشف حساب عقدكم رقم {invoice_number} بمشروع {project_name}. للاطلاع: {public_url} - {company_name}"|escapejs }}`,
+    reminder: `{{ sms_reminder_message|default:"عزيزنا {full_name}، نود تذكيركم بموعد استحقاق {installment_title} للعقد {invoice_number} بمبلغ {remaining_amount} ج.م في تاريخ {due_date}. - {company_name}"|escapejs }}`,
+    partial: `{{ sms_partial_payment_message|default:"عزيزنا {full_name}، نود تذكيركم بأن هناك جزء متبقي قدره {remaining_amount} ج.م من {installment_title} للعقد {invoice_number}. - {company_name}"|escapejs }}`,
+    paid: `{{ sms_installment_paid_message|default:"عزيزنا {full_name}، تم استلام سداد {installment_title} للعقد {invoice_number} بنجاح. شكراً لتعاملكم مع {company_name}."|escapejs }}`
+};
+
+function openContractSMSModal() {
+    currentSMSContext.mode = 'contract';
+    currentSMSContext.id = {{ invoice.pk }};
+    currentSMSContext.installmentTitle = '';
+    currentSMSContext.dueDate = '{{ invoice.contract_date|default:invoice.created_at|date:"Y/m/d"|escapejs }}';
+    currentSMSContext.remainingAmount = '{{ invoice.remaining_amount|floatformat:0|escapejs }}';
+    currentSMSContext.status = '{{ invoice.status|escapejs }}';
+
+    document.getElementById('smsModalTitle').textContent = 'إرسال تفاصيل العقد عبر SMS';
+    document.getElementById('smsModalSubtitle').textContent = 'كشف الحساب ورابط العقد رقم: {{ invoice.invoice_number|escapejs }}';
+    
+    document.getElementById('smsTemplateSelect').value = '';
+    document.getElementById('smsMessageText').value = defaultSMSMessages.contract;
+    
+    hideSMSError();
+    updateSMSCounters();
+    new bootstrap.Modal(document.getElementById('smsModal')).show();
+}
+
+function openInstallmentSMSModal(instPk, instTitle, dueDate, remainingAmount, status) {
+    currentSMSContext.mode = 'installment';
+    currentSMSContext.id = instPk;
+    currentSMSContext.installmentTitle = instTitle;
+    currentSMSContext.dueDate = dueDate;
+    
+    const cleanRemaining = String(remainingAmount).replace(/,/g, '');
+    const numRemaining = Number(cleanRemaining);
+    currentSMSContext.remainingAmount = isNaN(numRemaining) ? remainingAmount : numRemaining.toLocaleString();
+    currentSMSContext.status = status;
+
+    if (status === 'paid') {
+        document.getElementById('smsModalTitle').textContent = 'إرسال إشعار سداد قسط عبر SMS';
+        document.getElementById('smsModalSubtitle').textContent = `تأكيد تحصيل: ${instTitle}`;
+        document.getElementById('smsMessageText').value = defaultSMSMessages.paid;
+    } else if (status === 'partial') {
+        document.getElementById('smsModalTitle').textContent = 'إرسال تذكير بمتبقي قسط عبر SMS';
+        document.getElementById('smsModalSubtitle').textContent = `تذكير سداد: ${instTitle}`;
+        document.getElementById('smsMessageText').value = defaultSMSMessages.partial;
+    } else {
+        document.getElementById('smsModalTitle').textContent = 'إرسال تذكير بموعد استحقاق قسط عبر SMS';
+        document.getElementById('smsModalSubtitle').textContent = `تذكير سداد: ${instTitle}`;
+        document.getElementById('smsMessageText').value = defaultSMSMessages.reminder;
+    }
+
+    document.getElementById('smsTemplateSelect').value = '';
+    hideSMSError();
+    updateSMSCounters();
+    new bootstrap.Modal(document.getElementById('smsModal')).show();
+}
+
+function onSMSTemplateChange() {
+    const sel = document.getElementById('smsTemplateSelect');
+    const opt = sel.options[sel.selectedIndex];
+    if (opt && opt.dataset.body) {
+        document.getElementById('smsMessageText').value = opt.dataset.body;
+    } else {
+        if (currentSMSContext.mode === 'contract') {
+            document.getElementById('smsMessageText').value = defaultSMSMessages.contract;
+        } else if (currentSMSContext.status === 'paid') {
+            document.getElementById('smsMessageText').value = defaultSMSMessages.paid;
+        } else if (currentSMSContext.status === 'partial') {
+            document.getElementById('smsMessageText').value = defaultSMSMessages.partial;
+        } else {
+            document.getElementById('smsMessageText').value = defaultSMSMessages.reminder;
+        }
+    }
+    updateSMSCounters();
+}
+
+function insertSMSPlaceholder(placeholder) {
+    const textarea = document.getElementById('smsMessageText');
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const val = textarea.value;
+    textarea.value = val.substring(0, start) + placeholder + val.substring(end);
+    textarea.selectionStart = textarea.selectionEnd = start + placeholder.length;
+    textarea.focus();
+    updateSMSCounters();
+}
+
+function renderSMSClientPreview(text) {
+    let rendered = text || '';
+    rendered = rendered.replace(/{full_name}/g, currentSMSContext.leadName)
+                       .replace(/{phone}/g, currentSMSContext.leadPhone)
+                       .replace(/{company_name}/g, currentSMSContext.companyName)
+                       .replace(/{invoice_number}/g, currentSMSContext.invoiceNumber)
+                       .replace(/{installment_title}/g, currentSMSContext.installmentTitle)
+                       .replace(/{due_date}/g, currentSMSContext.dueDate)
+                       .replace(/{remaining_amount}/g, currentSMSContext.remainingAmount)
+                       .replace(/{amount}/g, currentSMSContext.remainingAmount)
+                       .replace(/{project_name}/g, currentSMSContext.projectName)
+                       .replace(/{unit_number}/g, currentSMSContext.unitNumber)
+                       .replace(/{public_url}/g, currentSMSContext.publicUrl);
+    return rendered;
+}
+
+function updateSMSCounters() {
+    const rawText = document.getElementById('smsMessageText').value;
+    const preview = renderSMSClientPreview(rawText);
+    document.getElementById('smsLivePreview').textContent = preview;
+
+    const len = preview.length;
+    document.getElementById('smsLength').textContent = len;
+
+    // Check Arabic
+    const isArabic = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(preview);
+    let parts = 1;
+    if (isArabic) {
+        if (len <= 70) {
+            parts = len > 0 ? 1 : 0;
+        } else {
+            parts = Math.ceil(len / 67);
+        }
+    } else {
+        if (len <= 160) {
+            parts = len > 0 ? 1 : 0;
+        } else {
+            parts = Math.ceil(len / 153);
+        }
+    }
+    parts = Math.max(1, parts);
+    const partsBadge = document.getElementById('smsParts');
+    partsBadge.textContent = parts + ' ' + (parts === 1 ? 'جزء' : 'أجزاء');
+    if (parts > 1) {
+        partsBadge.className = 'badge bg-warning-subtle text-warning rounded-pill px-2';
+    } else {
+        partsBadge.className = 'badge bg-primary-subtle text-primary rounded-pill px-2';
+    }
+}
+
+function hideSMSError() {
+    const errAlert = document.getElementById('smsErrorAlert');
+    errAlert.classList.add('d-none');
+}
+
+function showSMSError(msg) {
+    const errAlert = document.getElementById('smsErrorAlert');
+    document.getElementById('smsErrorMsg').textContent = msg;
+    errAlert.classList.remove('d-none');
+}
+
+function submitSMS() {
+    hideSMSError();
+    const btn = document.getElementById('btnSubmitSMS');
+    const msgText = document.getElementById('smsMessageText').value.trim();
+    if (!msgText) {
+        showSMSError('يرجى كتابة نص الرسالة قبل الإرسال');
+        return;
+    }
+
+    btn.disabled = true;
+    const originalContent = btn.innerHTML;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span> جاري الإرسال...';
+
+    let endpoint = '';
+    if (currentSMSContext.mode === 'contract') {
+        endpoint = `/sms/api/send-contract-sms/${currentSMSContext.id}/`;
+    } else {
+        endpoint = `/sms/api/send-installment-sms/${currentSMSContext.id}/`;
+    }
+
+    const payload = {
+        message_body: msgText,
+        status_type: currentSMSContext.status
+    };
+
+    fetch(endpoint, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token }}'
+        },
+        body: JSON.stringify(payload)
+    })
+    .then(res => res.json())
+    .then(data => {
+        btn.disabled = false;
+        btn.innerHTML = originalContent;
+
+        if (data.ok) {
+            // Close modal
+            const modalEl = document.getElementById('smsModal');
+            const modalInstance = bootstrap.Modal.getInstance(modalEl);
+            if (modalInstance) modalInstance.hide();
+
+            // Show Toast or Alert
+            const alertBox = document.createElement('div');
+            alertBox.className = 'alert alert-success alert-dismissible fade show position-fixed top-0 start-50 translate-middle-x mt-4 shadow-lg';
+            alertBox.style.zIndex = '9999';
+            alertBox.innerHTML = `
+                <i class="bi bi-check-circle-fill me-2 fs-5"></i>
+                <strong>تم الإرسال بنجاح!</strong> ${data.msg || 'تم إرسال رسالة SMS للعميل بنجاح.'}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            `;
+            document.body.appendChild(alertBox);
+            setTimeout(() => {
+                alertBox.remove();
+            }, 5000);
+        } else {
+            showSMSError(data.error || 'حدث خطأ أثناء محاولة الإرسال');
+        }
+    })
+    .catch(err => {
+        btn.disabled = false;
+        btn.innerHTML = originalContent;
+        showSMSError('تعذر الاتصال بالخادم: ' + err.message);
+    });
 }
 
 // Cash Settlement Live Calculation

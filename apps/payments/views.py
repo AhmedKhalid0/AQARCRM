@@ -128,11 +128,14 @@ def invoice_detail_view(request, pk):
     public_token = signer.sign(invoice.pk)
 
     from apps.settings_app.models import SystemSettings
+    from apps.sms.models import SMSTemplate, SMSGatewayConfig
     settings = SystemSettings.get_settings()
     reminder_days = settings.installment_reminder_days
     reminder_threshold = timezone.now().date() + timezone.timedelta(days=reminder_days)
     
     total_overdue = sum(inst.total_remaining for inst in installments if inst.is_overdue or inst.status == 'overdue')
+    sms_templates = SMSTemplate.objects.filter(is_active=True).order_by('category', 'title')
+    sms_gateway_config = SMSGatewayConfig.get_solo()
 
     context = {
         'invoice': invoice,
@@ -148,6 +151,12 @@ def invoice_detail_view(request, pk):
         'whatsapp_reminder_message': settings.whatsapp_reminder_message,
         'whatsapp_partial_payment_message': settings.whatsapp_partial_payment_message,
         'whatsapp_installment_paid_message': settings.whatsapp_installment_paid_message,
+        'sms_contract_message': getattr(settings, 'sms_contract_message', ''),
+        'sms_reminder_message': getattr(settings, 'sms_reminder_message', ''),
+        'sms_partial_payment_message': getattr(settings, 'sms_partial_payment_message', ''),
+        'sms_installment_paid_message': getattr(settings, 'sms_installment_paid_message', ''),
+        'sms_templates': sms_templates,
+        'sms_gateway_config': sms_gateway_config,
         'today': timezone.now().date(),
     }
     return render(request, 'payments/invoice_detail.html', context)

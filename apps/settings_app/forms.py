@@ -90,6 +90,23 @@ class WhatsAppSettingsForm(forms.ModelForm):
         }
 
 
+class SMSContractSettingsForm(forms.ModelForm):
+    class Meta:
+        model = SystemSettings
+        fields = [
+            'sms_contract_message',
+            'sms_reminder_message',
+            'sms_partial_payment_message',
+            'sms_installment_paid_message',
+        ]
+        widgets = {
+            'sms_contract_message': forms.Textarea(attrs={**FC, 'rows': 4}),
+            'sms_reminder_message': forms.Textarea(attrs={**FC, 'rows': 4}),
+            'sms_partial_payment_message': forms.Textarea(attrs={**FC, 'rows': 4}),
+            'sms_installment_paid_message': forms.Textarea(attrs={**FC, 'rows': 4}),
+        }
+
+
 class StageForm(forms.ModelForm):
     class Meta:
         model = Stage
