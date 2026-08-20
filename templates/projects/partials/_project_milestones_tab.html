@@ -1,0 +1,401 @@
+{% load humanize %}
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <div>
+            <h5 class="mb-1 fw-bold text-dark">
+                <i class="bi bi-cone-striped me-2 text-warning"></i>مراحل التنفيذ الإنشائي وتوثيق الموقع (Construction Milestones)
+            </h5>
+            <p class="text-muted small mb-0">متابعة الجدول الزمني الإنشائي، نسب الإنجاز الميداني، وسجل التقارير المصورة.</p>
+        </div>
+        {% if request.user.profile.is_manager %}
+        <button class="btn btn-primary rounded-pill px-4 shadow-sm" data-bs-toggle="modal" data-bs-target="#addMilestoneModal">
+            <i class="bi bi-plus-lg me-1"></i> إضافة مرحلة تنفيذ
+        </button>
+        {% endif %}
+    </div>
+
+    <div class="card-body p-4">
+        
+        <!-- Overall Project Progress Header Card -->
+        <div class="p-4 rounded-4 mb-4 text-white position-relative overflow-hidden shadow-sm" 
+             style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);">
+            <div class="row align-items-center g-3">
+                <div class="col-md-7">
+                    <span class="badge bg-warning text-dark fw-bold px-3 py-1 mb-2 rounded-pill">
+                        <i class="bi bi-shield-check me-1"></i>حالة إنجاز المشروع الإجمالية
+                    </span>
+                    <h4 class="fw-bold mb-1">نسبة الإنجاز الإنشائي: <span class="text-warning">{{ project.overall_construction_progress }}%</span></h4>
+                    <p class="text-white-50 small mb-3">
+                        تم اكتمال <strong>{{ project.completed_milestones_count }}</strong> من أصل <strong>{{ milestones.count }}</strong> مراحل تنفيذ معتمدة.
+                    </p>
+                    <div class="progress" style="height: 12px; border-radius: 6px; background: rgba(255,255,255,0.15);">
+                        <div class="progress-bar progress-bar-striped progress-bar-animated bg-warning" role="progressbar" 
+                             style="width: {{ project.overall_construction_progress }}%;"></div>
+                    </div>
+                </div>
+                <div class="col-md-5 text-md-end">
+                    <div class="d-inline-flex gap-3 text-center">
+                        <div class="p-3 rounded-3" style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.1); min-width: 100px;">
+                            <div class="fs-4 fw-bold text-white">{{ milestones.count }}</div>
+                            <div class="text-white-50 small" style="font-size:0.75rem;">إجمالي المراحل</div>
+                        </div>
+                        <div class="p-3 rounded-3" style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.1); min-width: 100px;">
+                            <div class="fs-4 fw-bold text-success">{{ project.completed_milestones_count }}</div>
+                            <div class="text-white-50 small" style="font-size:0.75rem;">مراحل مكتملة</div>
+                        </div>
+                        <div class="p-3 rounded-3" style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.1); min-width: 100px;">
+                            <div class="fs-4 fw-bold text-warning">{{ project.overall_construction_progress }}%</div>
+                            <div class="text-white-50 small" style="font-size:0.75rem;">الإنجاز الفعلي</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {% if milestones %}
+        <!-- Milestones Timeline & Cards -->
+        <div class="row g-4">
+            {% for milestone in milestones %}
+            <div class="col-lg-6 col-xl-6">
+                <div class="card h-100 border rounded-4 shadow-sm position-relative overflow-hidden" 
+                     style="border-color: {% if milestone.status == 'completed' %}#10b981{% elif milestone.status == 'in_progress' %}#f59e0b{% elif milestone.status == 'delayed' %}#ef4444{% else %}#e2e8f0{% endif %} !important; border-width: 2px !important;">
+                    
+                    <!-- Milestone Header -->
+                    <div class="p-3 border-bottom d-flex justify-content-between align-items-start" 
+                         style="background: {% if milestone.status == 'completed' %}#f0fdf4{% elif milestone.status == 'in_progress' %}#fffbeb{% elif milestone.status == 'delayed' %}#fef2f2{% else %}#f8fafc{% endif %};">
+                        <div>
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <span class="badge bg-dark text-white rounded-pill px-2">#{{ milestone.order }}</span>
+                                <h6 class="fw-bold mb-0 text-dark">{{ milestone.title }}</h6>
+                            </div>
+                            {% if milestone.contractor_name %}
+                            <div class="text-muted small">
+                                <i class="bi bi-building me-1"></i>المقاول: <strong>{{ milestone.contractor_name }}</strong>
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Status Badge -->
+                        <div>
+                            {% if milestone.status == 'completed' %}
+                                <span class="badge rounded-pill bg-success px-3 py-2"><i class="bi bi-check2-circle me-1"></i>مكتملة بنجاح</span>
+                            {% elif milestone.status == 'in_progress' %}
+                                <span class="badge rounded-pill bg-warning text-dark px-3 py-2"><i class="bi bi-gear-wide-connected me-1"></i>قيد التنفيذ</span>
+                            {% elif milestone.status == 'delayed' %}
+                                <span class="badge rounded-pill bg-danger px-3 py-2"><i class="bi bi-exclamation-triangle me-1"></i>متأخرة عن الجدول</span>
+                            {% elif milestone.status == 'on_hold' %}
+                                <span class="badge rounded-pill bg-secondary px-3 py-2"><i class="bi bi-pause-circle me-1"></i>معلقة</span>
+                            {% else %}
+                                <span class="badge rounded-pill bg-light text-secondary border px-3 py-2"><i class="bi bi-clock me-1"></i>لم تبدأ بعد</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="card-body p-3 d-flex flex-column justify-content-between">
+                        
+                        <!-- Description if exists -->
+                        {% if milestone.description %}
+                        <p class="text-muted small mb-3">{{ milestone.description }}</p>
+                        {% endif %}
+
+                        <!-- Featured Photo / Latest Site Update -->
+                        {% if milestone.featured_image %}
+                        <div class="position-relative mb-3 rounded-3 overflow-hidden border" style="height: 160px;">
+                            <img src="{{ milestone.featured_image.url }}" alt="{{ milestone.title }}" class="w-100 h-100 object-fit-cover">
+                            <span class="position-absolute bottom-0 start-0 m-2 badge bg-dark bg-opacity-75 text-white rounded-pill px-2 py-1 small">
+                                <i class="bi bi-camera me-1"></i>آخر صورة موثقة للموقع
+                            </span>
+                        </div>
+                        {% endif %}
+
+                        <!-- Progress Bar & Weight -->
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-1" style="font-size:0.85rem;">
+                                <span class="fw-semibold text-muted">
+                                    نسبة الإنجاز:
+                                    {% if milestone.weight_percentage %}<span class="badge bg-light text-muted border font-monospace ms-1">الوزن: {{ milestone.weight_percentage }}%</span>{% endif %}
+                                </span>
+                                <span class="fw-bold fs-6 {% if milestone.progress_percentage == 100 %}text-success{% else %}text-primary{% endif %}">
+                                    {{ milestone.progress_percentage }}%
+                                </span>
+                            </div>
+                            <div class="progress" style="height: 10px; border-radius: 5px;">
+                                <div class="progress-bar {% if milestone.progress_percentage == 100 %}bg-success{% elif milestone.status == 'delayed' %}bg-danger{% else %}bg-warning{% endif %}" 
+                                     role="progressbar" style="width: {{ milestone.progress_percentage }}%;"></div>
+                            </div>
+                        </div>
+
+                        <!-- Dates Grid -->
+                        <div class="row g-2 p-2 rounded-3 bg-light border mb-3" style="font-size:0.8rem;">
+                            <div class="col-4">
+                                <div class="text-muted">البدء المستهدف:</div>
+                                <div class="fw-bold text-dark">{{ milestone.target_start_date|date:"Y-m-d"|default:"-" }}</div>
+                            </div>
+                            <div class="col-4">
+                                <div class="text-muted">الانتهاء المخطط:</div>
+                                <div class="fw-bold text-dark">{{ milestone.target_completion_date|date:"Y-m-d"|default:"-" }}</div>
+                            </div>
+                            <div class="col-4">
+                                <div class="text-muted">الانتهاء الفعلي:</div>
+                                <div class="fw-bold {% if milestone.actual_completion_date %}text-success{% else %}text-muted{% endif %}">
+                                    {{ milestone.actual_completion_date|date:"Y-m-d"|default:"قيد العمل" }}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Progress Updates Stream Trigger -->
+                        {% if milestone.progress_updates.all %}
+                        <div class="mb-3">
+                            <button class="btn btn-sm btn-light border w-100 text-start d-flex justify-content-between align-items-center py-2 px-3 rounded-3" 
+                                    type="button" data-bs-toggle="collapse" data-bs-target="#updatesCollapse_{{ milestone.id }}">
+                                <span><i class="bi bi-clock-history me-1 text-primary"></i>سجل التحديثات الميدانية ({{ milestone.progress_updates.count }})</span>
+                                <i class="bi bi-chevron-down small"></i>
+                            </button>
+                            <div class="collapse mt-2" id="updatesCollapse_{{ milestone.id }}">
+                                <div class="border rounded-3 p-2 bg-white" style="max-height: 200px; overflow-y: auto;">
+                                    {% for update in milestone.progress_updates.all %}
+                                    <div class="p-2 border-bottom last-border-0 mb-1 rounded bg-light" style="font-size:0.8rem;">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <span class="badge bg-primary-subtle text-primary rounded-pill px-2">{{ update.progress_percentage }}%</span>
+                                            <span class="text-muted" style="font-size:0.75rem;">{{ update.created_at|date:"Y-m-d H:i" }}</span>
+                                        </div>
+                                        <div class="text-dark">{{ update.notes }}</div>
+                                        {% if update.photo %}
+                                        <div class="mt-1">
+                                            <a href="{{ update.photo.url }}" target="_blank" class="badge bg-light text-primary border text-decoration-none">
+                                                <i class="bi bi-image me-1"></i>عرض الصورة المرفقة
+                                            </a>
+                                        </div>
+                                        {% endif %}
+                                        {% if update.created_by %}
+                                        <div class="text-muted mt-1" style="font-size:0.7rem;">
+                                            <i class="bi bi-person me-1"></i>سجل بواسطة: {{ update.created_by.get_full_name|default:update.created_by.username }}
+                                        </div>
+                                        {% endif %}
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        <!-- Actions Footer -->
+                        <div class="d-flex align-items-center justify-content-between pt-2 border-top gap-2 flex-wrap">
+                            <button class="btn btn-sm btn-outline-warning text-dark rounded-pill px-3 shadow-sm" 
+                                    data-bs-toggle="modal" data-bs-target="#addProgressModal_{{ milestone.id }}">
+                                <i class="bi bi-camera-fill me-1 text-warning"></i>تسجيل تحديث وصورة
+                            </button>
+
+                            {% if request.user.profile.is_manager %}
+                            <div class="d-flex align-items-center gap-1">
+                                <button class="btn btn-sm btn-outline-secondary rounded-pill px-2" data-bs-toggle="modal" data-bs-target="#editMilestoneModal_{{ milestone.id }}" title="تعديل">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+
+                                <form method="POST" action="{% url 'project_milestone_delete' milestone.pk %}" class="d-inline" onsubmit="return confirm('هل أنت متأكد من حذف هذه المرحلة وسجل تحديثاتها؟');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-2" title="حذف">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                            {% endif %}
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- Log Progress Modal -->
+            <div class="modal fade" id="addProgressModal_{{ milestone.id }}" tabindex="-1">
+                <div class="modal-dialog">
+                    <form method="POST" action="{% url 'project_milestone_progress_update' milestone.pk %}" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <div class="modal-content rounded-4 border-0 shadow">
+                            <div class="modal-header border-bottom">
+                                <h6 class="modal-title fw-bold"><i class="bi bi-camera me-2 text-warning"></i>تسجيل تحديث ميداني للمرحلة: {{ milestone.title }}</h6>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body p-4">
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold">نسبة الإنجاز الحالية بعد هذا التحديث (%) *</label>
+                                    <input type="number" name="progress_percentage" class="form-control" min="0" max="100" value="{{ milestone.progress_percentage }}" required>
+                                    <div class="form-text">النسبة السابقة: {{ milestone.progress_percentage }}% (إذا كانت 100% ستتحول المرحلة تلقائياً لمكتملة).</div>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold">تقرير المتابعة الميداني وملاحظات الأعمال المنفذة *</label>
+                                    <textarea name="notes" class="form-control" rows="3" placeholder="تفاصيل الصب، الحفر، التوريدات، أو الأعمال المكتملة بالموقع..." required></textarea>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold">صورة حية من الموقع للتوثيق (اختياري)</label>
+                                    <input type="file" name="photo" class="form-control" accept="image/*">
+                                </div>
+                            </div>
+                            <div class="modal-footer border-top bg-light">
+                                <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">إلغاء</button>
+                                <button type="submit" class="btn btn-primary rounded-pill px-4 shadow-sm">حفظ التحديث</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Edit Milestone Modal -->
+            <div class="modal fade" id="editMilestoneModal_{{ milestone.id }}" tabindex="-1">
+                <div class="modal-dialog modal-lg">
+                    <form method="POST" action="{% url 'project_milestone_update' milestone.pk %}" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <div class="modal-content rounded-4 border-0 shadow">
+                            <div class="modal-header border-bottom">
+                                <h6 class="modal-title fw-bold"><i class="bi bi-pencil-square me-2 text-primary"></i>تعديل مرحلة التنفيذ: {{ milestone.title }}</h6>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body p-4">
+                                <div class="row g-3">
+                                    <div class="col-md-9">
+                                        <label class="form-label fw-semibold">اسم مرحلة التنفيذ *</label>
+                                        <input type="text" name="title" class="form-control" value="{{ milestone.title }}" required>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label fw-semibold">الترتيب *</label>
+                                        <input type="number" name="order" class="form-control" value="{{ milestone.order }}" required>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold">تاريخ البدء المستهدف</label>
+                                        <input type="date" name="target_start_date" class="form-control" value="{{ milestone.target_start_date|date:'Y-m-d'|default:'' }}">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold">تاريخ الانتهاء المخطط</label>
+                                        <input type="date" name="target_completion_date" class="form-control" value="{{ milestone.target_completion_date|date:'Y-m-d'|default:'' }}">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold">نسبة الإنجاز (%)</label>
+                                        <input type="number" name="progress_percentage" class="form-control" min="0" max="100" value="{{ milestone.progress_percentage }}">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold">الوزن النسبي في المشروع (%)</label>
+                                        <input type="number" name="weight_percentage" class="form-control" min="0" max="100" value="{{ milestone.weight_percentage }}">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold">حالة المرحلة *</label>
+                                        <select name="status" class="form-select">
+                                            <option value="not_started" {% if milestone.status == 'not_started' %}selected{% endif %}>لم تبدأ بعد</option>
+                                            <option value="in_progress" {% if milestone.status == 'in_progress' %}selected{% endif %}>قيد التنفيذ والعمل</option>
+                                            <option value="completed" {% if milestone.status == 'completed' %}selected{% endif %}>مكتملة بنجاح</option>
+                                            <option value="delayed" {% if milestone.status == 'delayed' %}selected{% endif %}>متأخرة عن الجدول</option>
+                                            <option value="on_hold" {% if milestone.status == 'on_hold' %}selected{% endif %}>معلقة مؤقتاً</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold">المقاول / الشركة المنفذة</label>
+                                        <input type="text" name="contractor_name" class="form-control" value="{{ milestone.contractor_name|default:'' }}">
+                                    </div>
+                                    <div class="col-md-12">
+                                        <label class="form-label fw-semibold">تاريخ الانتهاء الفعلي</label>
+                                        <input type="date" name="actual_completion_date" class="form-control" value="{{ milestone.actual_completion_date|date:'Y-m-d'|default:'' }}">
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label fw-semibold">الوصف والمواصفات الفنية</label>
+                                        <textarea name="description" class="form-control" rows="2">{{ milestone.description|default:'' }}</textarea>
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label fw-semibold">صورة الغلاف / توثيق الإنجاز</label>
+                                        <input type="file" name="featured_image" class="form-control" accept="image/*">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="modal-footer border-top bg-light">
+                                <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">إلغاء</button>
+                                <button type="submit" class="btn btn-primary rounded-pill px-4 shadow-sm">حفظ التعديلات</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <div class="mb-3">
+                <i class="bi bi-cone-striped text-muted" style="font-size:3.5rem;"></i>
+            </div>
+            <h6 class="fw-bold text-dark">لم يتم إضافة أي مراحل تنفيذ إنشائي لهذا المشروع بعد</h6>
+            <p class="text-muted small">سجل مراحل البناء والتنفيذ (الأساسات، الخرسانات، التشطيبات) لتوثيق نسب الإنجاز بالصور وإظهار مصداقية المشروع للعملاء.</p>
+            {% if request.user.profile.is_manager %}
+            <button class="btn btn-primary rounded-pill px-4 mt-2 shadow-sm" data-bs-toggle="modal" data-bs-target="#addMilestoneModal">
+                <i class="bi bi-plus-lg me-1"></i> إضافة المرحلة الأولى
+            </button>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Add Milestone Modal -->
+<div class="modal fade" id="addMilestoneModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <form method="POST" action="{% url 'project_milestone_create' project.pk %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="modal-content rounded-4 border-0 shadow">
+                <div class="modal-header border-bottom">
+                    <h6 class="modal-title fw-bold"><i class="bi bi-plus-circle me-2 text-warning"></i>إضافة مرحلة تنفيذ إنشائي جديدة</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-9">
+                            <label class="form-label fw-semibold">اسم مرحلة التنفيذ *</label>
+                            <input type="text" name="title" class="form-control" placeholder="مثال: أعمال الحفر والأساسات الخرسانية" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">الترتيب *</label>
+                            <input type="number" name="order" class="form-control" value="{{ milestones.count|add:1 }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">تاريخ البدء المستهدف</label>
+                            <input type="date" name="target_start_date" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">تاريخ الانتهاء المخطط</label>
+                            <input type="date" name="target_completion_date" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">نسبة الإنجاز المبدئية (%)</label>
+                            <input type="number" name="progress_percentage" class="form-control" min="0" max="100" value="0">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">الوزن النسبي في المشروع (%)</label>
+                            <input type="number" name="weight_percentage" class="form-control" min="0" max="100" value="20">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">حالة المرحلة *</label>
+                            <select name="status" class="form-select">
+                                <option value="not_started" selected>لم تبدأ بعد</option>
+                                <option value="in_progress">قيد التنفيذ والعمل</option>
+                                <option value="completed">مكتملة بنجاح</option>
+                                <option value="delayed">متأخرة عن الجدول</option>
+                                <option value="on_hold">معلقة مؤقتاً</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">المقاول / الشركة المنفذة</label>
+                            <input type="text" name="contractor_name" class="form-control" placeholder="اسم المقاول أو الاستشاري">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">الوصف والمواصفات الفنية</label>
+                            <textarea name="description" class="form-control" rows="2" placeholder="تفاصيل ومواصفات هذه المرحلة..."></textarea>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">صورة الغلاف / توثيق الإنجاز</label>
+                            <input type="file" name="featured_image" class="form-control" accept="image/*">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top bg-light">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 shadow-sm">حفظ وإنشاء المرحلة</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>

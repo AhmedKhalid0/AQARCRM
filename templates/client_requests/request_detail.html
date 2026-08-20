@@ -253,9 +253,10 @@
                 </div>
 
                 <div class="d-flex gap-2">
-                    <a href="tel:{{ req.lead.phone }}" class="btn btn-outline-primary btn-sm flex-fill rounded-pill py-2 fw-bold">
-                        <i class="bi bi-telephone me-1"></i>اتصال
-                    </a>
+                    <button type="button" class="btn btn-outline-primary btn-sm flex-fill rounded-pill py-2 fw-bold"
+                            onclick="window.AQARVoIP ? window.AQARVoIP.makeCall('{{ req.lead.phone }}', '{{ req.lead.pk }}', '{{ req.lead.full_name|escapejs }}') : window.location.href='tel:{{ req.lead.phone }}'">
+                        <i class="bi bi-telephone-fill me-1"></i>اتصال
+                    </button>
                     <a href="https://wa.me/{{ req.lead.phone|cut:'+'|cut:' ' }}" target="_blank" class="btn btn-outline-success btn-sm flex-fill rounded-pill py-2 fw-bold">
                         <i class="bi bi-whatsapp me-1"></i>واتساب
                     </a>
@@ -360,15 +361,25 @@
 
                         <!-- Unit Action CTAs -->
                         <div class="d-flex flex-wrap justify-content-between align-items-center pt-3 border-top gap-2">
-                            <div class="d-flex gap-2">
+                            <div class="d-flex gap-2 flex-wrap">
                                 <a href="{% url 'unit_detail' unit.pk %}" class="btn btn-sm btn-light border rounded-pill px-3 fw-bold">
                                     <i class="bi bi-eye me-1"></i>تفاصيل الوحدة
                                 </a>
                                 <a href="{% url 'unit_quotation_builder' unit.pk %}?lead={{ req.lead.pk }}" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold">
                                     <i class="bi bi-file-earmark-pdf-fill me-1"></i>عرض سعر PDF
                                 </a>
+                                <button type="button" 
+                                        class="btn btn-sm btn-success rounded-pill px-3 fw-bold d-inline-flex align-items-center gap-1 shadow-2xs"
+                                        data-bs-toggle="modal" 
+                                        data-bs-target="#aiPitchModal"
+                                        hx-get="{% url 'ai_assistant:generate_pitch' %}?lead_id={{ req.lead.id }}&unit_id={{ unit.pk }}&modal=1"
+                                        hx-target="#aiPitchModalBody"
+                                        hx-indicator="#aiPitchModalSpinner">
+                                    <i class="bi bi-stars"></i>
+                                    <span>صياغة بيعية AI</span>
+                                </button>
                                 <a href="{{ unit.whatsapp_url }}" target="_blank" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-bold">
-                                    <i class="bi bi-whatsapp me-1"></i>مشاركة مع العميل
+                                    <i class="bi bi-whatsapp me-1"></i>مشاركة سريعة
                                 </a>
                             </div>
 
@@ -673,6 +684,37 @@
                     </button>
                 </div>
             </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: AI WhatsApp Pitch -->
+<div class="modal fade" id="aiPitchModal" tabindex="-1" aria-labelledby="aiPitchModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow-lg">
+            <div class="modal-header bg-white border-bottom p-3 px-4">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="p-2 rounded-3 bg-success bg-opacity-10 text-success d-inline-flex align-items-center justify-content-center">
+                        <i class="bi bi-whatsapp fs-5"></i>
+                    </span>
+                    <div>
+                        <h6 class="modal-title fw-bold mb-0" id="aiPitchModalLabel">رسالة تسويقية ذكية مقترحة للواتساب</h6>
+                        <small class="text-muted">صياغة بيعية مقنعة مخصصة بواسطة الذكاء الاصطناعي</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4 position-relative">
+                <div id="aiPitchModalSpinner" class="htmx-indicator position-absolute top-50 start-50 translate-middle text-center bg-white bg-opacity-90 p-4 rounded-4" style="z-index:10;">
+                    <div class="spinner-border text-success mb-2" role="status"></div>
+                    <div class="small fw-bold text-dark">جاري صياغة الرسالة التسويقية...</div>
+                </div>
+                <div id="aiPitchModalBody">
+                    <div class="text-center py-4 text-muted">
+                        <div class="spinner-border spinner-border-sm text-primary me-1"></div> جاري تجهيز الرسالة...
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>

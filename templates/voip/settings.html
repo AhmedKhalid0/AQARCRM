@@ -1,0 +1,479 @@
+{% extends "base.html" %}
+{% load static i18n %}
+
+{% block title %}إعدادات السنترال والكول سنتر (VoIP){% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+    <!-- Breadcrumb & Header -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1">
+                    <li class="breadcrumb-item"><a href="{% url 'dashboard' %}" class="text-decoration-none">الرئيسية</a></li>
+                    <li class="breadcrumb-item"><a href="{% url 'settings_dashboard' %}" class="text-decoration-none">الإعدادات</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">السنترال والكول سنتر (VoIP)</li>
+                </ol>
+            </nav>
+            <h4 class="fw-bolder text-dark mb-0 d-flex align-items-center gap-2">
+                <i class="bi bi-telephone-outbound-fill text-primary"></i>
+                إعدادات السنترال الهجين والكول سنتر الذكي
+            </h4>
+            <p class="text-muted small mb-0 mt-1">التحكم في مزودي الاتصال (محلي / سحابي)، توجيه المكالمات، المكالمات الفائتة، وتحويلات الموظفين</p>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+            <a href="{% url 'voip:call_list' %}" class="btn btn-outline-primary rounded-pill px-3 fw-bold">
+                <i class="bi bi-journal-text me-1"></i>سجل المكالمات
+            </a>
+            <a href="{% url 'voip:missed_calls' %}" class="btn btn-outline-danger rounded-pill px-3 fw-bold">
+                <i class="bi bi-telephone-x me-1"></i>المكالمات الفائتة
+            </a>
+            <button type="button" class="btn btn-success rounded-pill px-3 fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#simulateInboundModal">
+                <i class="bi bi-play-circle-fill me-1"></i>تجربة مكالمة واردة (محاكاة)
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Settings Form -->
+    <form method="POST" action="{% url 'voip:settings' %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="save_config">
+
+        <!-- Master Toggle Card -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden" style="border-right: 5px solid {% if config.is_active %}#10b981{% else %}#ef4444{% endif %} !important;">
+            <div class="card-body p-4">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="rounded-circle p-3 d-flex align-items-center justify-content-center"
+                             style="width: 56px; height: 56px; background: {% if config.is_active %}#d1fae5{% else %}#fee2e2{% endif %}; color: {% if config.is_active %}#059669{% else %}#dc2626{% endif %};">
+                            <i class="bi {% if config.is_active %}bi-telephone-fill{% else %}bi-telephone-x-fill{% endif %} fs-3"></i>
+                        </div>
+                        <div>
+                            <h5 class="fw-bold mb-1 text-dark">تفعيل منظومة السنترال والاتصال الذكي في النظام</h5>
+                            <p class="text-muted small mb-0">عند التعطيل، لن تظهر أي أزرار أو ويدجتس للاتصال الصوتي في صفحات الموقع بالكامل.</p>
+                        </div>
+                    </div>
+                    <div class="form-check form-switch form-switch-lg">
+                        <input class="form-check-input" type="checkbox" name="is_active" id="masterVoipToggle" style="width: 3.5rem; height: 1.8rem; cursor: pointer;" {% if config.is_active %}checked{% endif %}>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <!-- Left Column: Provider & PBX Technical Details -->
+            <div class="col-lg-6">
+                <!-- Provider Selection Card -->
+                <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+                    <div class="card-header bg-white border-bottom p-3 d-flex align-items-center gap-2">
+                        <i class="bi bi-hdd-network text-primary fs-5"></i>
+                        <h6 class="fw-bold mb-0 text-dark">مزود خدمة الاتصال والسنترال (Provider Mode)</h6>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold text-dark">نوع السنترال النشط</label>
+                            <select name="provider" id="providerSelect" class="form-select form-select-lg rounded-3 fw-bold" onchange="toggleProviderSections()">
+                                {% for val, label in config.PROVIDER_CHOICES %}
+                                <option value="{{ val }}" {% if config.provider == val %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                            <div class="form-text mt-2 text-muted">
+                                يمكنك اختيار وضع المحاكاة للتجربة المحلية بدون خطوط، أو ربط سنترال شركتك المحلي أو السحابي.
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold text-dark">رقم المتصل الموحد للشركة (Caller ID)</label>
+                            <input type="text" name="company_caller_id" class="form-control rounded-3" value="{{ config.company_caller_id }}" placeholder="مثال: 0233445566 أو 19888">
+                            <div class="form-text">الرقم الرسمي الذي يظهر للعميل على هاتفه عند الاتصال به من النظام.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Local PBX Config (Asterisk AMI / FreePBX / Grandstream) -->
+                <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white" id="localPbxSection">
+                    <div class="card-header bg-white border-bottom p-3 d-flex align-items-center gap-2">
+                        <i class="bi bi-server text-success fs-5"></i>
+                        <h6 class="fw-bold mb-0 text-dark">إعدادات السنترال المحلي (Asterisk / FreePBX / Grandstream)</h6>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="row g-3">
+                            <div class="col-md-8">
+                                <label class="form-label small fw-bold">عنوان السيرفر المحلي (Host / IP)</label>
+                                <input type="text" name="server_host" class="form-control" value="{{ config.server_host }}" placeholder="192.168.1.200 أو pbx.local">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-bold">منفذ AMI Port</label>
+                                <input type="number" name="ami_port" class="form-control" value="{{ config.ami_port }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">مستخدم AMI (Username)</label>
+                                <input type="text" name="ami_username" class="form-control" value="{{ config.ami_username }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">كلمة مرور AMI (Secret)</label>
+                                <input type="password" name="ami_secret" class="form-control" value="{{ config.ami_secret }}">
+                            </div>
+                            <div class="col-md-8">
+                                <label class="form-label small fw-bold">رابط WebRTC WSS (للاتصال من المتصفح)</label>
+                                <input type="text" name="webrtc_wss_url" class="form-control" value="{{ config.webrtc_wss_url }}" placeholder="wss://192.168.1.200:8089/ws">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-bold">سياق الاتصال (Context)</label>
+                                <input type="text" name="context_name" class="form-control" value="{{ config.context_name }}">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cloud VoIP Config (Twilio / Zadarma) -->
+                <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white" id="cloudPbxSection">
+                    <div class="card-header bg-white border-bottom p-3 d-flex align-items-center gap-2">
+                        <i class="bi bi-cloud-arrow-up-fill text-info fs-5"></i>
+                        <h6 class="fw-bold mb-0 text-dark">إعدادات السنترال السحابي (Twilio / Zadarma)</h6>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">Account SID / API Key</label>
+                                <input type="text" name="account_sid" class="form-control" value="{{ config.account_sid }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">Auth Token / Secret</label>
+                                <input type="password" name="auth_token" class="form-control" value="{{ config.auth_token }}">
+                            </div>
+                            <div class="col-md-12">
+                                <label class="form-label small fw-bold">رقم الخط السحابي الصادر (From Number)</label>
+                                <input type="text" name="from_number" class="form-control" value="{{ config.from_number }}" placeholder="+1234567890">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Routing, Missed Calls & AI -->
+            <div class="col-lg-6">
+                <!-- Inbound Routing Strategy & Working Hours -->
+                <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+                    <div class="card-header bg-white border-bottom p-3 d-flex align-items-center gap-2">
+                        <i class="bi bi-shuffle text-warning fs-5"></i>
+                        <h6 class="fw-bold mb-0 text-dark">توجيه المكالمات الواردة وساعات العمل</h6>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">استراتيجية توزيع المكالمات الواردة على البائعين</label>
+                            <select name="inbound_routing_strategy" class="form-select rounded-3">
+                                {% for val, label in config.ROUTING_STRATEGIES %}
+                                <option value="{{ val }}" {% if config.inbound_routing_strategy == val %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-6">
+                                <label class="form-label small fw-bold">بداية العمل الرسمي</label>
+                                <input type="time" name="working_hours_start" class="form-control" value="{{ config.working_hours_start|time:'H:i' }}">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-bold">نهاية العمل الرسمي</label>
+                                <input type="time" name="working_hours_end" class="form-control" value="{{ config.working_hours_end|time:'H:i' }}">
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">الإجراء التلقائي خارج أوقات العمل</label>
+                            <select name="after_hours_action" class="form-select">
+                                {% for val, label in config.AFTER_HOURS_ACTIONS %}
+                                <option value="{{ val }}" {% if config.after_hours_action == val %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">رقم التحويل المباشر خارج أوقات العمل (إن وجد)</label>
+                            <input type="text" name="after_hours_forward_number" class="form-control" value="{{ config.after_hours_forward_number }}" placeholder="01xxxxxxxxx">
+                        </div>
+
+                        <div>
+                            <label class="form-label small fw-bold">نص الرد الصوتي خارج أوقات العمل</label>
+                            <textarea name="after_hours_message_ar" class="form-control" rows="2">{{ config.after_hours_message_ar }}</textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Missed Calls Automation & AI -->
+                <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+                    <div class="card-header bg-white border-bottom p-3 d-flex align-items-center gap-2">
+                        <i class="bi bi-robot text-purple fs-5" style="color:#7c3aed;"></i>
+                        <h6 class="fw-bold mb-0 text-dark">أتمتة المكالمات الفائتة والذكاء الاصطناعي</h6>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" name="auto_create_lead_on_unknown" id="autoLeadCheck" {% if config.auto_create_lead_on_unknown %}checked{% endif %}>
+                            <label class="form-check-label fw-bold text-dark" for="autoLeadCheck">
+                                إنشاء ملف عميل جديد تلقائياً عند اتصال رقم غير مسجل
+                            </label>
+                            <div class="text-muted small">ينشئ Lead فوراً ويوثق مصدره كـ "اتصال هاتفي وارد".</div>
+                        </div>
+
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" name="auto_whatsapp_on_missed" id="autoWhatsAppCheck" {% if config.auto_whatsapp_on_missed %}checked{% endif %}>
+                            <label class="form-check-label fw-bold text-dark" for="autoWhatsAppCheck">
+                                إرسال رسالة اعتذار وترحيب آلية عبر WhatsApp للمكالمة الفائتة
+                            </label>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">قالب رسالة الواتساب للمكالمة الفائتة</label>
+                            <textarea name="missed_call_whatsapp_template" class="form-control" rows="2">{{ config.missed_call_whatsapp_template }}</textarea>
+                            <div class="form-text">استخدم <code>{company_name}</code> لإدراج اسم شركتك تلقائياً.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">مهلة الـ SLA لمعاودة الاتصال بالمكالمة الفائتة (بالدقائق)</label>
+                            <input type="number" name="missed_call_sla_minutes" class="form-control" value="{{ config.missed_call_sla_minutes }}" min="1" max="120">
+                            <div class="form-text">يتم إنشاء مهمة عاجلة للبائع بمؤقت تنازلي.</div>
+                        </div>
+
+                        <hr class="my-3">
+
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" name="auto_ai_analysis" id="autoAiCheck" {% if config.auto_ai_analysis %}checked{% endif %}>
+                            <label class="form-check-label fw-bold text-dark" for="autoAiCheck">
+                                تفريغ وتحليل المكالمات بالذكاء الاصطناعي (Google Gemini 1.5 Flash)
+                            </label>
+                            <div class="text-muted small">توليد التفريغ الصوتي، الملخص، المشاعر، الاعتراضات، والإجراء المقترح.</div>
+                        </div>
+
+                        <div>
+                            <label class="form-label small fw-bold">مفتاح Gemini API مخصص (اختياري)</label>
+                            <input type="password" name="ai_api_key" class="form-control" value="{{ config.ai_api_key }}" placeholder="AIzaSy...">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Submit Button Bar -->
+        <div class="card border-0 shadow-sm rounded-4 p-3 bg-white mb-4">
+            <div class="d-flex align-items-center justify-content-between">
+                <span class="text-muted small"><i class="bi bi-shield-check text-success me-1"></i>يتم حفظ الإعدادات وتطبيقها لحظياً على جميع صفحات النظام.</span>
+                <button type="submit" class="btn btn-primary rounded-pill px-5 fw-bold shadow-sm">
+                    <i class="bi bi-check-lg me-1"></i>حفظ وتطبيق الإعدادات
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <!-- User Extensions Management Table -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white overflow-hidden">
+        <div class="card-header bg-white border-bottom p-3 d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-people-fill text-primary fs-5"></i>
+                <h6 class="fw-bold mb-0 text-dark">جدول تحويلات الموظفين (Extensions Mapping)</h6>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" data-bs-toggle="modal" data-bs-target="#addExtensionModal">
+                <i class="bi bi-plus-lg me-1"></i>إضافة تحويلة موظف
+            </button>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="bg-light">
+                    <tr>
+                        <th class="ps-3">التحويلة</th>
+                        <th>المستخدم / البائع</th>
+                        <th>البريد الإلكتروني</th>
+                        <th>التحويل المباشر للموبايل</th>
+                        <th>اتصال المتصفح (WebRTC)</th>
+                        <th>الحالة</th>
+                        <th class="text-end pe-3">إجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ext in extensions %}
+                    <tr>
+                        <td class="ps-3">
+                            <span class="badge bg-primary bg-opacity-10 text-primary fs-6 px-3 py-1 rounded-pill fw-bold border border-primary border-opacity-25">
+                                {{ ext.extension_number }}
+                            </span>
+                        </td>
+                        <td class="fw-bold text-dark">{{ ext.user.get_full_name|default:ext.user.username }}</td>
+                        <td class="text-muted small">{{ ext.user.email|default:"-" }}</td>
+                        <td>{{ ext.forward_to_mobile|default:"-" }}</td>
+                        <td>
+                            {% if ext.is_webrtc_enabled %}
+                            <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2 py-1 small">مفعل</span>
+                            {% else %}
+                            <span class="badge bg-secondary bg-opacity-10 text-secondary rounded-pill px-2 py-1 small">معطل</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if ext.is_available_for_calls %}
+                            <span class="badge bg-success rounded-pill px-2 py-1 small"><i class="bi bi-circle-fill me-1" style="font-size:0.5rem;"></i>متاح</span>
+                            {% else %}
+                            <span class="badge bg-danger rounded-pill px-2 py-1 small">غير متاح</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end pe-3">
+                            <form method="POST" action="{% url 'voip:settings' %}" class="d-inline" onsubmit="return confirm('هل أنت متأكد من حذف هذه التحويلة؟');">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="delete_extension">
+                                <input type="hidden" name="extension_id" value="{{ ext.id }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger rounded-circle p-1" style="width:32px; height:32px;" title="حذف التحويلة">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-center py-4 text-muted">
+                            <i class="bi bi-telephone-x fs-2 d-block mb-2 text-secondary"></i>
+                            لم يتم ربط أي تحويلات للموظفين حتى الآن. اضغط على "إضافة تحويلة موظف" لربط البائعين بالسنترال.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Add Extension -->
+<div class="modal fade" id="addExtensionModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <form method="POST" action="{% url 'voip:settings' %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="save_extension">
+                <div class="modal-header border-bottom p-3">
+                    <h6 class="modal-title fw-bold text-dark"><i class="bi bi-person-plus-fill text-primary me-1"></i> ربط تحويلة جديدة لبائع</h6>
+                    <button type="button" class="btn-close m-0" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">اختر الموظف / البائع</label>
+                        <select name="user_id" class="form-select rounded-3" required>
+                            {% for u in all_users %}
+                            <option value="{{ u.id }}">{{ u.get_full_name|default:u.username }} ({{ u.email }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-6">
+                            <label class="form-label fw-bold">رقم التحويلة (Extension)</label>
+                            <input type="text" name="extension_number" class="form-control rounded-3" placeholder="مثال: 101" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-bold">كلمة مرور SIP</label>
+                            <input type="password" name="sip_password" class="form-control rounded-3" value="123456">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">رقم الموبايل للتحويل الخلوي (اختياري)</label>
+                        <input type="text" name="forward_to_mobile" class="form-control rounded-3" placeholder="01xxxxxxxxx">
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" name="is_webrtc_enabled" id="modalWebrtc" checked>
+                        <label class="form-check-label fw-bold" for="modalWebrtc">تفعيل الاتصال المباشر من المتصفح (WebRTC Softphone)</label>
+                    </div>
+                </div>
+                <div class="modal-footer border-top p-3">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold">حفظ التحويلة</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Simulate Inbound Call -->
+<div class="modal fade" id="simulateInboundModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-bottom p-3">
+                <h6 class="modal-title fw-bold text-dark"><i class="bi bi-telephone-inbound-fill text-success me-1"></i> اختبار استقبال مكالمة واردة (محاكاة)</h6>
+                <button type="button" class="btn-close m-0" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="text-muted small mb-3">
+                    أدخل رقم هاتف لاختبار كيفية استقبال السنترال للمكالمة، وتجربة فتح بطاقة العميل المنبثقة (Screen Pop-up)، وإنشاء العميل تلقائياً إن لم يكن مسجلاً.
+                </p>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">رقم المتصل التجريبي</label>
+                    <input type="text" id="simCallerNumber" class="form-control rounded-3 fs-5 text-center fw-bold" value="01012345678" placeholder="01xxxxxxxxx">
+                </div>
+                <div id="simResultAlert" class="d-none alert alert-info rounded-3 small"></div>
+            </div>
+            <div class="modal-footer border-top p-3">
+                <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">إغلاق</button>
+                <button type="button" class="btn btn-success rounded-pill px-4 fw-bold shadow-sm" onclick="runSimulateInboundCall()">
+                    <i class="bi bi-phone-vibrate me-1"></i>بدء رنين المكالمة الواردة
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleProviderSections() {
+    const p = document.getElementById('providerSelect')?.value;
+    const localSec = document.getElementById('localPbxSection');
+    const cloudSec = document.getElementById('cloudPbxSection');
+    
+    if (p === 'twilio' || p === 'zadarma') {
+        if (cloudSec) cloudSec.style.display = 'block';
+        if (localSec) localSec.style.display = 'none';
+    } else if (p === 'mock') {
+        if (cloudSec) cloudSec.style.display = 'none';
+        if (localSec) localSec.style.display = 'none';
+    } else {
+        if (cloudSec) cloudSec.style.display = 'none';
+        if (localSec) localSec.style.display = 'block';
+    }
+}
+document.addEventListener('DOMContentLoaded', toggleProviderSections);
+
+function runSimulateInboundCall() {
+    const num = document.getElementById('simCallerNumber')?.value;
+    const alertBox = document.getElementById('simResultAlert');
+    if (!num) return;
+    
+    fetch("{% url 'voip:simulate_inbound' %}", {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-CSRFToken': '{{ csrf_token }}'
+        },
+        body: 'caller_number=' + encodeURIComponent(num)
+    }).then(r => r.json()).then(res => {
+        if (alertBox) {
+            alertBox.classList.remove('d-none', 'alert-danger');
+            alertBox.classList.add('alert-success');
+            alertBox.innerHTML = `<strong>تم استقبال المكالمة بنجاح!</strong><br>
+                                 العميل: ${res.lead_name || num}<br>
+                                 التحويلة المستهدفة: ${res.target_extension}<br>
+                                 البائع: ${res.agent_name}`;
+        }
+        // Trigger softphone screen popup
+        if (window.AQARVoIP && window.AQARVoIP.triggerIncomingPopUp) {
+            window.AQARVoIP.triggerIncomingPopUp({
+                call_id: res.call_id,
+                caller_number: num,
+                lead_name: res.lead_name || num,
+                lead_id: res.lead_id
+            });
+        }
+    }).catch(err => {
+        if (alertBox) {
+            alertBox.classList.remove('d-none', 'alert-success');
+            alertBox.classList.add('alert-danger');
+            alertBox.innerText = 'حدث خطأ أثناء المحاكاة: ' + err;
+        }
+    });
+}
+</script>
+{% endblock %}

@@ -227,12 +227,14 @@
                                     onmouseout="this.style.transform='scale(1)'" title="واتساب">
                                     <i class="bi bi-whatsapp fs-6"></i>
                                 </a>
-                                <a href="tel:{{ lead.phone }}" class="btn btn-sm rounded-circle shadow-sm"
-                                    style="background:#007bff;color:#fff;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;transition: transform 0.2s;"
+                                <button type="button" class="btn btn-sm rounded-circle shadow-sm"
+                                    style="background:#007bff;color:#fff;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;transition: transform 0.2s; border:none;"
                                     onmouseover="this.style.transform='scale(1.1)'"
-                                    onmouseout="this.style.transform='scale(1)'" title="اتصال">
-                                    <i class="bi bi-telephone fs-6"></i>
-                                </a>
+                                    onmouseout="this.style.transform='scale(1)'"
+                                    onclick="window.AQARVoIP ? window.AQARVoIP.makeCall('{{ lead.phone }}', '{{ lead.pk }}', '{{ lead.full_name|escapejs }}') : window.location.href='tel:{{ lead.phone }}'"
+                                    title="اتصال فوري (VoIP)">
+                                    <i class="bi bi-telephone-fill fs-6"></i>
+                                </button>
                                 <a href="{% url 'lead_detail' lead.pk %}"
                                     class="btn btn-sm btn-outline-primary rounded-circle shadow-sm"
                                     style="width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;transition: transform 0.2s;"

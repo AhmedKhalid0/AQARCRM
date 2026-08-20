@@ -128,7 +128,11 @@
         <button type="button" class="btn rounded-pill px-4 py-2 shadow-sm text-white fw-bold" style="background:#25D366;" data-bs-toggle="modal" data-bs-target="#whatsappSendModal" title="إرسال رسالة واتساب عبر القوالب الجاهزة">
             <i class="bi bi-whatsapp me-2 fs-5 align-middle"></i>واتساب
         </button>
-        <a href="tel:{{ lead.phone }}" class="btn btn-primary rounded-pill px-4 py-2 shadow-sm" style="font-weight:700;"><i class="bi bi-telephone me-2 fs-5 align-middle"></i>اتصال</a>
+        <button type="button" class="btn btn-primary rounded-pill px-4 py-2 shadow-sm" style="font-weight:700;"
+                onclick="window.AQARVoIP ? window.AQARVoIP.makeCall('{{ lead.phone|default:lead.phone_alt }}', '{{ lead.pk }}', '{{ lead.full_name|escapejs }}') : window.location.href='tel:{{ lead.phone }}'"
+                title="اتصال فوري بالعميل عبر السنترال (VoIP)">
+            <i class="bi bi-telephone-fill me-2 fs-5 align-middle"></i>اتصال
+        </button>
         <a href="{% url 'lead_update' lead.pk %}" class="btn btn-light border rounded-pill px-4 py-2 shadow-sm" style="font-weight:700;"><i class="bi bi-pencil me-2 fs-5 align-middle"></i>تعديل</a>
     </div>
 </div>
@@ -179,8 +183,25 @@
                 </button>
             </li>
             <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-voip-calls" type="button" role="tab" id="tab-voip-calls-btn">
+                    <i class="bi bi-telephone-fill me-1 text-success"></i>سجل المكالمات (VoIP)
+                    {% if lead.voip_calls.count > 0 %}
+                    <span class="badge bg-success bg-opacity-10 text-success rounded-pill ms-1">{{ lead.voip_calls.count }}</span>
+                    {% endif %}
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
                 <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-whatsapp" type="button" role="tab" hx-get="{% url 'whatsapp_lead_chat' lead.pk %}" hx-target="#leadChatWidgetContainer" hx-swap="innerHTML">
                     <i class="bi bi-whatsapp me-1 text-success"></i>شات الواتساب
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-ai-recommendations" type="button" role="tab"
+                        hx-get="{% url 'ai_assistant:lead_recommendations' lead.pk %}"
+                        hx-target="#tab-ai-recommendations"
+                        hx-trigger="click once">
+                    <i class="bi bi-stars me-1 text-primary"></i>ترشيحات الوحدات (AI)
+                    <span class="badge rounded-pill ms-1" style="background:#ede9fe; color:#6d28d9;">Smart Match</span>
                 </button>
             </li>
             <li class="nav-item" role="presentation">
@@ -848,6 +869,11 @@
                 </div>
             </div>
 
+            <!-- Tab: VoIP Calls & Audio Recordings -->
+            <div class="tab-pane fade" id="tab-voip-calls" role="tabpanel">
+                {% include 'voip/partials/_call_logs_tab.html' %}
+            </div>
+
             <!-- Tab: SMS Messages -->
             <div class="tab-pane fade" id="tab-sms" role="tabpanel">
                 {% include 'leads/partials/_sms_tab.html' %}
@@ -860,6 +886,15 @@
                         <div class="spinner-border text-success" role="status"></div>
                         <p class="small text-muted mt-2">جاري تحميل محادثة الواتساب المباشرة...</p>
                     </div>
+                </div>
+            </div>
+
+            <!-- Tab: AI Smart Recommendations -->
+            <div class="tab-pane fade" id="tab-ai-recommendations" role="tabpanel">
+                <div class="card border-0 shadow-sm rounded-4 p-5 text-center bg-white">
+                    <div class="spinner-border text-primary mb-3" role="status" style="width:3rem;height:3rem;"></div>
+                    <h6 class="fw-bold text-dark mb-1">جاري تحليل المخزون والمطابقة الذكية لاحتياجات العميل...</h6>
+                    <p class="text-muted small mb-0">يتم احتساب درجات التوافق والميزانية وإعداد الترشيحات المخصصة</p>
                 </div>
             </div>
 

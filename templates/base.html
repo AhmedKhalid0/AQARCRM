@@ -133,6 +133,14 @@
                 <i class="bi bi-chat-left-text-fill text-primary"></i>
                 <span>بوابة الرسائل (SMS)</span>
             </a>
+            <a href="{% url 'voip:call_list' %}" class="sidebar__link {% if '/voip/calls' in request.path %}active{% endif %}">
+                <i class="bi bi-telephone-fill text-success"></i>
+                <span>سجل المكالمات (VoIP)</span>
+            </a>
+            <a href="{% url 'voip:missed_calls' %}" class="sidebar__link {% if '/voip/missed' in request.path %}active{% endif %}">
+                <i class="bi bi-telephone-x-fill text-danger"></i>
+                <span>المكالمات الفائتة</span>
+            </a>
 
             <!-- ─── 4. PROJECTS & INVENTORY ─── -->
             <div class="sidebar__section-title">
@@ -268,6 +276,10 @@
             <a href="{% url 'settings_dashboard' %}" class="sidebar__link {% if request.path == '/settings/' %}active{% endif %}">
                 <i class="bi bi-gear-wide-connected text-warning"></i>
                 <span>إعدادات النظام</span>
+            </a>
+            <a href="{% url 'voip:settings' %}" class="sidebar__link {% if '/voip/settings' in request.path %}active{% endif %}">
+                <i class="bi bi-telephone-outbound text-primary"></i>
+                <span>إعدادات السنترال (VoIP)</span>
             </a>
             {% endif %}
         </nav>
@@ -640,6 +652,13 @@
     {% if user.is_authenticated %}
         {% include 'ai_assistant/_chat_drawer.html' %}
         <script src="{% static 'js/ai_chat.js' %}"></script>
+    {% endif %}
+
+    <!-- VoIP Softphone & In-Browser Calling System -->
+    {% if sys_voip_active and user.is_authenticated %}
+        {% include 'voip/partials/_floating_softphone.html' %}
+        {% include 'voip/partials/_incoming_call_modal.html' %}
+        <script src="{% static 'js/voip_softphone.js' %}"></script>
     {% endif %}
 
     {% block extra_js %}{% endblock %}

@@ -1,0 +1,114 @@
+{% load humanize %}
+
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+    <!-- Header -->
+    <div class="card-header bg-white border-bottom p-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div class="d-flex align-items-center gap-3">
+            <div class="rounded-circle p-3 d-flex align-items-center justify-content-center" style="width:48px; height:48px; background:rgba(16, 185, 129, 0.1); color:#10b981;">
+                <i class="bi bi-people-fill fs-4"></i>
+            </div>
+            <div>
+                <h5 class="fw-bold mb-1 text-dark">المشترون والعملاء المحتملون لهذه الوحدة (AI Buyer Match)</h5>
+                <p class="text-muted small mb-0">تحليل فوري لقاعدة بيانات العملاء المسجلين لاستخراج أفضل الراغبين في شراء هذه الوحدة</p>
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-light text-success border px-3 py-2 fw-bold">
+                <i class="bi bi-person-check-fill me-1"></i> {{ matched_leads|length }} عميل مرشح
+            </span>
+        </div>
+    </div>
+
+    <!-- Body -->
+    <div class="card-body p-0">
+        {% if matched_leads %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" style="font-size: 0.9rem;">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">العميل المحتمل</th>
+                        <th>نسبة التوافق</th>
+                        <th>الميزانية المحددة</th>
+                        <th>البائع المسؤول</th>
+                        <th>تفاصيل التطابق</th>
+                        <th class="text-end pe-4">إجراءات سريعة</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in matched_leads %}
+                    {% with lead=item.lead %}
+                    <tr>
+                        <td class="ps-4">
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="rounded-circle bg-primary bg-opacity-10 text-primary fw-bold d-flex align-items-center justify-content-center" style="width:36px; height:36px; font-size:0.85rem;">
+                                    {{ lead.full_name|slice:":1" }}
+                                </div>
+                                <div>
+                                    <a href="{% url 'lead_detail' lead.pk %}" class="fw-bold text-dark text-decoration-none hover-primary">
+                                        {{ lead.full_name }}
+                                    </a>
+                                    <div class="text-muted small" dir="ltr">{{ lead.phone }}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge rounded-pill px-3 py-2 fw-bold text-white shadow-2xs" 
+                                  style="background: {% if item.score >= 80 %}#10b981{% elif item.score >= 65 %}#4f46e5{% else %}#f59e0b{% endif %}; font-size:0.8rem;">
+                                {{ item.score }}%
+                            </span>
+                        </td>
+                        <td>
+                            <div class="fw-bold text-success" dir="ltr">
+                                {% if lead.budget_min or lead.budget_max %}
+                                {{ lead.budget_min|default:0|intcomma }} - {{ lead.budget_max|default:"∞"|intcomma }} ج.م
+                                {% else %}
+                                <span class="text-muted small">غير محددة</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge bg-light text-dark border px-2 py-1 small">
+                                <i class="bi bi-person me-1 text-primary"></i>{{ lead.assigned_to.get_full_name|default:lead.assigned_to.username|default:"غير مُعيّن" }}
+                            </span>
+                        </td>
+                        <td>
+                            <ul class="mb-0 ps-3 text-muted" style="font-size:0.75rem;">
+                                {% for r in item.reasons|slice:":2" %}
+                                <li>{{ r }}</li>
+                                {% endfor %}
+                            </ul>
+                        </td>
+                        <td class="text-end pe-4">
+                            <div class="d-flex align-items-center justify-content-end gap-2">
+                                <button type="button" 
+                                        class="btn btn-sm btn-success rounded-pill px-3 fw-bold d-inline-flex align-items-center gap-1 shadow-2xs"
+                                        data-bs-toggle="modal" 
+                                        data-bs-target="#aiPitchModal"
+                                        hx-get="{% url 'ai_assistant:generate_pitch' %}?lead_id={{ lead.id }}&unit_id={{ unit.id }}&modal=1"
+                                        hx-target="#aiPitchModalBody"
+                                        hx-indicator="#aiPitchModalSpinner">
+                                    <i class="bi bi-whatsapp"></i>
+                                    <span>صياغة واتساب</span>
+                                </button>
+                                <a href="{% url 'lead_detail' lead.pk %}" class="btn btn-sm btn-light border rounded-pill px-2" title="فتح بطاقة العميل">
+                                    <i class="bi bi-box-arrow-up-right"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endwith %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <div class="rounded-circle p-3 d-inline-flex align-items-center justify-content-center bg-light text-muted mb-2">
+                <i class="bi bi-people fs-2"></i>
+            </div>
+            <h6 class="fw-bold text-dark">لا يوجد عملاء مطابقون بنسبة عالية حالياً</h6>
+            <p class="text-muted small mb-0">سيتم إشعارك فور تسجيل أي عميل مهتم بهذه الفئة والميزانية.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>

@@ -57,6 +57,7 @@ LOCAL_APPS = [
     'apps.cheques',
     'apps.sms',
     'apps.ai_assistant',
+    'apps.voip',
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -93,6 +94,7 @@ TEMPLATES = [
                 'django.template.context_processors.i18n',
                 'apps.settings_app.context_processors.system_settings',
                 'apps.notifications.context_processors.unread_notifications',
+                'apps.voip.context_processors.voip_context',
             ],
         },
     },

@@ -39,6 +39,7 @@ urlpatterns = [
     path('cheques/', include('apps.cheques.urls')),
     path('sms/', include('apps.sms.urls')),
     path('ai/', include('apps.ai_assistant.urls')),
+    path('voip/', include('apps.voip.urls', namespace='voip')),
 
     # API URLs
     path('api/v1/auth/', include('apps.accounts.api_urls')),

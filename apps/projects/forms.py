@@ -2,7 +2,10 @@
 Projects Forms
 """
 from django import forms
-from .models import Project, Unit, UnitType, UnitStatus
+from .models import (
+    Project, Unit, UnitType, UnitStatus,
+    ProjectLaunch, ProjectMilestone, MilestoneProgressUpdate
+)
 
 
 class ProjectForm(forms.ModelForm):
@@ -45,15 +48,24 @@ class UnitForm(forms.ModelForm):
         widget=forms.TextInput(attrs={'class': 'form-control numeric-format', 'dir': 'ltr', 'placeholder': 'مثال: 5,000,000'})
     )
 
+    def __init__(self, *args, **kwargs):
+        project = kwargs.pop('project', None)
+        super().__init__(*args, **kwargs)
+        if project:
+            self.fields['launch'].queryset = ProjectLaunch.objects.filter(project=project)
+        elif self.instance and self.instance.pk and self.instance.project:
+            self.fields['launch'].queryset = ProjectLaunch.objects.filter(project=self.instance.project)
+
     class Meta:
         model = Unit
-        fields = ['unit_number', 'building', 'unit_type', 'status', 'area', 'price',
+        fields = ['unit_number', 'building', 'unit_type', 'status', 'launch', 'area', 'price',
                   'bedrooms', 'bathrooms', 'floor', 'view', 'description']
         widgets = {
             'unit_number': forms.TextInput(attrs={'class': 'form-control', 'dir': 'ltr', 'placeholder': 'مثال: A-102'}),
             'building': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'مثال: عمارة A1 / بلوك 4'}),
             'unit_type': forms.Select(attrs={'class': 'form-select searchable-select'}),
             'status': forms.Select(attrs={'class': 'form-select searchable-select'}),
+            'launch': forms.Select(attrs={'class': 'form-select searchable-select'}),
             'area': forms.NumberInput(attrs={'class': 'form-control', 'dir': 'ltr', 'step': '0.01', 'placeholder': 'المساحة بالمتر المربع'}),
             'bedrooms': forms.NumberInput(attrs={'class': 'form-control', 'dir': 'ltr', 'placeholder': 'عدد الغرف'}),
             'bathrooms': forms.NumberInput(attrs={'class': 'form-control', 'dir': 'ltr', 'placeholder': 'عدد الحمامات'}),
@@ -66,6 +78,7 @@ class UnitForm(forms.ModelForm):
             'building': 'العمارة / البلوك',
             'unit_type': 'نوع الوحدة *',
             'status': 'الحالة *',
+            'launch': 'الطرح / مرحلة البيع',
             'area': 'المساحة (م²) *',
             'price': 'السعر *',
             'bedrooms': 'غرف النوم',
@@ -85,7 +98,7 @@ class UnitGeneralForm(forms.ModelForm):
 
     class Meta:
         model = Unit
-        fields = ['project', 'unit_number', 'building', 'unit_type', 'status', 'area', 'price',
+        fields = ['project', 'unit_number', 'building', 'unit_type', 'status', 'launch', 'area', 'price',
                   'bedrooms', 'bathrooms', 'floor', 'view', 'description']
         widgets = {
             'project': forms.Select(attrs={'class': 'form-select searchable-select'}),
@@ -93,6 +106,7 @@ class UnitGeneralForm(forms.ModelForm):
             'building': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'مثال: عمارة A1 / بلوك 4'}),
             'unit_type': forms.Select(attrs={'class': 'form-select searchable-select'}),
             'status': forms.Select(attrs={'class': 'form-select searchable-select'}),
+            'launch': forms.Select(attrs={'class': 'form-select searchable-select'}),
             'area': forms.NumberInput(attrs={'class': 'form-control', 'dir': 'ltr', 'step': '0.01', 'placeholder': 'المساحة بالمتر المربع'}),
             'bedrooms': forms.NumberInput(attrs={'class': 'form-control', 'dir': 'ltr', 'placeholder': 'عدد الغرف'}),
             'bathrooms': forms.NumberInput(attrs={'class': 'form-control', 'dir': 'ltr', 'placeholder': 'عدد الحمامات'}),
@@ -106,6 +120,7 @@ class UnitGeneralForm(forms.ModelForm):
             'building': 'العمارة / البلوك',
             'unit_type': 'نوع الوحدة *',
             'status': 'الحالة *',
+            'launch': 'الطرح / مرحلة البيع',
             'area': 'المساحة (م²) *',
             'price': 'السعر *',
             'bedrooms': 'غرف النوم',
@@ -195,3 +210,90 @@ class QuickReservationForm(forms.Form):
         label='ملاحظات الحجز',
         widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 2, 'placeholder': 'أي تفاصيل أو شروط خاصة بالحجز'})
     )
+
+
+class ProjectLaunchForm(forms.ModelForm):
+    target_sales_revenue = CommaDecimalField(
+        required=False,
+        label='المبيعات المستهدفة للطرح (ج.م)',
+        widget=forms.TextInput(attrs={'class': 'form-control numeric-format', 'dir': 'ltr', 'placeholder': 'مثال: 50,000,000'})
+    )
+
+    class Meta:
+        model = ProjectLaunch
+        fields = [
+            'name', 'code', 'launch_date', 'end_date', 'status',
+            'target_sales_revenue', 'pricing_terms', 'notes'
+        ]
+        widgets = {
+            'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'مثال: الطرح الأول - المرحلة الافتتاحية'}),
+            'code': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'مثال: PH-01'}),
+            'launch_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+            'end_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+            'status': forms.Select(attrs={'class': 'form-select'}),
+            'pricing_terms': forms.Textarea(attrs={'class': 'form-control', 'rows': 2, 'placeholder': 'شروط ونظم السداد الخاصة بهذا الطرح...'}),
+            'notes': forms.Textarea(attrs={'class': 'form-control', 'rows': 2, 'placeholder': 'أي تفاصيل تسويقية أو ملاحظات...'}),
+        }
+        labels = {
+            'name': 'اسم الطرح / المرحلة *',
+            'code': 'كود الطرح',
+            'launch_date': 'تاريخ فتح البيع *',
+            'end_date': 'تاريخ انتهاء الطرح',
+            'status': 'حالة الطرح *',
+            'pricing_terms': 'شروط وتسهيلات السداد',
+            'notes': 'ملاحظات',
+        }
+
+
+class ProjectMilestoneForm(forms.ModelForm):
+    class Meta:
+        model = ProjectMilestone
+        fields = [
+            'title', 'description', 'order', 'target_start_date',
+            'target_completion_date', 'actual_completion_date',
+            'progress_percentage', 'weight_percentage', 'status',
+            'contractor_name', 'featured_image'
+        ]
+        widgets = {
+            'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'مثال: أعمال الحفر والأساسات الخرسانية'}),
+            'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 2, 'placeholder': 'وصف الأعمال والمواصفات المشمولة...'}),
+            'order': forms.NumberInput(attrs={'class': 'form-control', 'min': 1}),
+            'target_start_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+            'target_completion_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+            'actual_completion_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+            'progress_percentage': forms.NumberInput(attrs={'class': 'form-control', 'min': 0, 'max': 100, 'placeholder': '0 - 100'}),
+            'weight_percentage': forms.NumberInput(attrs={'class': 'form-control', 'min': 0, 'max': 100, 'placeholder': 'وزن المرحلة من الإجمالي %'}),
+            'status': forms.Select(attrs={'class': 'form-select'}),
+            'contractor_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'اسم المقاول / الشركة المنفذة'}),
+            'featured_image': forms.FileInput(attrs={'class': 'form-control'}),
+        }
+        labels = {
+            'title': 'اسم مرحلة التنفيذ *',
+            'description': 'الوصف والملاحظات الفنية',
+            'order': 'ترتيب المرحلة',
+            'target_start_date': 'تاريخ البدء المستهدف',
+            'target_completion_date': 'تاريخ الانتهاء المخطط',
+            'actual_completion_date': 'تاريخ الانتهاء الفعلي',
+            'progress_percentage': 'نسبة الإنجاز (%)',
+            'weight_percentage': 'الوزن النسبي (%)',
+            'status': 'الحالة *',
+            'contractor_name': 'المقاول المنفذ',
+            'featured_image': 'صورة توثيق الإنجاز',
+        }
+
+
+class MilestoneProgressUpdateForm(forms.ModelForm):
+    class Meta:
+        model = MilestoneProgressUpdate
+        fields = ['progress_percentage', 'notes', 'photo']
+        widgets = {
+            'progress_percentage': forms.NumberInput(attrs={'class': 'form-control', 'min': 0, 'max': 100, 'placeholder': 'نسبة الإنجاز الحالية 0 - 100%'}),
+            'notes': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'تقرير الأعمال المنفذة وملاحظات الموقع...'}),
+            'photo': forms.FileInput(attrs={'class': 'form-control'}),
+        }
+        labels = {
+            'progress_percentage': 'نسبة الإنجاز بعد هذا التحديث (%) *',
+            'notes': 'تقرير المتابعة الميداني *',
+            'photo': 'صورة حية من الموقع للتوثيق',
+        }
+

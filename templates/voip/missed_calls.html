@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% load static i18n %}
+
+{% block title %}المكالمات الفائتة ومتابعة الـ SLA{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+    <!-- Header -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1">
+                    <li class="breadcrumb-item"><a href="{% url 'dashboard' %}" class="text-decoration-none">الرئيسية</a></li>
+                    <li class="breadcrumb-item"><a href="{% url 'voip:call_list' %}" class="text-decoration-none">سجل المكالمات</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">المكالمات الفائتة</li>
+                </ol>
+            </nav>
+            <h4 class="fw-bolder text-dark mb-0 d-flex align-items-center gap-2">
+                <i class="bi bi-telephone-x-fill text-danger"></i>
+                إدارة المكالمات الفائتة ومنظومة عدم ضياع العملاء (Zero-Leakage)
+            </h4>
+            <p class="text-muted small mb-0 mt-1">متابعة كافة المكالمات الواردة التي لم يُرد عليها وسرعة معاودة الاتصال خلال مهلة الـ SLA ({{ sla_minutes }} دقيقة)</p>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+            <a href="{% url 'voip:call_list' %}" class="btn btn-outline-secondary rounded-pill px-3 fw-bold">
+                <i class="bi bi-arrow-right me-1"></i>كافة المكالمات
+            </a>
+        </div>
+    </div>
+
+    <!-- Quick Stats Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm rounded-4 bg-white p-3 border-start border-4 border-danger">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <span class="text-muted small fw-bold d-block">مكالمات فائتة تنتظر المعاودة</span>
+                        <h3 class="fw-bolder text-danger mb-0 mt-1">{{ unreturned_count }}</h3>
+                    </div>
+                    <div class="rounded-circle p-3 bg-danger bg-opacity-10 text-danger">
+                        <i class="bi bi-telephone-x-fill fs-4"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm rounded-4 bg-white p-3 border-start border-4 border-success">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <span class="text-muted small fw-bold d-block">تمت معاودة الاتصال بنجاح</span>
+                        <h3 class="fw-bolder text-success mb-0 mt-1">{{ returned_count }}</h3>
+                    </div>
+                    <div class="rounded-circle p-3 bg-success bg-opacity-10 text-success">
+                        <i class="bi bi-telephone-check-fill fs-4"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm rounded-4 bg-white p-3 border-start border-4 border-primary">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <span class="text-muted small fw-bold d-block">الحد الأقصى للرد (SLA Target)</span>
+                        <h3 class="fw-bolder text-primary mb-0 mt-1">{{ sla_minutes }} <span class="fs-6 text-muted">دقيقة</span></h3>
+                    </div>
+                    <div class="rounded-circle p-3 bg-primary bg-opacity-10 text-primary">
+                        <i class="bi bi-stopwatch-fill fs-4"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter Tabs -->
+    <div class="d-flex gap-2 mb-3">
+        <a href="?filter=unreturned" class="btn rounded-pill px-4 fw-bold {% if filter_mode == 'unreturned' %}btn-danger shadow-sm{% else %}btn-outline-secondary{% endif %}">
+            <i class="bi bi-clock-history me-1"></i>تنتظر المعاودة ({{ unreturned_count }})
+        </a>
+        <a href="?filter=returned" class="btn rounded-pill px-4 fw-bold {% if filter_mode == 'returned' %}btn-success shadow-sm{% else %}btn-outline-secondary{% endif %}">
+            <i class="bi bi-check-circle me-1"></i>تمت المعاودة ({{ returned_count }})
+        </a>
+        <a href="?filter=all" class="btn rounded-pill px-4 fw-bold {% if filter_mode == 'all' %}btn-dark shadow-sm{% else %}btn-outline-secondary{% endif %}">
+            الكل
+        </a>
+    </div>
+
+    <!-- Table Card -->
+    <div class="card border-0 shadow-sm rounded-4 bg-white overflow-hidden mb-4">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="bg-light">
+                    <tr>
+                        <th class="ps-3">رقم العميل</th>
+                        <th>اسم العميل</th>
+                        <th>البائع المسؤول</th>
+                        <th>وقت الاتصال</th>
+                        <th>حالة المعاودة</th>
+                        <th class="text-end pe-3">إجراءات المتابعة</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in missed_calls %}
+                    <tr class="{% if not c.is_callback_completed %}table-warning table-opacity-25{% endif %}">
+                        <td class="ps-3 fw-bold font-monospace text-dark fs-6" dir="ltr">
+                            {{ c.caller_number }}
+                        </td>
+                        <td>
+                            {% if c.lead %}
+                            <a href="{% url 'lead_detail' c.lead.pk %}" class="fw-bold text-dark text-decoration-none hover-primary">
+                                <i class="bi bi-person-circle text-primary me-1"></i>{{ c.lead.full_name }}
+                            </a>
+                            {% else %}
+                            <span class="text-muted small">عميل اتصال وارد جديد</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if c.agent %}
+                            <span class="small fw-bold text-dark">{{ c.agent.get_full_name|default:c.agent.username }}</span>
+                            {% else %}
+                            <span class="badge bg-secondary rounded-pill px-2 py-1 small">غير معين</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-muted small">
+                            {{ c.start_time|date:"Y/m/d h:i A" }}
+                        </td>
+                        <td>
+                            {% if c.is_callback_completed %}
+                            <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-3 py-1 fw-bold">
+                                <i class="bi bi-check-circle-fill me-1"></i>تمت المعاودة ({% if c.callback_agent %}{{ c.callback_agent.first_name }}{% endif %})
+                            </span>
+                            {% else %}
+                            <span class="badge bg-danger text-white rounded-pill px-3 py-1 fw-bold animate__animated animate__pulse animate__infinite">
+                                <i class="bi bi-exclamation-circle-fill me-1"></i>تنتظر المعاودة العاجلة
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end pe-3">
+                            <div class="d-flex align-items-center justify-content-end gap-2">
+                                <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-bold shadow-sm" onclick="window.AQARVoIP && window.AQARVoIP.makeCall('{{ c.caller_number }}', '{{ c.lead.id|default:'' }}')" title="اتصال فوري بالعميل">
+                                    <i class="bi bi-telephone-fill me-1"></i>معاودة الاتصال
+                                </button>
+                                {% if not c.is_callback_completed %}
+                                <a href="{% url 'voip:mark_callback_completed' c.call_id %}" class="btn btn-sm btn-outline-primary rounded-pill px-2" title="توثيق إتمام المعاودة">
+                                    <i class="bi bi-check2-all"></i>
+                                </a>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center py-5 text-muted">
+                            <i class="bi bi-check2-circle fs-1 d-block mb-2 text-success"></i>
+                            ممتاز! لا توجد أي مكالمات فائتة معلقة حالياً.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

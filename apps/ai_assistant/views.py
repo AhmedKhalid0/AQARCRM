@@ -210,3 +210,64 @@ def ai_chat_export_excel_view(request, message_id):
     )
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
     return response
+
+
+# ─── AI Recommendations & Smart Matching Views ───
+
+from apps.leads.models import Lead
+from apps.projects.models import Unit
+from .services.recommendation_engine import (
+    recommend_units_for_lead,
+    recommend_leads_for_unit,
+    generate_ai_whatsapp_pitch,
+)
+
+
+@login_required
+def ai_lead_recommendations_view(request, lead_id):
+    """Returns top recommended units for a lead (HTML partial)."""
+    lead = get_object_or_404(Lead, id=lead_id)
+    recommendations = recommend_units_for_lead(lead, limit=6)
+    
+    return render(request, 'leads/partials/_ai_recommendations_tab.html', {
+        'lead': lead,
+        'recommendations': recommendations,
+    })
+
+
+@login_required
+def ai_unit_buyers_match_view(request, unit_id):
+    """Returns top matched buyers/leads for a unit (HTML partial)."""
+    unit = get_object_or_404(Unit, id=unit_id)
+    matched_leads = recommend_leads_for_unit(unit, limit=10)
+    
+    return render(request, 'projects/partials/_ai_buyers_tab.html', {
+        'unit': unit,
+        'matched_leads': matched_leads,
+    })
+
+
+@login_required
+def ai_generate_pitch_view(request):
+    """Generates AI WhatsApp sales pitch for a specific lead and unit."""
+    lead_id = request.GET.get('lead_id') or request.POST.get('lead_id')
+    unit_id = request.GET.get('unit_id') or request.POST.get('unit_id')
+    
+    if not lead_id or not unit_id:
+        return HttpResponse('<div class="alert alert-danger p-2 small">بيانات العميل أو الوحدة مفقودة.</div>', status=400)
+
+    lead = get_object_or_404(Lead, id=lead_id)
+    unit = get_object_or_404(Unit, id=unit_id)
+    
+    pitch_data = generate_ai_whatsapp_pitch(lead, unit)
+    
+    if request.headers.get('HX-Request') or request.GET.get('modal') == '1':
+        return render(request, 'ai_assistant/partials/_ai_pitch_modal_content.html', {
+            'lead': lead,
+            'unit': unit,
+            'pitch_text': pitch_data['pitch_text'],
+            'whatsapp_url': pitch_data['whatsapp_url'],
+        })
+        
+    return JsonResponse(pitch_data)
+

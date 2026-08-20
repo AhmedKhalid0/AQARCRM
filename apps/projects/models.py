@@ -116,6 +116,206 @@ class Project(models.Model):
         from django.db.models import Max
         return self.units.filter(is_active=True, price__gt=0).aggregate(Max('price'))['price__max']
 
+    @property
+    def overall_construction_progress(self):
+        """Calculates weighted or average construction progress percentage across milestones."""
+        milestones = self.milestones.all()
+        if not milestones.exists():
+            return 0
+        total_weight = sum(m.weight_percentage for m in milestones)
+        if total_weight > 0:
+            weighted_sum = sum(m.progress_percentage * m.weight_percentage for m in milestones)
+            return round(weighted_sum / total_weight)
+        else:
+            total_prog = sum(m.progress_percentage for m in milestones)
+            return round(total_prog / milestones.count())
+
+    @property
+    def active_launch(self):
+        """Returns the current active sales launch if any."""
+        return self.launches.filter(status='active').first() or self.launches.first()
+
+    @property
+    def completed_milestones_count(self):
+        return self.milestones.filter(models.Q(status='completed') | models.Q(progress_percentage=100)).count()
+
+
+class ProjectLaunch(models.Model):
+    """طرح أو مرحلة بيعية للمشروع (Sales Release / Launch Phase)"""
+    STATUS_CHOICES = [
+        ('upcoming', 'قادم / معلن عنه'),
+        ('active', 'مفتوح للبيع والحجز (Active Launch)'),
+        ('sold_out', 'مباع بالكامل (Sold Out)'),
+        ('closed', 'تم إغلاق الطرح'),
+        ('paused', 'معلق مؤقتاً'),
+    ]
+
+    project = models.ForeignKey(
+        Project, on_delete=models.CASCADE,
+        related_name='launches', verbose_name='المشروع'
+    )
+    name = models.CharField(
+        max_length=200, verbose_name='اسم الطرح / المرحلة البيعية',
+        help_text='مثال: الطرح الأول - المرحلة الافتتاحية'
+    )
+    code = models.CharField(
+        max_length=50, blank=True, verbose_name='كود الطرح',
+        help_text='مثال: PH-01 أو LCH-1'
+    )
+    launch_date = models.DateField(verbose_name='تاريخ فتح البيع')
+    end_date = models.DateField(null=True, blank=True, verbose_name='تاريخ انتهاء الطرح')
+    status = models.CharField(
+        max_length=20, choices=STATUS_CHOICES, default='active',
+        verbose_name='حالة الطرح'
+    )
+    target_sales_revenue = models.DecimalField(
+        max_digits=14, decimal_places=0, default=0, blank=True,
+        verbose_name='المبيعات المستهدفة (ج.م)'
+    )
+    pricing_terms = models.TextField(
+        blank=True, verbose_name='شروط وتسهيلات الدفع الخاصة بالطرح',
+        help_text='مثال: مقدم 10% وتقسيط حتى 7 سنوات'
+    )
+    notes = models.TextField(blank=True, verbose_name='ملاحظات وتفاصيل إضافية')
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        verbose_name='أضيف بواسطة'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'طرح بيعي للمشروع'
+        verbose_name_plural = 'طروحات ومراحل بيع المشاريع'
+        ordering = ['-launch_date', '-created_at']
+
+    def __str__(self):
+        return f"{self.project.name} - {self.name}"
+
+    @property
+    def total_units(self):
+        return self.units.filter(is_active=True).count()
+
+    @property
+    def available_units(self):
+        return self.units.filter(is_active=True, status__name='Available').count()
+
+    @property
+    def sold_units(self):
+        return self.units.filter(is_active=True, status__name='Sold').count()
+
+    @property
+    def reserved_units(self):
+        return self.units.filter(is_active=True, status__name='Reserved').count()
+
+    @property
+    def sold_percentage(self):
+        tot = self.total_units
+        if tot > 0:
+            return round((self.sold_units / tot) * 100, 1)
+        return 0
+
+    @property
+    def total_sales_value(self):
+        from django.db.models import Sum
+        val = self.units.filter(is_active=True, status__name='Sold').aggregate(Sum('price'))['price__sum']
+        return val or 0
+
+    @property
+    def target_achievement_percentage(self):
+        if self.target_sales_revenue and self.target_sales_revenue > 0:
+            return round((float(self.total_sales_value) / float(self.target_sales_revenue)) * 100, 1)
+        return 0
+
+
+class ProjectMilestone(models.Model):
+    """مرحلة تنفيذ إنشائي للمشروع (Construction Milestone / Phase)"""
+    STATUS_CHOICES = [
+        ('not_started', 'لم تبدأ بعد'),
+        ('in_progress', 'قيد التنفيذ والعمل'),
+        ('completed', 'مكتملة بنجاح'),
+        ('delayed', 'متأخرة عن الجدول'),
+        ('on_hold', 'معلقة مؤقتاً'),
+    ]
+
+    project = models.ForeignKey(
+        Project, on_delete=models.CASCADE,
+        related_name='milestones', verbose_name='المشروع'
+    )
+    title = models.CharField(
+        max_length=200, verbose_name='اسم مرحلة التنفيذ',
+        help_text='مثال: الحفر والأساسات، الهيكل الخرساني، التشطيبات والمرافق'
+    )
+    description = models.TextField(blank=True, verbose_name='وصف الأعمال والتفاصيل الفنية')
+    order = models.PositiveIntegerField(default=1, verbose_name='ترتيب المرحلة')
+    target_start_date = models.DateField(null=True, blank=True, verbose_name='تاريخ البدء المستهدف')
+    target_completion_date = models.DateField(null=True, blank=True, verbose_name='تاريخ الانتهاء المستهدف')
+    actual_completion_date = models.DateField(null=True, blank=True, verbose_name='تاريخ الانتهاء الفعلي')
+    progress_percentage = models.PositiveIntegerField(
+        default=0, verbose_name='نسبة إنجاز المرحلة (%)',
+        help_text='من 0 إلى 100%'
+    )
+    weight_percentage = models.PositiveIntegerField(
+        default=0, verbose_name='الوزن النسبي في المشروع (%)',
+        help_text='وزن هذه المرحلة من إجمالي تنفيذ المشروع'
+    )
+    status = models.CharField(
+        max_length=20, choices=STATUS_CHOICES, default='not_started',
+        verbose_name='حالة المرحلة'
+    )
+    contractor_name = models.CharField(
+        max_length=200, blank=True, verbose_name='المقاول / الشركة المنفذة'
+    )
+    featured_image = models.ImageField(
+        upload_to='projects/milestones/', blank=True, null=True,
+        verbose_name='صورة توثيق الإنجاز'
+    )
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        verbose_name='سجلت بواسطة'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'مرحلة تنفيذ إنشائي'
+        verbose_name_plural = 'مراحل التنفيذ الإنشائي'
+        ordering = ['order', 'target_start_date', 'created_at']
+
+    def __str__(self):
+        return f"{self.project.name} - {self.title} ({self.progress_percentage}%)"
+
+    @property
+    def is_completed(self):
+        return self.status == 'completed' or self.progress_percentage >= 100
+
+
+class MilestoneProgressUpdate(models.Model):
+    """سجل التحديث الميداني والصور لمرحلة التنفيذ"""
+    milestone = models.ForeignKey(
+        ProjectMilestone, on_delete=models.CASCADE,
+        related_name='progress_updates', verbose_name='المرحلة'
+    )
+    progress_percentage = models.PositiveIntegerField(verbose_name='نسبة الإنجاز المسجلة (%)')
+    notes = models.TextField(verbose_name='ملاحظات وتقرير الإنجاز الميداني')
+    photo = models.ImageField(
+        upload_to='projects/milestones/updates/', blank=True, null=True,
+        verbose_name='صورة توثيق الموقع'
+    )
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        verbose_name='سجل التحديث بواسطة'
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='تاريخ التحديث')
+
+    class Meta:
+        verbose_name = 'تحديث إنجاز مرحلة'
+        verbose_name_plural = 'سجل تحديثات الإنجاز'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.milestone.title} - {self.progress_percentage}% ({self.created_at.strftime('%Y-%m-%d')})"
+
 
 class ProjectImage(models.Model):
     """صور المشروع"""
@@ -200,6 +400,8 @@ class Unit(models.Model):
                                      help_text='السماح بعرض الوحدة في الروابط العامة')
     client = models.ForeignKey('leads.Lead', on_delete=models.SET_NULL, null=True, blank=True,
                                related_name='units', verbose_name='العميل المرتبط')
+    launch = models.ForeignKey('ProjectLaunch', on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name='units', verbose_name='الطرح / مرحلة البيع')
 
     # ─── Resale Fields (إعادة البيع) ───
     is_resale = models.BooleanField(default=False, verbose_name='وحدة إعادة بيع (Resale)')

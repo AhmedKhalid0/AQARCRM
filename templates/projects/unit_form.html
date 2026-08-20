@@ -111,6 +111,16 @@
                                     {{ form.status }}
                                     {% if form.status.errors %}<div class="text-danger small mt-1">{{ form.status.errors.0 }}</div>{% endif %}
                                 </div>
+
+                                {% if form.launch %}
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold text-secondary" for="{{ form.launch.id_for_label }}">
+                                        {{ form.launch.label }}
+                                    </label>
+                                    {{ form.launch }}
+                                    {% if form.launch.errors %}<div class="text-danger small mt-1">{{ form.launch.errors.0 }}</div>{% endif %}
+                                </div>
+                                {% endif %}
                             </div>
                         </div>
 

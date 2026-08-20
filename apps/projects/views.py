@@ -7,8 +7,14 @@ from django.contrib import messages
 from django.db.models import Q, Count
 from django.core.paginator import Paginator
 
-from .models import Project, Unit, UnitType, UnitStatus, ProjectFile, ProjectImage
-from .forms import ProjectForm, UnitForm
+from .models import (
+    Project, Unit, UnitType, UnitStatus, ProjectFile, ProjectImage,
+    ProjectLaunch, ProjectMilestone, MilestoneProgressUpdate
+)
+from .forms import (
+    ProjectForm, UnitForm, ProjectLaunchForm, ProjectMilestoneForm,
+    MilestoneProgressUpdateForm
+)
 from apps.accounts.permissions import has_role
 
 
@@ -202,26 +208,33 @@ def unit_list_view(request):
 
 @login_required
 def project_detail_view(request, pk):
-    """Project detail with units."""
+    """Project detail with units, sales launches, and construction milestones."""
     import json
     from django.db.models import Min, Max, Avg
 
     project = get_object_or_404(
-        Project.objects.prefetch_related('units__unit_type', 'units__status', 'images', 'files'),
+        Project.objects.prefetch_related(
+            'units__unit_type', 'units__status', 'units__launch',
+            'images', 'files',
+            'launches', 'milestones__progress_updates__created_by'
+        ),
         pk=pk
     )
 
-    units = project.units.filter(is_active=True).select_related('unit_type', 'status')
+    units = project.units.filter(is_active=True).select_related('unit_type', 'status', 'launch')
 
     # Unit filters
     unit_type_filter = request.GET.get('unit_type', '')
     status_filter = request.GET.get('status', '')
+    launch_filter = request.GET.get('launch', '')
 
     filtered_units = units
     if unit_type_filter:
         filtered_units = filtered_units.filter(unit_type_id=unit_type_filter)
     if status_filter:
         filtered_units = filtered_units.filter(status_id=status_filter)
+    if launch_filter:
+        filtered_units = filtered_units.filter(launch_id=launch_filter)
 
     # Matrix grouped units (grouped by building and floor)
     buildings_matrix = {}
@@ -268,9 +281,19 @@ def project_detail_view(request, pk):
     from apps.leads.models import Lead
     active_leads = Lead.objects.filter(is_active=True).order_by('full_name')
 
-    from .forms import QuickReservationForm, UnitResaleForm
+    # Launches & Milestones data
+    launches = project.launches.all().prefetch_related('units')
+    milestones = project.milestones.all().prefetch_related('progress_updates', 'progress_updates__created_by')
+
+    from .forms import (
+        QuickReservationForm, UnitResaleForm,
+        ProjectLaunchForm, ProjectMilestoneForm, MilestoneProgressUpdateForm
+    )
     quick_reservation_form = QuickReservationForm()
     resale_form = UnitResaleForm()
+    launch_form = ProjectLaunchForm()
+    milestone_form = ProjectMilestoneForm()
+    milestone_update_form = MilestoneProgressUpdateForm()
 
     context = {
         'project': project,
@@ -278,12 +301,18 @@ def project_detail_view(request, pk):
         'buildings_matrix': buildings_matrix,
         'unit_types': UnitType.objects.filter(is_active=True),
         'unit_statuses': UnitStatus.objects.filter(is_active=True),
+        'launches': launches,
+        'milestones': milestones,
         'unit_type_filter': unit_type_filter,
         'status_filter': status_filter,
+        'launch_filter': launch_filter,
         'payment_plans': payment_plans,
         'active_leads': active_leads,
         'quick_reservation_form': quick_reservation_form,
         'resale_form': resale_form,
+        'launch_form': launch_form,
+        'milestone_form': milestone_form,
+        'milestone_update_form': milestone_update_form,
         'stats': {
             'total': total_units,
             'available': available_units,
@@ -999,3 +1028,187 @@ def unit_cancel_resale_view(request, pk):
         unit.save()
         messages.success(request, f'✅ تم إلغاء طرح الوحدة #{unit.unit_number} من سوق الريسيل وإعادتها لحالة مباع.')
     return redirect('unit_detail', pk=pk)
+
+
+# ─── Project Launches (Sales Phases) Views ──────────────────────────────
+
+@login_required
+def project_launch_create_view(request, project_pk):
+    """Add a new sales launch / phase to a project."""
+    project = get_object_or_404(Project, pk=project_pk)
+    if not has_role(request.user, 'admin', 'sales_manager'):
+        messages.error(request, 'ليس لديك صلاحية لإضافة طروحات بيعية للمشروع.')
+        return redirect('project_detail', pk=project_pk)
+
+    if request.method == 'POST':
+        form = ProjectLaunchForm(request.POST)
+        if form.is_valid():
+            launch = form.save(commit=False)
+            launch.project = project
+            launch.created_by = request.user
+            launch.save()
+            messages.success(request, f'✅ تم إضافة الطرح "{launch.name}" بنجاح.')
+        else:
+            messages.error(request, '⚠️ يرجى تصحيح الأخطاء في استمارة الطرح.')
+
+    return redirect(f'/projects/{project_pk}/#tab-launches')
+
+
+@login_required
+def project_launch_update_view(request, pk):
+    """Edit an existing sales launch."""
+    launch = get_object_or_404(ProjectLaunch, pk=pk)
+    if not has_role(request.user, 'admin', 'sales_manager'):
+        messages.error(request, 'ليس لديك صلاحية لتعديل بيانات الطرح.')
+        return redirect('project_detail', pk=launch.project.pk)
+
+    if request.method == 'POST':
+        form = ProjectLaunchForm(request.POST, instance=launch)
+        if form.is_valid():
+            form.save()
+            messages.success(request, f'✅ تم تحديث بيانات الطرح "{launch.name}" بنجاح.')
+        else:
+            messages.error(request, '⚠️ يرجى تصحيح الأخطاء في الاستمارة.')
+
+    return redirect(f'/projects/{launch.project.pk}/#tab-launches')
+
+
+@login_required
+def project_launch_delete_view(request, pk):
+    """Delete a sales launch (units are unlinked)."""
+    launch = get_object_or_404(ProjectLaunch, pk=pk)
+    project_id = launch.project.pk
+    if not has_role(request.user, 'admin', 'sales_manager'):
+        messages.error(request, 'ليس لديك صلاحية لحذف الطرح.')
+        return redirect('project_detail', pk=project_id)
+
+    if request.method == 'POST':
+        launch_name = launch.name
+        launch.delete()
+        messages.success(request, f'✅ تم حذف الطرح "{launch_name}" بنجاح.')
+
+    return redirect(f'/projects/{project_id}/#tab-launches')
+
+
+@login_required
+def project_launch_status_toggle_view(request, pk, new_status):
+    """Quickly change launch status (active, sold_out, closed, etc.)."""
+    launch = get_object_or_404(ProjectLaunch, pk=pk)
+    if not has_role(request.user, 'admin', 'sales_manager'):
+        messages.error(request, 'ليس لديك صلاحية لتعديل حالة الطرح.')
+        return redirect('project_detail', pk=launch.project.pk)
+
+    valid_statuses = dict(ProjectLaunch.STATUS_CHOICES)
+    if new_status in valid_statuses:
+        launch.status = new_status
+        launch.save()
+        messages.success(request, f'✅ تم تغيير حالة الطرح "{launch.name}" إلى: {valid_statuses[new_status]}.')
+
+    return redirect(f'/projects/{launch.project.pk}/#tab-launches')
+
+
+# ─── Project Milestones & Construction Progress Views ────────────────────
+
+@login_required
+def project_milestone_create_view(request, project_pk):
+    """Add a new construction milestone to a project."""
+    project = get_object_or_404(Project, pk=project_pk)
+    if not has_role(request.user, 'admin', 'sales_manager'):
+        messages.error(request, 'ليس لديك صلاحية لإضافة مراحل تنفيذ للمشروع.')
+        return redirect('project_detail', pk=project_pk)
+
+    if request.method == 'POST':
+        form = ProjectMilestoneForm(request.POST, request.FILES)
+        if form.is_valid():
+            milestone = form.save(commit=False)
+            milestone.project = project
+            milestone.created_by = request.user
+            milestone.save()
+
+            if milestone.progress_percentage > 0:
+                MilestoneProgressUpdate.objects.create(
+                    milestone=milestone,
+                    progress_percentage=milestone.progress_percentage,
+                    notes='تسجيل مبدئي لمرحلة التنفيذ',
+                    photo=milestone.featured_image,
+                    created_by=request.user
+                )
+
+            messages.success(request, f'✅ تم إضافة مرحلة التنفيذ "{milestone.title}" بنجاح.')
+        else:
+            messages.error(request, '⚠️ يرجى تصحيح الأخطاء في استمارة مرحلة التنفيذ.')
+
+    return redirect(f'/projects/{project_pk}/#tab-milestones')
+
+
+@login_required
+def project_milestone_update_view(request, pk):
+    """Edit milestone details."""
+    milestone = get_object_or_404(ProjectMilestone, pk=pk)
+    if not has_role(request.user, 'admin', 'sales_manager'):
+        messages.error(request, 'ليس لديك صلاحية لتعديل مرحلة التنفيذ.')
+        return redirect('project_detail', pk=milestone.project.pk)
+
+    if request.method == 'POST':
+        form = ProjectMilestoneForm(request.POST, request.FILES, instance=milestone)
+        if form.is_valid():
+            milestone = form.save()
+            messages.success(request, f'✅ تم تحديث مرحلة التنفيذ "{milestone.title}" بنجاح.')
+        else:
+            messages.error(request, '⚠️ يرجى تصحيح أخطاء الاستمارة.')
+
+    return redirect(f'/projects/{milestone.project.pk}/#tab-milestones')
+
+
+@login_required
+def project_milestone_delete_view(request, pk):
+    """Delete a construction milestone."""
+    milestone = get_object_or_404(ProjectMilestone, pk=pk)
+    project_id = milestone.project.pk
+    if not has_role(request.user, 'admin', 'sales_manager'):
+        messages.error(request, 'ليس لديك صلاحية لحذف مرحلة التنفيذ.')
+        return redirect('project_detail', pk=project_id)
+
+    if request.method == 'POST':
+        title = milestone.title
+        milestone.delete()
+        messages.success(request, f'✅ تم حذف مرحلة التنفيذ "{title}" بنجاح.')
+
+    return redirect(f'/projects/{project_id}/#tab-milestones')
+
+
+@login_required
+def project_milestone_progress_update_view(request, pk):
+    """Log a new progress report / photo update for a milestone."""
+    milestone = get_object_or_404(ProjectMilestone, pk=pk)
+    if not has_role(request.user, 'admin', 'sales_manager', 'sales_agent'):
+        messages.error(request, 'ليس لديك صلاحية لتسجيل تحديثات الموقع.')
+        return redirect('project_detail', pk=milestone.project.pk)
+
+    if request.method == 'POST':
+        form = MilestoneProgressUpdateForm(request.POST, request.FILES)
+        if form.is_valid():
+            update = form.save(commit=False)
+            update.milestone = milestone
+            update.created_by = request.user
+            update.save()
+
+            # Update milestone current percentage and status
+            milestone.progress_percentage = update.progress_percentage
+            if update.photo:
+                milestone.featured_image = update.photo
+            if update.progress_percentage >= 100:
+                milestone.status = 'completed'
+                from django.utils import timezone
+                if not milestone.actual_completion_date:
+                    milestone.actual_completion_date = timezone.now().date()
+            elif update.progress_percentage > 0 and milestone.status == 'not_started':
+                milestone.status = 'in_progress'
+            milestone.save()
+
+            messages.success(request, f'✅ تم تسجيل تحديث إنجاز للمرحلة "{milestone.title}" بنسبة {update.progress_percentage}%.')
+        else:
+            messages.error(request, '⚠️ يرجى إدخال البيانات بصورة صحيحة.')
+
+    return redirect(f'/projects/{milestone.project.pk}/#tab-milestones')
+

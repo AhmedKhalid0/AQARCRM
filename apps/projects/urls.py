@@ -30,6 +30,16 @@ urlpatterns = [
     path('units/<int:pk>/resale/cancel/', views.unit_cancel_resale_view, name='unit_cancel_resale'),
     path('units/<int:pk>/quick-reserve/', views.quick_reserve_unit_view, name='quick_reserve_unit'),
     path('units/<int:pk>/cancel-reservation/', views.unit_cancel_reservation_view, name='unit_cancel_reservation'),
+    # Sales Launches (Phases)
+    path('<int:project_pk>/launches/create/', views.project_launch_create_view, name='project_launch_create'),
+    path('launches/<int:pk>/edit/', views.project_launch_update_view, name='project_launch_update'),
+    path('launches/<int:pk>/delete/', views.project_launch_delete_view, name='project_launch_delete'),
+    path('launches/<int:pk>/status/<str:new_status>/', views.project_launch_status_toggle_view, name='project_launch_status_toggle'),
+    # Construction Milestones & Progress Updates
+    path('<int:project_pk>/milestones/create/', views.project_milestone_create_view, name='project_milestone_create'),
+    path('milestones/<int:pk>/edit/', views.project_milestone_update_view, name='project_milestone_update'),
+    path('milestones/<int:pk>/delete/', views.project_milestone_delete_view, name='project_milestone_delete'),
+    path('milestones/<int:pk>/progress/', views.project_milestone_progress_update_view, name='project_milestone_progress_update'),
     path('calculator/', views.price_calculator_view, name='price_calculator'),
     # Public pages (no login required)
     path('showcase/', views.public_units_list_view, name='public_units'),

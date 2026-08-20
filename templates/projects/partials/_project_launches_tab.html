@@ -1,0 +1,299 @@
+{% load humanize %}
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <div>
+            <h5 class="mb-1 fw-bold text-dark">
+                <i class="bi bi-rocket-takeoff-fill me-2 text-primary"></i>طروحات ومراحل بيع المشروع (Sales Launches & Phases)
+            </h5>
+            <p class="text-muted small mb-0">إدارة مراحل فتح البيع، استهداف الإيرادات، وتوزيع المخزون العقاري حسب الطرح.</p>
+        </div>
+        {% if request.user.profile.is_manager %}
+        <button class="btn btn-primary rounded-pill px-4 shadow-sm" data-bs-toggle="modal" data-bs-target="#addLaunchModal">
+            <i class="bi bi-plus-lg me-1"></i> إضافة طرح جديد
+        </button>
+        {% endif %}
+    </div>
+
+    <div class="card-body p-4">
+        {% if launches %}
+        <div class="row g-4">
+            {% for launch in launches %}
+            <div class="col-lg-6 col-xl-6">
+                <div class="card h-100 border rounded-4 shadow-sm transition position-relative overflow-hidden" 
+                     style="border-color: {% if launch.status == 'active' %}#10b981{% elif launch.status == 'upcoming' %}#3b82f6{% elif launch.status == 'sold_out' %}#ef4444{% else %}#e2e8f0{% endif %} !important; border-width: 2px !important;">
+                    
+                    <!-- Top Ribbon/Status Header -->
+                    <div class="p-3 d-flex justify-content-between align-items-start border-bottom" 
+                         style="background: {% if launch.status == 'active' %}#f0fdf4{% elif launch.status == 'upcoming' %}#eff6ff{% elif launch.status == 'sold_out' %}#fef2f2{% else %}#f8fafc{% endif %};">
+                        <div>
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <span class="fw-bold fs-5 text-dark">{{ launch.name }}</span>
+                                {% if launch.code %}
+                                <span class="badge bg-light text-dark border font-monospace">{{ launch.code }}</span>
+                                {% endif %}
+                            </div>
+                            <div class="text-muted small">
+                                <i class="bi bi-calendar-event me-1"></i>تاريخ فتح البيع: <strong>{{ launch.launch_date|date:"Y-m-d" }}</strong>
+                                {% if launch.end_date %} • نهاية الطرح: <strong>{{ launch.end_date|date:"Y-m-d" }}</strong>{% endif %}
+                            </div>
+                        </div>
+
+                        <!-- Status Badge -->
+                        <div>
+                            {% if launch.status == 'active' %}
+                                <span class="badge rounded-pill bg-success px-3 py-2"><i class="bi bi-check-circle-fill me-1"></i>مفتوح للبيع (Active)</span>
+                            {% elif launch.status == 'upcoming' %}
+                                <span class="badge rounded-pill bg-primary px-3 py-2"><i class="bi bi-clock-fill me-1"></i>قريباً (Upcoming)</span>
+                            {% elif launch.status == 'sold_out' %}
+                                <span class="badge rounded-pill bg-danger px-3 py-2"><i class="bi bi-fire me-1"></i>مباع بالكامل (Sold Out)</span>
+                            {% elif launch.status == 'closed' %}
+                                <span class="badge rounded-pill bg-secondary px-3 py-2"><i class="bi bi-lock-fill me-1"></i>مغلق (Closed)</span>
+                            {% else %}
+                                <span class="badge rounded-pill bg-warning text-dark px-3 py-2"><i class="bi bi-pause-circle-fill me-1"></i>معلق</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="card-body p-3 d-flex flex-column justify-content-between">
+                        
+                        <!-- Pricing Terms & Notes if available -->
+                        {% if launch.pricing_terms %}
+                        <div class="alert alert-light border p-2 mb-3 rounded-3 small">
+                            <i class="bi bi-tag-fill me-1 text-primary"></i><strong>شروط وسداد الطرح:</strong> {{ launch.pricing_terms }}
+                        </div>
+                        {% endif %}
+
+                        <!-- Units Stats Grid -->
+                        <div class="row g-2 text-center mb-3">
+                            <div class="col-3">
+                                <div class="p-2 rounded-3 bg-light border">
+                                    <div class="text-muted" style="font-size:0.75rem;">إجمالي الوحدات</div>
+                                    <div class="fw-bold fs-6 text-dark">{{ launch.total_units }}</div>
+                                </div>
+                            </div>
+                            <div class="col-3">
+                                <div class="p-2 rounded-3 bg-success-subtle border border-success-subtle">
+                                    <div class="text-success" style="font-size:0.75rem;">متاحة</div>
+                                    <div class="fw-bold fs-6 text-success">{{ launch.available_units }}</div>
+                                </div>
+                            </div>
+                            <div class="col-3">
+                                <div class="p-2 rounded-3 bg-danger-subtle border border-danger-subtle">
+                                    <div class="text-danger" style="font-size:0.75rem;">مباعة</div>
+                                    <div class="fw-bold fs-6 text-danger">{{ launch.sold_units }}</div>
+                                </div>
+                            </div>
+                            <div class="col-3">
+                                <div class="p-2 rounded-3 bg-warning-subtle border border-warning-subtle">
+                                    <div class="text-warning-emphasis" style="font-size:0.75rem;">محجوزة</div>
+                                    <div class="fw-bold fs-6 text-warning-emphasis">{{ launch.reserved_units }}</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Inventory Progress Bar -->
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-1" style="font-size:0.8rem;">
+                                <span class="fw-semibold text-muted">نسبة بيع وحدات الطرح:</span>
+                                <span class="fw-bold text-dark">{{ launch.sold_percentage }}%</span>
+                            </div>
+                            <div class="progress" style="height: 8px; border-radius: 4px;">
+                                <div class="progress-bar bg-success" role="progressbar" style="width: {{ launch.sold_percentage }}%;"></div>
+                            </div>
+                        </div>
+
+                        <!-- Revenue Target & Achievement -->
+                        {% if launch.target_sales_revenue > 0 %}
+                        <div class="p-3 rounded-3 mb-3" style="background:#f8fafc; border:1px dashed #cbd5e1;">
+                            <div class="d-flex justify-content-between align-items-center mb-1" style="font-size:0.8rem;">
+                                <span class="text-muted"><i class="bi bi-bullseye me-1 text-danger"></i>المبيعات المحققة / المستهدفة:</span>
+                                <span class="fw-bold text-primary">{{ launch.target_achievement_percentage }}%</span>
+                            </div>
+                            <div class="d-flex justify-content-between fw-bold text-dark" style="font-size:0.85rem;">
+                                <span class="text-success">{{ launch.total_sales_value|floatformat:0|intcomma }} ج.م</span>
+                                <span class="text-muted">من {{ launch.target_sales_revenue|floatformat:0|intcomma }} ج.م</span>
+                            </div>
+                            <div class="progress mt-1" style="height: 6px; border-radius: 3px;">
+                                <div class="progress-bar bg-primary" role="progressbar" style="width: {{ launch.target_achievement_percentage }}%;"></div>
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        <!-- Actions Footer -->
+                        <div class="d-flex align-items-center justify-content-between pt-2 border-top gap-2 flex-wrap">
+                            <a href="{% url 'project_detail' project.pk %}?launch={{ launch.id }}#tab-matrix" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                                <i class="bi bi-grid-3x3-gap-fill me-1"></i>تصفية وحدات الطرح
+                            </a>
+
+                            {% if request.user.profile.is_manager %}
+                            <div class="d-flex align-items-center gap-1">
+                                <!-- Status toggle dropdown -->
+                                <div class="dropdown">
+                                    <button class="btn btn-sm btn-light border rounded-pill dropdown-toggle px-3" type="button" data-bs-toggle="dropdown">
+                                        الحالة
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                                        <li><a class="dropdown-item text-success" href="{% url 'project_launch_status_toggle' launch.pk 'active' %}"><i class="bi bi-check-circle me-1"></i>فتح البيع (Active)</a></li>
+                                        <li><a class="dropdown-item text-primary" href="{% url 'project_launch_status_toggle' launch.pk 'upcoming' %}"><i class="bi bi-clock me-1"></i>قريباً (Upcoming)</a></li>
+                                        <li><a class="dropdown-item text-danger" href="{% url 'project_launch_status_toggle' launch.pk 'sold_out' %}"><i class="bi bi-fire me-1"></i>مباع بالكامل (Sold Out)</a></li>
+                                        <li><a class="dropdown-item text-secondary" href="{% url 'project_launch_status_toggle' launch.pk 'closed' %}"><i class="bi bi-lock me-1"></i>إغلاق الطرح (Closed)</a></li>
+                                    </ul>
+                                </div>
+
+                                <button class="btn btn-sm btn-outline-secondary rounded-pill px-2" data-bs-toggle="modal" data-bs-target="#editLaunchModal_{{ launch.id }}" title="تعديل">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+
+                                <form method="POST" action="{% url 'project_launch_delete' launch.pk %}" class="d-inline" onsubmit="return confirm('هل أنت متأكد من حذف هذا الطرح؟ الوحدات المرتبطة ستظل موجودة.');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-2" title="حذف">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                            {% endif %}
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- Edit Launch Modal -->
+            <div class="modal fade" id="editLaunchModal_{{ launch.id }}" tabindex="-1">
+                <div class="modal-dialog modal-lg">
+                    <form method="POST" action="{% url 'project_launch_update' launch.pk %}">
+                        {% csrf_token %}
+                        <div class="modal-content rounded-4 border-0 shadow">
+                            <div class="modal-header border-bottom">
+                                <h6 class="modal-title fw-bold"><i class="bi bi-pencil-square me-2 text-primary"></i>تعديل بيانات الطرح: {{ launch.name }}</h6>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body p-4">
+                                <div class="row g-3">
+                                    <div class="col-md-8">
+                                        <label class="form-label fw-semibold">اسم الطرح / المرحلة *</label>
+                                        <input type="text" name="name" class="form-control" value="{{ launch.name }}" required>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label fw-semibold">كود الطرح</label>
+                                        <input type="text" name="code" class="form-control" value="{{ launch.code|default:'' }}">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold">تاريخ فتح البيع *</label>
+                                        <input type="date" name="launch_date" class="form-control" value="{{ launch.launch_date|date:'Y-m-d' }}" required>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold">تاريخ انتهاء الطرح</label>
+                                        <input type="date" name="end_date" class="form-control" value="{{ launch.end_date|date:'Y-m-d'|default:'' }}">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold">حالة الطرح *</label>
+                                        <select name="status" class="form-select">
+                                            <option value="active" {% if launch.status == 'active' %}selected{% endif %}>مفتوح للبيع والحجز (Active)</option>
+                                            <option value="upcoming" {% if launch.status == 'upcoming' %}selected{% endif %}>قادم / معلن عنه (Upcoming)</option>
+                                            <option value="sold_out" {% if launch.status == 'sold_out' %}selected{% endif %}>مباع بالكامل (Sold Out)</option>
+                                            <option value="closed" {% if launch.status == 'closed' %}selected{% endif %}>تم إغلاق الطرح (Closed)</option>
+                                            <option value="paused" {% if launch.status == 'paused' %}selected{% endif %}>معلق مؤقتاً</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold">المبيعات المستهدفة (ج.م)</label>
+                                        <input type="text" name="target_sales_revenue" class="form-control numeric-format" dir="ltr" value="{{ launch.target_sales_revenue|floatformat:0 }}">
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label fw-semibold">شروط وتسهيلات الدفع الخاصة بالطرح</label>
+                                        <textarea name="pricing_terms" class="form-control" rows="2">{{ launch.pricing_terms|default:'' }}</textarea>
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label fw-semibold">ملاحظات إضافية</label>
+                                        <textarea name="notes" class="form-control" rows="2">{{ launch.notes|default:'' }}</textarea>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="modal-footer border-top bg-light">
+                                <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">إلغاء</button>
+                                <button type="submit" class="btn btn-primary rounded-pill px-4 shadow-sm">حفظ التعديلات</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <div class="mb-3">
+                <i class="bi bi-rocket-takeoff text-muted" style="font-size:3.5rem;"></i>
+            </div>
+            <h6 class="fw-bold text-dark">لم يتم إنشاء أي طروحات أو مراحل بيعية لهذا المشروع بعد</h6>
+            <p class="text-muted small">يمكنك تقسيم المشروع إلى مراحل طرح بيعي (مثل: الطرح الأول الافتتاحي، الطرح الثاني للفلل، إلخ) لتتبع الأداء المالي والمخزون بدقة.</p>
+            {% if request.user.profile.is_manager %}
+            <button class="btn btn-primary rounded-pill px-4 mt-2 shadow-sm" data-bs-toggle="modal" data-bs-target="#addLaunchModal">
+                <i class="bi bi-plus-lg me-1"></i> إضافة الطرح الأول
+            </button>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Add Launch Modal -->
+<div class="modal fade" id="addLaunchModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <form method="POST" action="{% url 'project_launch_create' project.pk %}">
+            {% csrf_token %}
+            <div class="modal-content rounded-4 border-0 shadow">
+                <div class="modal-header border-bottom">
+                    <h6 class="modal-title fw-bold"><i class="bi bi-plus-circle me-2 text-primary"></i>إضافة طرح / مرحلة بيعية جديدة للمشروع</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label class="form-label fw-semibold">اسم الطرح / المرحلة *</label>
+                            <input type="text" name="name" class="form-control" placeholder="مثال: الطرح الأول - المرحلة الافتتاحية" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">كود الطرح</label>
+                            <input type="text" name="code" class="form-control" placeholder="مثال: PH-01">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">تاريخ فتح البيع *</label>
+                            <input type="date" name="launch_date" class="form-control" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">تاريخ انتهاء الطرح (اختياري)</label>
+                            <input type="date" name="end_date" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">حالة الطرح *</label>
+                            <select name="status" class="form-select">
+                                <option value="active" selected>مفتوح للبيع والحجز (Active)</option>
+                                <option value="upcoming">قادم / معلن عنه (Upcoming)</option>
+                                <option value="sold_out">مباع بالكامل (Sold Out)</option>
+                                <option value="closed">تم إغلاق الطرح (Closed)</option>
+                                <option value="paused">معلق مؤقتاً</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">المبيعات المستهدفة (ج.م)</label>
+                            <input type="text" name="target_sales_revenue" class="form-control numeric-format" dir="ltr" placeholder="مثال: 50,000,000">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">شروط وتسهيلات الدفع الخاصة بالطرح</label>
+                            <textarea name="pricing_terms" class="form-control" rows="2" placeholder="مثال: مقدم 10% وتقسيط متساوي حتى 7 سنوات..."></textarea>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">ملاحظات إضافية</label>
+                            <textarea name="notes" class="form-control" rows="2" placeholder="أي تفاصيل أو مزايا تسويقية لهذا الطرح..."></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top bg-light">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 shadow-sm">حفظ وإنشاء الطرح</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>

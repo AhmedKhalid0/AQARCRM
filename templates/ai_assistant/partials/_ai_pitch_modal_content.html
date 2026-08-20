@@ -1,0 +1,54 @@
+<div>
+    <div class="mb-3">
+        <div class="d-flex align-items-center justify-content-between mb-1">
+            <label class="form-label small fw-bold text-secondary mb-0">نص الرسالة المنسق (يمكنك التعديل عليه):</label>
+            <button type="button" class="btn btn-xs btn-light border rounded-pill px-2 py-0" onclick="copyPitchText()" title="نسخ النص">
+                <i class="bi bi-clipboard me-1"></i><span id="copyBtnText" style="font-size:0.75rem;">نسخ النص</span>
+            </button>
+        </div>
+        <textarea id="aiPitchTextarea" class="form-control rounded-3 p-3 small" rows="8" style="line-height: 1.6; font-size: 0.9rem;">{{ pitch_text }}</textarea>
+    </div>
+
+    <div class="p-2 bg-light rounded-3 border mb-3 small text-muted">
+        <i class="bi bi-info-circle me-1 text-primary"></i>
+        <span>سيتم إرسال الرسالة إلى العميل <strong>{{ lead.full_name }}</strong> على رقم <span dir="ltr">{{ lead.phone }}</span></span>
+    </div>
+
+    <div class="d-flex align-items-center justify-content-between gap-2">
+        <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">إغلاق</button>
+        
+        <a id="dynamicWhatsAppBtn" href="{{ whatsapp_url }}" target="_blank" class="btn btn-success rounded-pill px-4 fw-bold shadow-sm d-inline-flex align-items-center gap-2">
+            <i class="bi bi-whatsapp fs-5"></i>
+            <span>إرسال عبر WhatsApp</span>
+        </a>
+    </div>
+</div>
+
+<script>
+function copyPitchText() {
+    const textarea = document.getElementById('aiPitchTextarea');
+    if (textarea) {
+        textarea.select();
+        navigator.clipboard.writeText(textarea.value);
+        const btnText = document.getElementById('copyBtnText');
+        if (btnText) {
+            btnText.innerText = 'تم النسخ!';
+            setTimeout(() => { btnText.innerText = 'نسخ النص'; }, 2000);
+        }
+    }
+}
+
+// Update WhatsApp link if text is edited
+document.getElementById('aiPitchTextarea')?.addEventListener('input', function() {
+    const phone = "{{ lead.phone }}".replace(/\D/g, '');
+    let formattedPhone = phone;
+    if (phone.startsWith('01') && phone.length === 11) {
+        formattedPhone = '2' + phone;
+    }
+    const encoded = encodeURIComponent(this.value);
+    const btn = document.getElementById('dynamicWhatsAppBtn');
+    if (btn) {
+        btn.href = `https://wa.me/${formattedPhone}?text=${encoded}`;
+    }
+});
+</script>

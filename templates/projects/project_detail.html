@@ -25,33 +25,61 @@
 </div>
 
 <!-- KPI Stats -->
-<div class="kpi-row mb-4">
-    <div class="kpi-card kpi-card--primary">
-        <div class="kpi-card__icon"><i class="bi bi-houses"></i></div>
-        <div>
-            <div class="kpi-card__value">{{ stats.total }}</div>
-            <div class="kpi-card__label">إجمالي الوحدات</div>
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card kpi-card--primary h-100 p-3 rounded-4 shadow-sm border-0">
+            <div class="kpi-card__icon fs-4"><i class="bi bi-houses"></i></div>
+            <div>
+                <div class="kpi-card__value fs-4 fw-bold">{{ stats.total }}</div>
+                <div class="kpi-card__label small text-muted">إجمالي الوحدات</div>
+            </div>
         </div>
     </div>
-    <div class="kpi-card kpi-card--success">
-        <div class="kpi-card__icon"><i class="bi bi-check-circle"></i></div>
-        <div>
-            <div class="kpi-card__value">{{ stats.available }}</div>
-            <div class="kpi-card__label">متاحة</div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card kpi-card--success h-100 p-3 rounded-4 shadow-sm border-0">
+            <div class="kpi-card__icon fs-4"><i class="bi bi-check-circle"></i></div>
+            <div>
+                <div class="kpi-card__value fs-4 fw-bold text-success">{{ stats.available }}</div>
+                <div class="kpi-card__label small text-muted">وحدات متاحة</div>
+            </div>
         </div>
     </div>
-    <div class="kpi-card kpi-card--warning">
-        <div class="kpi-card__icon"><i class="bi bi-bag-check"></i></div>
-        <div>
-            <div class="kpi-card__value">{{ stats.sold }}</div>
-            <div class="kpi-card__label">مباعة</div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card kpi-card--warning h-100 p-3 rounded-4 shadow-sm border-0">
+            <div class="kpi-card__icon fs-4"><i class="bi bi-bag-check"></i></div>
+            <div>
+                <div class="kpi-card__value fs-4 fw-bold text-danger">{{ stats.sold }}</div>
+                <div class="kpi-card__label small text-muted">وحدات مباعة</div>
+            </div>
         </div>
     </div>
-    <div class="kpi-card kpi-card--info">
-        <div class="kpi-card__icon"><i class="bi bi-bookmark"></i></div>
-        <div>
-            <div class="kpi-card__value">{{ stats.reserved }}</div>
-            <div class="kpi-card__label">محجوزة</div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card kpi-card--info h-100 p-3 rounded-4 shadow-sm border-0">
+            <div class="kpi-card__icon fs-4"><i class="bi bi-bookmark"></i></div>
+            <div>
+                <div class="kpi-card__value fs-4 fw-bold text-warning-emphasis">{{ stats.reserved }}</div>
+                <div class="kpi-card__label small text-muted">وحدات محجوزة</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card h-100 p-3 rounded-4 shadow-sm border-0" style="background:#fffbeb; border-left:4px solid #f59e0b !important;">
+            <div class="kpi-card__icon fs-4 text-warning"><i class="bi bi-cone-striped"></i></div>
+            <div>
+                <div class="kpi-card__value fs-4 fw-bold text-warning-emphasis">{{ project.overall_construction_progress }}%</div>
+                <div class="kpi-card__label small text-muted">الإنجاز الإنشائي</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card h-100 p-3 rounded-4 shadow-sm border-0" style="background:#f0fdf4; border-left:4px solid #10b981 !important;">
+            <div class="kpi-card__icon fs-4 text-success"><i class="bi bi-rocket-takeoff"></i></div>
+            <div>
+                <div class="kpi-card__value fs-6 fw-bold text-dark text-truncate" title="{{ project.active_launch.name|default:'عام' }}">
+                    {{ project.active_launch.name|default:"عام"|truncatechars:12 }}
+                </div>
+                <div class="kpi-card__label small text-muted">الطرح الحالي</div>
+            </div>
         </div>
     </div>
 </div>
@@ -112,141 +140,6 @@
     </div>
 </div>
 
-<!-- Occupancy Bar -->
-<div class="card border-0 shadow-sm rounded-4 mb-4">
-    <div class="card-body py-3">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-            <span class="fw-semibold" style="font-size:var(--fs-sm);">نسبة الإشغال والتوافر</span>
-            <span style="font-size:var(--fs-xs);color:var(--neutral-500);">{{ stats.total }} وحدة</span>
-        </div>
-        <div class="progress" style="height: 24px;border-radius:var(--radius-sm);">
-            <div class="progress-bar bg-success" role="progressbar" style="width: {{ stats.available_percent }}%;">متاحة {{ stats.available_percent }}%</div>
-            <div class="progress-bar bg-warning text-dark" role="progressbar" style="width: {{ stats.sold_percent }}%;">مباعة {{ stats.sold_percent }}%</div>
-            <div class="progress-bar bg-info text-dark" role="progressbar" style="width: {{ stats.reserved_percent }}%;">محجوزة {{ stats.reserved_percent }}%</div>
-        </div>
-    </div>
-</div>
-
-<!-- Project Files & Documents -->
-<div class="card border-0 shadow-sm rounded-4 mb-4">
-    <div class="card-header bg-white border-bottom pt-3 pb-0 px-4 d-flex justify-content-between align-items-center">
-        <h6 class="mb-3"><i class="bi bi-folder2-open me-2 text-accent"></i>ملفات ومستندات المشروع</h6>
-        <div class="d-flex gap-2 mb-3">
-            <button class="btn btn-sm btn-outline-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#uploadProjectImageModal">
-                <i class="bi bi-image me-1"></i>رفع صور
-            </button>
-            <button class="btn btn-sm btn-primary rounded-pill px-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#uploadProjectFileModal">
-                <i class="bi bi-cloud-upload me-1"></i>رفع ملفات
-            </button>
-        </div>
-    </div>
-    <div class="card-body">
-        {% if project.files.all or project.images.all %}
-        <div class="row g-3">
-            {% for img in project.images.all %}
-            <div class="col-6 col-md-3">
-                <div class="border rounded overflow-hidden h-100">
-                    <img src="{{ img.image.url }}" alt="{{ img.caption }}" class="w-100" style="height:130px;object-fit:cover;">
-                    <div class="p-2 text-center" style="font-size: var(--fs-xs); color: var(--neutral-500);">
-                        <i class="bi bi-image me-1"></i>{{ img.caption|default:"صورة" }}
-                    </div>
-                </div>
-            </div>
-            {% endfor %}
-            {% for f in project.files.all %}
-            <div class="col-6 col-md-3">
-                <div class="border rounded p-3 h-100 d-flex flex-column align-items-center justify-content-center text-center" style="min-height: 130px;">
-                    {% if f.is_pdf %}
-                        <i class="bi bi-file-earmark-pdf" style="font-size:2.5rem;color:var(--danger-500);"></i>
-                    {% elif f.is_image %}
-                        <i class="bi bi-file-earmark-image" style="font-size:2.5rem;color:var(--success-500);"></i>
-                    {% else %}
-                        <i class="bi bi-file-earmark" style="font-size:2.5rem;color:var(--primary-500);"></i>
-                    {% endif %}
-                    <div class="mt-2 fw-semibold" style="font-size:var(--fs-xs);">{{ f.title }}</div>
-                    <span class="badge bg-neutral-200 text-neutral-700 mt-1" style="font-size:0.65rem;">{{ f.get_file_type_display }}</span>
-                    <div class="d-flex gap-1 mt-2">
-                        <a href="{{ f.file.url }}" target="_blank" class="btn btn-sm btn-outline-primary" style="padding:2px 8px;font-size:0.7rem;">
-                            <i class="bi bi-download"></i>
-                        </a>
-                        <a href="{% url 'project_file_delete' f.pk %}" class="btn btn-sm btn-outline-danger" style="padding:2px 8px;font-size:0.7rem;" onclick="return confirm('حذف هذا الملف؟')">
-                            <i class="bi bi-trash"></i>
-                        </a>
-                    </div>
-                </div>
-            </div>
-            {% endfor %}
-        </div>
-        {% else %}
-        <div class="text-center text-neutral-400 py-3">
-            <i class="bi bi-folder fs-1 d-block mb-2"></i>
-            لا توجد ملفات أو صور مرفوعة لهذا المشروع بعد.
-        </div>
-        {% endif %}
-    </div>
-</div>
-
-<!-- Upload Project File Modal -->
-<div class="modal fade" id="uploadProjectFileModal" tabindex="-1">
-    <div class="modal-dialog">
-        <form method="POST" action="{% url 'project_file_upload' project.pk %}" enctype="multipart/form-data">
-            {% csrf_token %}
-            <div class="modal-content">
-                <div class="modal-header"><h6 class="modal-title">رفع ملفات للمشروع</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label class="form-label">الملفات</label>
-                        <input type="file" name="files" class="form-control" multiple required>
-                        <div class="form-text">يمكنك رفع PDF، صور، أو أي ملفات أخرى</div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">عنوان الملف</label>
-                        <input type="text" name="title" class="form-control" placeholder="مثلاً: مخطط المشروع الرئيسي">
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">نوع الملف</label>
-                        <select name="file_type" class="form-select">
-                            <option value="masterplan">مخطط رئيسي</option>
-                            <option value="brochure">بروشور</option>
-                            <option value="contract">عقد نموذجي</option>
-                            <option value="pricelist">قائمة أسعار</option>
-                            <option value="other">أخرى</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-custom" data-bs-dismiss="modal">إلغاء</button>
-                    <button type="submit" class="btn btn-primary">رفع</button>
-                </div>
-            </div>
-        </form>
-    </div>
-</div>
-
-<!-- Upload Project Image Modal -->
-<div class="modal fade" id="uploadProjectImageModal" tabindex="-1">
-    <div class="modal-dialog">
-        <form method="POST" action="{% url 'project_image_upload' project.pk %}" enctype="multipart/form-data">
-            {% csrf_token %}
-            <div class="modal-content">
-                <div class="modal-header"><h6 class="modal-title">رفع صور للمشروع</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label class="form-label">الصور</label>
-                        <input type="file" name="images" class="form-control" multiple accept="image/*" required>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">التعليق</label>
-                        <input type="text" name="caption" class="form-control" placeholder="اختياري">
-                    </div>
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" name="is_primary" id="isPrimary" value="1">
-                        <label class="form-check-label" for="isPrimary">تعيين كصورة رئيسية</label>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-custom" data-bs-dismiss="modal">إلغاء</button>
-                    <button type="submit" class="btn btn-primary">رفع</button>
                 </div>
             </div>
         </form>
@@ -645,106 +538,165 @@
         </form>
     </div>
 </div>
+    <!-- ─── END TAB 1: UNITS ─────────────────────────────────────────── -->
 
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    function formatWithCommas(val) {
-        if (val === null || val === undefined || val === '') return '';
-        const numStr = val.toString().replace(/[^0-9.]/g, '');
-        if (!numStr) return '';
-        const parts = numStr.split('.');
-        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-        return parts.join('.');
-    }
+    <!-- ─── TAB 2: SALES LAUNCHES & PHASES ──────────────────────────── -->
+    <div class="tab-pane fade" id="tab-launches" role="tabpanel">
+        {% include 'projects/partials/_project_launches_tab.html' %}
+    </div>
 
-    function parseNumeric(val) {
-        if (!val) return 0;
-        return parseFloat(val.toString().replace(/,/g, '')) || 0;
-    }
+    <!-- ─── TAB 3: CONSTRUCTION MILESTONES & PROGRESS ───────────────── -->
+    <div class="tab-pane fade" id="tab-milestones" role="tabpanel">
+        {% include 'projects/partials/_project_milestones_tab.html' %}
+    </div>
 
-    // Attach real-time formatting to all numeric-format inputs
-    document.querySelectorAll('.numeric-format').forEach(function(input) {
-        input.addEventListener('input', function() {
-            const rawVal = this.value.replace(/[^0-9.]/g, '');
-            this.value = formatWithCommas(rawVal);
-        });
-    });
+    <!-- ─── TAB 4: MEDIA & FILES ────────────────────────────────────── -->
+    <div class="tab-pane fade" id="tab-media" role="tabpanel">
+        <div class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-folder2-open me-2 text-primary"></i>ملفات ومستندات وصور المشروع</h5>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-outline-primary rounded-pill px-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#uploadProjectImageModal">
+                        <i class="bi bi-image me-1"></i>رفع صور
+                    </button>
+                    <button class="btn btn-primary rounded-pill px-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#uploadProjectFileModal">
+                        <i class="bi bi-cloud-upload me-1"></i>رفع ملفات
+                    </button>
+                </div>
+            </div>
+            <div class="card-body p-4">
+                {% if project.files.all or project.images.all %}
+                <div class="row g-3">
+                    {% for img in project.images.all %}
+                    <div class="col-6 col-md-3">
+                        <div class="border rounded-4 overflow-hidden h-100 shadow-sm position-relative">
+                            <img src="{{ img.image.url }}" alt="{{ img.caption|default:'صورة المشروع' }}" class="w-100" style="height:140px;object-fit:cover;">
+                            {% if img.is_primary %}
+                                <span class="badge bg-primary position-absolute top-0 start-0 m-2 rounded-pill shadow-sm">رئيسية</span>
+                            {% endif %}
+                            <div class="p-2 text-center small text-muted">
+                                <i class="bi bi-image me-1"></i>{{ img.caption|default:"صورة" }}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    {% for f in project.files.all %}
+                    <div class="col-6 col-md-3">
+                        <div class="border rounded-4 p-3 h-100 d-flex flex-column align-items-center justify-content-center text-center shadow-sm" style="min-height: 140px;">
+                            {% if f.is_pdf %}
+                                <i class="bi bi-file-earmark-pdf text-danger" style="font-size:2.5rem;"></i>
+                            {% elif f.is_image %}
+                                <i class="bi bi-file-earmark-image text-success" style="font-size:2.5rem;"></i>
+                            {% else %}
+                                <i class="bi bi-file-earmark text-primary" style="font-size:2.5rem;"></i>
+                            {% endif %}
+                            <div class="mt-2 fw-semibold small text-truncate w-100" title="{{ f.title }}">{{ f.title }}</div>
+                            <span class="badge bg-light text-muted border rounded-pill mt-1" style="font-size:0.7rem;">{{ f.get_file_type_display }}</span>
+                            <div class="d-flex gap-2 mt-2">
+                                <a href="{{ f.file.url }}" target="_blank" class="btn btn-sm btn-outline-primary rounded-pill px-2" style="font-size:0.75rem;">
+                                    <i class="bi bi-download"></i>
+                                </a>
+                                {% if request.user.profile.is_manager %}
+                                <a href="{% url 'project_file_delete' f.pk %}" class="btn btn-sm btn-outline-danger rounded-pill px-2" style="font-size:0.75rem;" onclick="return confirm('حذف هذا الملف؟')">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-5">
+                    <i class="bi bi-folder2-open text-muted" style="font-size:3.5rem;"></i>
+                    <h6 class="fw-bold text-dark mt-2">لا توجد ملفات أو صور مرفوعة لهذا المشروع بعد</h6>
+                    <p class="text-muted small">قم برفع البروشورات، المخططات الرئيسية، صور الماستربلان، ونماذج العقود لتسهيل وصول فريق المبيعات إليها.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <!-- ─── END TAB 4: MEDIA ─────────────────────────────────────────── -->
 
-    // Quick Reserve Modal Handling
-    const reserveModal = document.getElementById('quickReserveModal');
-    if (reserveModal) {
-        reserveModal.addEventListener('show.bs.modal', function(event) {
-            const button = event.relatedTarget;
-            const unitId = button.getAttribute('data-unit-id');
-            const unitNum = button.getAttribute('data-unit-number');
-            document.getElementById('reserveModalUnitNum').textContent = '#' + unitNum;
-            document.getElementById('quickReserveForm').action = '/projects/units/' + unitId + '/quick-reserve/';
-        });
-    }
+</div>
+<!-- ─── END MASTER TABS CONTENT ─────────────────────────────────────── -->
 
-    // Resale Modal Handling & Smart Autofill from Contract
-    const resaleModal = document.getElementById('resaleModal');
-    if (resaleModal) {
-        const origPriceInput = document.getElementById('resaleOrigPrice');
-        const ownerNameInput = document.getElementById('resaleOwnerName');
-        const ownerPhoneInput = document.getElementById('resaleOwnerPhone');
-        const paidInput = document.getElementById('resalePaidDev');
-        const overInput = document.getElementById('resaleOverPrice');
-        const remInput = document.getElementById('resaleRemInst');
+<!-- Upload Project File Modal -->
+<div class="modal fade" id="uploadProjectFileModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="POST" action="{% url 'project_file_upload' project.pk %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="modal-content rounded-4 border-0 shadow">
+                <div class="modal-header border-bottom"><h6 class="modal-title fw-bold"><i class="bi bi-cloud-upload me-2 text-primary"></i>رفع ملفات للمشروع</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">الملفات *</label>
+                        <input type="file" name="files" class="form-control" multiple required>
+                        <div class="form-text">يمكنك رفع PDF، صور، أو أي ملفات أخرى</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">عنوان الملف</label>
+                        <input type="text" name="title" class="form-control" placeholder="مثلاً: مخطط المشروع الرئيسي">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">نوع الملف</label>
+                        <select name="file_type" class="form-select">
+                            <option value="masterplan">مخطط رئيسي</option>
+                            <option value="brochure">بروشور</option>
+                            <option value="contract">عقد نموذجي</option>
+                            <option value="pricelist">قائمة أسعار</option>
+                            <option value="other">أخرى</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer border-top bg-light">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 shadow-sm">رفع الملفات</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
 
-        function updateResaleLiveCalc() {
-            const paid = parseNumeric(paidInput.value);
-            const over = parseNumeric(overInput.value);
-            const rem = parseNumeric(remInput.value);
-            const cashReq = paid + over;
-            const totalResale = cashReq + rem;
-
-            const cashEl = document.getElementById('resaleLiveCashReq');
-            const totalEl = document.getElementById('resaleLiveTotalPrice');
-            if (cashEl) cashEl.textContent = formatWithCommas(cashReq) + ' ج.م';
-            if (totalEl) totalEl.textContent = formatWithCommas(totalResale) + ' ج.م';
-        }
-
-        resaleModal.addEventListener('show.bs.modal', function(event) {
-            const button = event.relatedTarget;
-            const unitId = button.getAttribute('data-unit-id');
-            const unitNum = button.getAttribute('data-unit-number');
-            const origPrice = button.getAttribute('data-orig-price') || '';
-            const clientName = button.getAttribute('data-client-name') || '';
-            const clientPhone = button.getAttribute('data-client-phone') || '';
-            const paidAmount = button.getAttribute('data-paid-amount') || '';
-            const overPrice = button.getAttribute('data-over-price') || '';
-            const remAmount = button.getAttribute('data-remaining-amount') || '';
-
-            document.getElementById('resaleModalUnitNum').textContent = '#' + unitNum;
-            document.getElementById('resaleForm').action = '/projects/units/' + unitId + '/resale/';
-            if (origPriceInput) origPriceInput.value = formatWithCommas(origPrice);
-            if (ownerNameInput) ownerNameInput.value = clientName;
-            if (ownerPhoneInput) ownerPhoneInput.value = clientPhone;
-            if (paidInput) paidInput.value = formatWithCommas(paidAmount);
-            if (overInput) overInput.value = formatWithCommas(overPrice);
-            if (remInput) remInput.value = formatWithCommas(remAmount);
-            updateResaleLiveCalc();
-        });
-
-        [paidInput, overInput, remInput].forEach(el => {
-            if (el) {
-                el.addEventListener('input', updateResaleLiveCalc);
-            }
-        });
-    }
-});
-</script>
+<!-- Upload Project Image Modal -->
+<div class="modal fade" id="uploadProjectImageModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="POST" action="{% url 'project_image_upload' project.pk %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="modal-content rounded-4 border-0 shadow">
+                <div class="modal-header border-bottom"><h6 class="modal-title fw-bold"><i class="bi bi-image me-2 text-primary"></i>رفع صور للمشروع</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">الصور *</label>
+                        <input type="file" name="images" class="form-control" multiple accept="image/*" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">التعليق</label>
+                        <input type="text" name="caption" class="form-control" placeholder="اختياري">
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="is_primary" id="isPrimary" value="1">
+                        <label class="form-check-label" for="isPrimary">تعيين كصورة رئيسية للمشروع</label>
+                    </div>
+                </div>
+                <div class="modal-footer border-top bg-light">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 shadow-sm">رفع الصور</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
 
 <!-- Payment Plans Section -->
 {% if payment_plans %}
-<div class="card mt-4">
-    <div class="card-header">
-        <h5 class="card-header__title"><i class="bi bi-credit-card me-2"></i>قوالب خطط السداد</h5>
+<div class="card border-0 shadow-sm rounded-4 mt-4">
+    <div class="card-header bg-white py-3 border-bottom">
+        <h5 class="card-header__title mb-0 fw-bold"><i class="bi bi-credit-card me-2 text-primary"></i>قوالب خطط السداد</h5>
     </div>
     <div class="table-responsive">
-        <table class="data-table">
-            <thead><tr><th>الخطة</th><th>المقدم</th><th>عدد الأقساط</th><th>كل (شهر)</th></tr></thead>
+        <table class="table table-hover align-middle mb-0">
+            <thead class="bg-light"><tr><th>الخطة</th><th>المقدم</th><th>عدد الأقساط</th><th>كل (شهر)</th></tr></thead>
             <tbody>
                 {% for plan in payment_plans %}
                 <tr>
@@ -795,11 +747,107 @@ document.addEventListener('DOMContentLoaded', function() {
 <script src="{% static 'js/reports.js' %}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    // 1. Initialize Chart
     ReportCharts.createDonut('statusDonut',
         {{ status_labels|safe }},
         {{ status_values|safe }},
         {{ status_colors|safe }}
     );
+
+    // 2. Comma formatters
+    function formatWithCommas(val) {
+        if (val === null || val === undefined || val === '') return '';
+        const numStr = val.toString().replace(/[^0-9.]/g, '');
+        if (!numStr) return '';
+        const parts = numStr.split('.');
+        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        return parts.join('.');
+    }
+
+    function parseNumeric(val) {
+        if (!val) return 0;
+        return parseFloat(val.toString().replace(/,/g, '')) || 0;
+    }
+
+    document.querySelectorAll('.numeric-format').forEach(function(input) {
+        input.addEventListener('input', function() {
+            const rawVal = this.value.replace(/[^0-9.]/g, '');
+            this.value = formatWithCommas(rawVal);
+        });
+    });
+
+    // 3. Quick Reserve Modal Handling
+    const reserveModal = document.getElementById('quickReserveModal');
+    if (reserveModal) {
+        reserveModal.addEventListener('show.bs.modal', function(event) {
+            const button = event.relatedTarget;
+            const unitId = button.getAttribute('data-unit-id');
+            const unitNum = button.getAttribute('data-unit-number');
+            document.getElementById('reserveModalUnitNum').textContent = '#' + unitNum;
+            document.getElementById('quickReserveForm').action = '/projects/units/' + unitId + '/quick-reserve/';
+        });
+    }
+
+    // 4. Resale Modal Handling & Live Calc
+    const resaleModal = document.getElementById('resaleModal');
+    if (resaleModal) {
+        const origPriceInput = document.getElementById('resaleOrigPrice');
+        const ownerNameInput = document.getElementById('resaleOwnerName');
+        const ownerPhoneInput = document.getElementById('resaleOwnerPhone');
+        const paidInput = document.getElementById('resalePaidDev');
+        const overInput = document.getElementById('resaleOverPrice');
+        const remInput = document.getElementById('resaleRemInst');
+
+        function updateResaleLiveCalc() {
+            const paid = parseNumeric(paidInput.value);
+            const over = parseNumeric(overInput.value);
+            const rem = parseNumeric(remInput.value);
+            const cashReq = paid + over;
+            const totalResale = cashReq + rem;
+
+            const cashEl = document.getElementById('resaleLiveCashReq');
+            const totalEl = document.getElementById('resaleLiveTotalPrice');
+            if (cashEl) cashEl.textContent = formatWithCommas(cashReq) + ' ج.م';
+            if (totalEl) totalEl.textContent = formatWithCommas(totalResale) + ' ج.م';
+        }
+
+        resaleModal.addEventListener('show.bs.modal', function(event) {
+            const button = event.relatedTarget;
+            const unitId = button.getAttribute('data-unit-id');
+            const unitNum = button.getAttribute('data-unit-number');
+            const origPrice = button.getAttribute('data-orig-price') || '';
+            const clientName = button.getAttribute('data-client-name') || '';
+            const clientPhone = button.getAttribute('data-client-phone') || '';
+            const paidAmount = button.getAttribute('data-paid-amount') || '';
+            const overPrice = button.getAttribute('data-over-price') || '';
+            const remAmount = button.getAttribute('data-remaining-amount') || '';
+
+            document.getElementById('resaleModalUnitNum').textContent = '#' + unitNum;
+            document.getElementById('resaleForm').action = '/projects/units/' + unitId + '/resale/';
+            if (origPriceInput) origPriceInput.value = formatWithCommas(origPrice);
+            if (ownerNameInput) ownerNameInput.value = clientName;
+            if (ownerPhoneInput) ownerPhoneInput.value = clientPhone;
+            if (paidInput) paidInput.value = formatWithCommas(paidAmount);
+            if (overInput) overInput.value = formatWithCommas(overPrice);
+            if (remInput) remInput.value = formatWithCommas(remAmount);
+            updateResaleLiveCalc();
+        });
+
+        [paidInput, overInput, remInput].forEach(el => {
+            if (el) {
+                el.addEventListener('input', updateResaleLiveCalc);
+            }
+        });
+    }
+
+    // 5. Hash navigation for project master tabs
+    if (window.location.hash) {
+        const targetTabTrigger = document.querySelector(`button[data-bs-target="${window.location.hash}"]`);
+        if (targetTabTrigger) {
+            const tab = new bootstrap.Tab(targetTabTrigger);
+            tab.show();
+        }
+    }
 });
 </script>
 {% endblock %}
