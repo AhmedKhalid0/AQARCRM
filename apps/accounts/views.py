@@ -279,6 +279,12 @@ def user_list_view(request):
     managers_count = all_profiles.filter(role__name__in=['sales_manager', 'admin'], is_active=True).count()
     agents_count = all_profiles.filter(role__name='sales_agent', is_active=True).count()
 
+    from apps.settings_app.models import SystemSettings
+    sys_settings = SystemSettings.get_settings()
+    plan = sys_settings.subscription_plan
+    max_users = plan.max_users if plan else 0
+    is_limit_reached = bool(plan and max_users > 0 and active_users >= max_users)
+
     context = {
         'profiles': users,
         'roles': Role.objects.filter(is_active=True),
@@ -288,6 +294,9 @@ def user_list_view(request):
         'active_users': active_users,
         'managers_count': managers_count,
         'agents_count': agents_count,
+        'plan': plan,
+        'max_users': max_users,
+        'is_limit_reached': is_limit_reached,
         'create_form': UserCreateForm(),
     }
     return render(request, 'accounts/user_list.html', context)
@@ -299,6 +308,17 @@ def user_create_view(request):
     if not (request.user.profile.is_admin or request.user.profile.has_perm('settings', 'manage_users')):
         messages.error(request, 'ليس لديك صلاحية لإضافة مستخدمين.')
         return redirect('dashboard')
+
+    from apps.settings_app.models import SystemSettings
+    sys_settings = SystemSettings.get_settings()
+    plan = sys_settings.subscription_plan
+    active_users = UserProfile.objects.filter(is_active=True).count()
+    if plan and plan.max_users > 0 and active_users >= plan.max_users:
+        messages.error(
+            request,
+            f'⚠️ لقد وصلت إلى الحد الأقصى للمستخدمين المسموح به في باقتك الحالية ({plan.name_ar}: {plan.max_users} مستخدمين). يرجى الترقية لإضافة مستخدمين جدد.'
+        )
+        return redirect('user_list')
 
     if request.method == 'POST':
         form = UserCreateForm(request.POST)
