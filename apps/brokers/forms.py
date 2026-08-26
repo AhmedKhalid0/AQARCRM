@@ -13,6 +13,18 @@ CHK = {'class': 'form-check-input'}
 
 
 class BrokerCompanyForm(forms.ModelForm):
+    portal_username = forms.CharField(
+        max_length=150,
+        required=False,
+        label='اسم المستخدم لدخول البوابة (Username)',
+        widget=forms.TextInput(attrs={**FC, 'placeholder': 'مثال: smart_broker_admin', 'autocomplete': 'off'})
+    )
+    portal_password = forms.CharField(
+        max_length=128,
+        required=False,
+        label='كلمة المرور للدخول للبوابة (Password)',
+        widget=forms.PasswordInput(attrs={**FC, 'placeholder': 'اتركه فارغاً للإبقاء على كلمة المرور الحالية', 'autocomplete': 'new-password'})
+    )
     commission_policy = forms.ChoiceField(
         choices=BROKER_COMPANY_POLICY_CHOICES,
         initial='system_default',
@@ -23,7 +35,7 @@ class BrokerCompanyForm(forms.ModelForm):
     allowed_projects = forms.ModelMultipleChoiceField(
         queryset=Project.objects.filter(is_active=True).order_by('name'),
         required=False,
-        widget=forms.SelectMultiple(attrs={**FC, 'size': '5'}),
+        widget=forms.SelectMultiple(attrs={**FC, 'size': '4'}),
         label='المشاريع المصرح بها (اترك فارغاً لإتاحة كافة المشاريع)'
     )
 
@@ -44,6 +56,7 @@ class BrokerCompanyForm(forms.ModelForm):
             'whatsapp': forms.TextInput(attrs={**FC, 'placeholder': 'رقم الواتساب'}),
             'email': forms.EmailInput(attrs={**FC, 'placeholder': 'name@company.com'}),
             'commercial_registration': forms.TextInput(attrs={**FC, 'placeholder': 'رقم السجل التجاري أو البطاقة الضريبية'}),
+            'default_commission_rate': forms.NumberInput(attrs={**FC, 'step': '0.01', 'placeholder': '2.50'}),
             'default_company_commission_rate': forms.NumberInput(attrs={**FC, 'step': '0.01', 'placeholder': '2.00'}),
             'default_employee_commission_rate': forms.NumberInput(attrs={**FC, 'step': '0.01', 'placeholder': '0.50'}),
             'default_hold_duration_hours': forms.NumberInput(attrs={**FC, 'placeholder': '48'}),
@@ -62,6 +75,59 @@ class BrokerCompanyForm(forms.ModelForm):
         ]:
             if field_name in self.fields:
                 self.fields[field_name].required = False
+
+        if self.instance and self.instance.pk:
+            admin_emp = self.instance.employees.filter(role='broker_admin', user__isnull=False).first()
+            if admin_emp and admin_emp.user:
+                self.fields['portal_username'].initial = admin_emp.user.username
+
+    def clean(self):
+        cleaned_data = super().clean()
+        portal_username = cleaned_data.get('portal_username', '').strip()
+
+        if portal_username:
+            existing_user = User.objects.filter(username=portal_username).first()
+            if existing_user:
+                admin_emp = self.instance.employees.filter(role='broker_admin', user=existing_user).first() if self.instance and self.instance.pk else None
+                if not admin_emp:
+                    self.add_error('portal_username', 'اسم المستخدم هذا مستخدم بالفعل في النظام، يرجى اختيار اسم مستخدم آخر.')
+
+        return cleaned_data
+
+    def save(self, commit=True):
+        broker = super().save(commit=commit)
+        portal_username = self.cleaned_data.get('portal_username', '').strip()
+        portal_password = self.cleaned_data.get('portal_password', '').strip()
+
+        if commit and portal_username:
+            admin_emp = broker.employees.filter(role='broker_admin').first()
+            if not admin_emp:
+                admin_emp = broker.employees.create(
+                    broker=broker,
+                    full_name=broker.contact_person or broker.name,
+                    phone=broker.phone,
+                    email=broker.email,
+                    role='broker_admin',
+                    is_active=broker.is_active
+                )
+
+            if admin_emp.user:
+                user = admin_emp.user
+                user.username = portal_username
+                if portal_password:
+                    user.set_password(portal_password)
+                user.is_active = broker.is_active
+                user.save()
+            else:
+                user = User.objects.create_user(
+                    username=portal_username,
+                    password=portal_password or 'Broker@123456',
+                    email=broker.email or ''
+                )
+                admin_emp.user = user
+                admin_emp.save()
+
+        return broker
 
 
 class BrokerEmployeeForm(forms.ModelForm):

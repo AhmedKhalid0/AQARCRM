@@ -72,16 +72,87 @@
                             </div>
                         </div>
 
-                        <div class="row g-3 mb-3">
-                            <div class="col-md-6">
-                                <label class="form-label small fw-bold text-secondary mb-1">نسبة العمولة المتفق عليها % <span class="text-danger">*</span></label>
-                                {{ form.default_commission_rate }}
-                                {% if form.default_commission_rate.errors %}<div class="text-danger small mt-1">{{ form.default_commission_rate.errors }}</div>{% endif %}
+                        <!-- ─── قسم حساب الدخول للبوابة المخصصة ─── -->
+                        <div class="card border border-primary border-opacity-25 bg-primary bg-opacity-10 rounded-4 p-3 mb-4">
+                            <h6 class="fw-bold text-primary mb-2 d-flex align-items-center gap-2">
+                                <i class="bi bi-shield-lock-fill"></i>
+                                <span>حساب تسجيل الدخول لبوابة الشركاء (Portal Login)</span>
+                            </h6>
+                            <p class="text-muted small mb-3">حدد اسم المستخدم وكلمة المرور لتمكين مسؤول شركة البروكر من الدخول للبوابة المخصصة.</p>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold text-dark mb-1">اسم المستخدم للدخول (Username)</label>
+                                    {{ form.portal_username }}
+                                    {% if form.portal_username.errors %}<div class="text-danger small mt-1">{{ form.portal_username.errors }}</div>{% endif %}
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold text-dark mb-1">كلمة المرور (Password)</label>
+                                    {{ form.portal_password }}
+                                    {% if form.portal_password.errors %}<div class="text-danger small mt-1">{{ form.portal_password.errors }}</div>{% endif %}
+                                </div>
                             </div>
-                            <div class="col-md-6">
-                                <label class="form-label small fw-bold text-secondary mb-1">سياسة استحقاق العمولة <span class="text-danger">*</span></label>
-                                {{ form.commission_policy }}
-                                {% if form.commission_policy.errors %}<div class="text-danger small mt-1">{{ form.commission_policy.errors }}</div>{% endif %}
+                        </div>
+
+                        <!-- ─── قسم نسب العمولات الافتراضية ─── -->
+                        <div class="card border bg-light rounded-4 p-3 mb-4">
+                            <h6 class="fw-bold text-dark mb-3 d-flex align-items-center gap-2">
+                                <i class="bi bi-percent text-success"></i>
+                                <span>توزيع نسب العمولات وسياسة الاستحقاق</span>
+                            </h6>
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold text-secondary mb-1">إجمالي نسبة العمولة % <span class="text-danger">*</span></label>
+                                    {{ form.default_commission_rate }}
+                                    {% if form.default_commission_rate.errors %}<div class="text-danger small mt-1">{{ form.default_commission_rate.errors }}</div>{% endif %}
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold text-secondary mb-1">حصة شركة البروكر %</label>
+                                    {{ form.default_company_commission_rate }}
+                                    {% if form.default_company_commission_rate.errors %}<div class="text-danger small mt-1">{{ form.default_company_commission_rate.errors }}</div>{% endif %}
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold text-secondary mb-1">حصة موظف البروكر %</label>
+                                    {{ form.default_employee_commission_rate }}
+                                    {% if form.default_employee_commission_rate.errors %}<div class="text-danger small mt-1">{{ form.default_employee_commission_rate.errors }}</div>{% endif %}
+                                </div>
+                            </div>
+                            <div class="row g-3">
+                                <div class="col-12">
+                                    <label class="form-label small fw-bold text-secondary mb-1">سياسة استحقاق العمولة</label>
+                                    {{ form.commission_policy }}
+                                    {% if form.commission_policy.errors %}<div class="text-danger small mt-1">{{ form.commission_policy.errors }}</div>{% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ─── قسم المشاريع المصرح بها وحجز الوحدات ─── -->
+                        <div class="card border bg-light rounded-4 p-3 mb-4">
+                            <h6 class="fw-bold text-dark mb-3 d-flex align-items-center gap-2">
+                                <i class="bi bi-buildings text-primary"></i>
+                                <span>المشاريع المصرح بها وصلاحيات حجز وتجميد الوحدات</span>
+                            </h6>
+                            <div class="row g-3 mb-3">
+                                <div class="col-12">
+                                    <label class="form-label small fw-bold text-secondary mb-1">المشاريع المتاحة للشركة (اترك فارغاً لإتاحة كافة المشاريع)</label>
+                                    {{ form.allowed_projects }}
+                                    {% if form.allowed_projects.errors %}<div class="text-danger small mt-1">{{ form.allowed_projects.errors }}</div>{% endif %}
+                                </div>
+                            </div>
+                            <div class="row g-3 align-items-center">
+                                <div class="col-md-4">
+                                    <div class="form-check p-2 px-4 bg-white rounded-3 border">
+                                        {{ form.can_hold_units }}
+                                        <label class="form-check-label small fw-bold text-dark" for="{{ form.can_hold_units.id_for_label }}">السماح بتجميد الوحدات</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold text-secondary mb-1">مدة الحجز الافتراضية (ساعات)</label>
+                                    {{ form.default_hold_duration_hours }}
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold text-secondary mb-1">أقصى حجز متزامن لكل موظف</label>
+                                    {{ form.max_active_holds_per_agent }}
+                                </div>
                             </div>
                         </div>
 
