@@ -446,6 +446,16 @@ class BrokerUnitHold(models.Model):
         return self.status == 'active' and self.hold_expires_at > timezone.now()
 
     @property
+    def is_active_hold(self):
+        """توافق مع التسمية المستخدمة في القوالب والخدمات"""
+        return self.is_active
+
+    @property
+    def hours_remaining(self):
+        """الساعات المتبقية لانتهاء الحجز"""
+        return max(0, self.remaining_seconds // 3600)
+
+    @property
     def remaining_seconds(self):
         if not self.is_active:
             return 0

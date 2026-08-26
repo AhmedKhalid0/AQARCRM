@@ -318,7 +318,7 @@
                                         <td>
                                             {% if hold.is_active_hold %}
                                             <div class="text-danger fw-bold small">
-                                                <i class="bi bi-alarm me-1"></i>متبقي {{ hold.hours_remaining }} ساعة
+                                                <i class="bi bi-alarm me-1"></i>متبقي {{ hold.remaining_time_display }}
                                             </div>
                                             <small class="text-muted">حتى {{ hold.hold_expires_at|date:"d/m H:i" }}</small>
                                             {% else %}
@@ -1144,7 +1144,7 @@
                                         <td class="small text-muted">{{ hold.hold_start|date:"Y/m/d H:i" }}</td>
                                         <td class="small">
                                             {% if hold.is_active_hold %}
-                                            <span class="text-danger fw-bold"><i class="bi bi-alarm me-1"></i>متبقي {{ hold.hours_remaining }} ساعة</span>
+                                            <span class="text-danger fw-bold"><i class="bi bi-alarm me-1"></i>متبقي {{ hold.remaining_time_display }}</span>
                                             {% else %}
                                             <span class="text-muted">{{ hold.hold_expires_at|date:"Y/m/d H:i" }}</span>
                                             {% endif %}
