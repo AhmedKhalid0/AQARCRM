@@ -40,14 +40,32 @@ urlpatterns = [
     path('sms/', include('apps.sms.urls')),
     path('ai/', include('apps.ai_assistant.urls')),
     path('voip/', include('apps.voip.urls', namespace='voip')),
+    path('automation/', include('apps.automation.urls', namespace='automation')),
+    path('saas-master/', include('apps.saas_master.urls', namespace='saas_master')),
 
-    # API URLs
+
+    # API Documentation (OpenAPI 3.0 & Swagger UI) - Protected for Admin/Staff only
+    path('api/schema/', __import__('drf_spectacular.views').views.SpectacularAPIView.as_view(permission_classes=[__import__('rest_framework.permissions').permissions.IsAdminUser]), name='schema'),
+    path('api/docs/', __import__('drf_spectacular.views').views.SpectacularSwaggerView.as_view(url_name='schema', permission_classes=[__import__('rest_framework.permissions').permissions.IsAdminUser]), name='swagger-ui'),
+    path('api/redoc/', __import__('drf_spectacular.views').views.SpectacularRedocView.as_view(url_name='schema', permission_classes=[__import__('rest_framework.permissions').permissions.IsAdminUser]), name='redoc'),
+
+    # REST API Endpoints v1
     path('api/v1/auth/', include('apps.accounts.api_urls')),
     path('api/v1/projects/', include('apps.projects.api_urls')),
     path('api/v1/settings/', include('apps.settings_app.api_urls')),
     path('api/v1/leads/', include('apps.leads.api_urls')),
     path('api/v1/pipeline/', include('apps.pipeline.api_urls')),
     path('api/v1/activities/', include('apps.activities.api_urls')),
+    path('api/v1/contracts/', include('apps.payments.api_urls')),
+    path('api/v1/payments/', include('apps.payments.api_urls')),
+    path('api/v1/cheques/', include('apps.cheques.api_urls')),
+    path('api/v1/requests/', include('apps.client_requests.api_urls')),
+    path('api/v1/commissions/', include('apps.commissions.api_urls')),
+    path('api/v1/brokers/', include('apps.brokers.api_urls')),
+    path('api/v1/notifications/', include('apps.notifications.api_urls')),
+    path('api/v1/reports/', include('apps.reports.api_urls')),
+    path('api/v1/sms/', include('apps.sms.api_urls')),
+    path('api/v1/ai/', include('apps.ai_assistant.api_urls')),
     path('api/whatsapp/', include('apps.whatsapp.api_urls')),
     path('api/meta/leadgen/', include('apps.meta_leads.api_urls')),
 

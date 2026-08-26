@@ -1,3 +1,10 @@
+<!-- Active Session OOB Bindings -->
+<input type="hidden" id="aiSessionIdInput" name="session_id" value="{{ session.id }}" hx-swap-oob="true">
+<span id="aiActiveSessionTitle" hx-swap-oob="true" class="text-truncate d-inline-block small text-dark fw-bold" style="max-width: 220px;" title="{{ session.title }}">
+    {{ session.title }}
+</span>
+
+<!-- Messages Stream / Empty State -->
 {% if messages %}
     {% for msg in messages %}
         {% if msg.sender == 'user' %}

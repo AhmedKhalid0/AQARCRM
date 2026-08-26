@@ -1,0 +1,162 @@
+version: '3.8'
+
+services:
+  # ─── 1. PostgreSQL Central Database Engine ─────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: aqarcrm_postgres
+    restart: always
+    environment:
+      POSTGRES_DB: ${DB_NAME:-aqar_master}
+      POSTGRES_USER: ${DB_USER:-aqarcrm_admin}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-aqarcrm_secure_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backups:/backups
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-aqarcrm_admin}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - aqar_network
+
+  # ─── 2. Redis Message Broker & Cache ──────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: aqarcrm_redis
+    restart: always
+    command: redis-server --appendonly yes --requirepass "${REDIS_PASSWORD:-aqar_redis_secret}"
+    volumes:
+      - redis_data:/data
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-aqar_redis_secret}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - aqar_network
+
+  # ─── 3. Django Web Application (ASGI Daphne / Gunicorn) ───────────────────
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: aqarcrm_web
+    restart: always
+    env_file:
+      - .env.production
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - RUN_MIGRATIONS=true
+    volumes:
+      - static_volume:/app/staticfiles
+      - media_volume:/app/media
+      - ./backups:/app/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - aqar_network
+
+  # ─── 4. Celery Background Worker ──────────────────────────────────────────
+  celery_worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: aqarcrm_celery_worker
+    restart: always
+    command: celery -A config worker --loglevel=info --concurrency=4
+    env_file:
+      - .env.production
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - RUN_MIGRATIONS=false
+    volumes:
+      - media_volume:/app/media
+      - ./backups:/app/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - aqar_network
+
+  # ─── 5. Celery Beat Periodic Scheduler ───────────────────────────────────
+  celery_beat:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: aqarcrm_celery_beat
+    restart: always
+    command: celery -A config beat --loglevel=info --scheduler django_celery_beat.schedulers:DatabaseScheduler
+    env_file:
+      - .env.production
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - RUN_MIGRATIONS=false
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - aqar_network
+
+  # ─── 6. Nginx Web Server & Reverse Proxy ──────────────────────────────────
+  nginx:
+    image: nginx:1.25-alpine
+    container_name: aqarcrm_nginx
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - static_volume:/app/staticfiles:ro
+      - media_volume:/app/media:ro
+      - ./certbot/conf:/etc/letsencrypt:ro
+      - ./certbot/www:/var/www/certbot:ro
+    depends_on:
+      - web
+    networks:
+      - aqar_network
+
+  # ─── 7. Certbot Automated SSL Certificate Manager ─────────────────────────
+  certbot:
+    image: certbot/certbot:latest
+    container_name: aqarcrm_certbot
+    restart: unless-stopped
+    volumes:
+      - ./certbot/conf:/etc/letsencrypt
+      - ./certbot/www:/var/www/certbot
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done;'"
+    networks:
+      - aqar_network
+
+volumes:
+  postgres_data:
+  redis_data:
+  static_volume:
+  media_volume:
+
+networks:
+  aqar_network:
+    driver: bridge

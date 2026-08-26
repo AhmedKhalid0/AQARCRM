@@ -29,6 +29,7 @@ staticfiles/
 # Environment
 .env
 .env.local
+.env.staging
 .env.production
 
 # IDE
@@ -46,7 +47,7 @@ Thumbs.db
 desktop.ini
 ehthumbs.db
 
-# Coverage
+# Coverage & Testing
 htmlcov/
 .tox/
 .coverage
@@ -58,12 +59,12 @@ coverage.xml
 .hypothesis/
 .pytest_cache/
 
-# Node (for any frontend build tools if added later)
+# Node
 node_modules/
 npm-debug.log
 yarn-error.log
 
-# Celery / Django-Q
+# Celery
 celerybeat-schedule
 celerybeat.pid
 
@@ -74,8 +75,24 @@ dump.rdb
 *.bak
 *.backup
 backups/
+*.sql
+*.sql.gz
 
 # Generated Test & Temp files
 *.pdf
 *.png
+*.jpg
+*.jpeg
 
+# Temporary debug & scratch scripts
+*_debug.txt
+test_*.txt
+history_test.txt
+scratch_*.py
+edit*.py
+fix*.py
+readd_*.py
+final_fixes.py
+update_*.py
+format_price.py
+test.bat

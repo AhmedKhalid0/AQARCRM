@@ -26,7 +26,11 @@ class InvoiceCreateForm(forms.ModelForm):
 
     class Meta:
         model = Invoice
-        fields = ['lead', 'unit', 'contract_date', 'unit_price', 'discount_type', 'discount_value', 'total_amount', 'payment_plan', 'status', 'notes']
+        fields = [
+            'lead', 'unit', 'contract_date', 'unit_price', 'discount_type', 'discount_value', 'total_amount', 'payment_plan', 'status', 'notes',
+            'buyer_legal_name', 'buyer_national_id', 'buyer_nationality', 'buyer_address', 'buyer_phone',
+            'seller_legal_name', 'seller_representative', 'seller_representative_title',
+        ]
         widgets = {
             'lead': forms.Select(attrs={'class': 'form-select searchable-select', 'id': 'id_lead'}),
             'unit': forms.Select(attrs={'class': 'form-select searchable-select', 'id': 'id_unit'}),
@@ -44,7 +48,16 @@ class InvoiceCreateForm(forms.ModelForm):
             'payment_plan': forms.Select(attrs={'class': 'form-select searchable-select', 'id': 'id_payment_plan'}),
             'status': forms.Select(attrs={'class': 'form-select', 'id': 'id_status'}),
             'notes': forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
+            'buyer_legal_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'الاسم الرسمي للمشتري (كما بالبطاقة/الجواز)'}),
+            'buyer_national_id': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'الرقم القومي (14 رقم) أو جواز السفر'}),
+            'buyer_nationality': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'مثال: مصري'}),
+            'buyer_address': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'محل الإقامة المختار بالعقد'}),
+            'buyer_phone': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'رقم هاتف المشتري المعتمد'}),
+            'seller_legal_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'اتركه فارغاً لاستخدام اسم الشركة بالإعدادات'}),
+            'seller_representative': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'المفوض بالتوقيع لهذا العقد'}),
+            'seller_representative_title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'صفته (مثال: رئيس مجلس الإدارة)'}),
         }
+
 
     def __init__(self, *args, **kwargs):
         user = kwargs.pop('user', None)
@@ -98,6 +111,27 @@ class InvoiceCreateForm(forms.ModelForm):
 
         cleaned['total_amount'] = total
         return cleaned
+
+
+class InvoiceLegalPartiesForm(forms.ModelForm):
+    """نموذج تحرير بيانات أطراف التعاقد الرسمية للعقد"""
+    class Meta:
+        model = Invoice
+        fields = [
+            'buyer_legal_name', 'buyer_national_id', 'buyer_nationality',
+            'buyer_address', 'buyer_phone',
+            'seller_legal_name', 'seller_representative', 'seller_representative_title'
+        ]
+        widgets = {
+            'buyer_legal_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'الاسم الرسمي الرباعي كما بالبطاقة أو جواز السفر'}),
+            'buyer_national_id': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'الرقم القومي (14 رقم) أو رقم جواز السفر'}),
+            'buyer_nationality': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'مثال: مصري / سعودي'}),
+            'buyer_address': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'العنوان ومحل الإقامة المختار بالعقد'}),
+            'buyer_phone': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'رقم الهاتف المعتمد'}),
+            'seller_legal_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'اتركه فارغاً لاستخدام اسم الشركة بالإعدادات العامة'}),
+            'seller_representative': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'المفوض بالتوقيع لهذا العقد'}),
+            'seller_representative_title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'صفته (مثال: رئيس مجلس الإدارة / الوكيل العقاري)'}),
+        }
 
 
 class RecordPaymentForm(forms.ModelForm):
@@ -280,3 +314,84 @@ InstallmentFormSet = modelformset_factory(
     extra=0,
     can_delete=True
 )
+
+
+# ─── Legal Contracts Forms (PAY-01) ──────────────────────────────────────────
+from .models import ContractTemplate, ContractClause, GeneratedContract
+from django.forms import inlineformset_factory
+
+class ContractTemplateForm(forms.ModelForm):
+    class Meta:
+        model = ContractTemplate
+        fields = [
+            'name', 'template_type', 'project', 'is_default', 'is_active',
+            'title', 'preamble', 'closing_statement', 'signature_section_type',
+            'page_size', 'page_orientation', 'font_family', 'font_size',
+            'primary_color', 'secondary_color', 'border_style',
+            'margin_top_mm', 'margin_bottom_mm', 'margin_left_mm', 'margin_right_mm',
+            'show_header', 'header_logo', 'header_text_right', 'header_text_left',
+            'show_footer', 'footer_text', 'show_page_number',
+            'watermark_text', 'watermark_opacity',
+        ]
+        widgets = {
+            'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'مثال: عقد بيع سكني ابتدائي'}),
+            'template_type': forms.Select(attrs={'class': 'form-select'}),
+            'project': forms.Select(attrs={'class': 'form-select searchable-select'}),
+            'is_default': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            
+            # Text content
+            'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'عنوان الوثيقة'}),
+            'preamble': forms.Textarea(attrs={'class': 'form-control font-monospace', 'rows': 6, 'placeholder': 'مقدمة العقد والتمهيد...'}),
+            'closing_statement': forms.Textarea(attrs={'class': 'form-control font-monospace', 'rows': 3}),
+            'signature_section_type': forms.Select(attrs={'class': 'form-select'}),
+            
+            # Styling & Layout
+            'page_size': forms.Select(attrs={'class': 'form-select'}),
+            'page_orientation': forms.Select(attrs={'class': 'form-select'}),
+            'font_family': forms.Select(attrs={'class': 'form-select'}),
+            'font_size': forms.Select(attrs={'class': 'form-select'}),
+            'primary_color': forms.TextInput(attrs={'class': 'form-control form-control-color', 'type': 'color'}),
+            'secondary_color': forms.TextInput(attrs={'class': 'form-control form-control-color', 'type': 'color'}),
+            'border_style': forms.Select(attrs={'class': 'form-select'}),
+            
+            # Margins
+            'margin_top_mm': forms.NumberInput(attrs={'class': 'form-control', 'min': '0', 'max': '50'}),
+            'margin_bottom_mm': forms.NumberInput(attrs={'class': 'form-control', 'min': '0', 'max': '50'}),
+            'margin_left_mm': forms.NumberInput(attrs={'class': 'form-control', 'min': '0', 'max': '50'}),
+            'margin_right_mm': forms.NumberInput(attrs={'class': 'form-control', 'min': '0', 'max': '50'}),
+            
+            # Header / Footer
+            'show_header': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'header_logo': forms.FileInput(attrs={'class': 'form-control'}),
+            'header_text_right': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'مثال: شركة التطوير والاستثمار العقاري'}),
+            'header_text_left': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'مثال: إدارة المبيعات والتعاقدات'}),
+            'show_footer': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'footer_text': forms.Textarea(attrs={'class': 'form-control', 'rows': 2, 'placeholder': 'نص تذييل كل صفحة...'}),
+            'show_page_number': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'watermark_text': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'مثال: نسخة رسمية أصلية'}),
+            'watermark_opacity': forms.NumberInput(attrs={'class': 'form-control', 'min': '5', 'max': '50'}),
+        }
+
+
+class ContractClauseForm(forms.ModelForm):
+    class Meta:
+        model = ContractClause
+        fields = ['clause_number_label', 'title', 'body', 'order', 'is_mandatory']
+        widgets = {
+            'clause_number_label': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'البند الأول'}),
+            'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'موضوع التعاقد'}),
+            'body': forms.Textarea(attrs={'class': 'form-control font-monospace', 'rows': 4, 'placeholder': 'نص البند مع التاجات...'}),
+            'order': forms.NumberInput(attrs={'class': 'form-control', 'min': '1'}),
+            'is_mandatory': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+        }
+
+
+ContractClauseFormSet = inlineformset_factory(
+    ContractTemplate,
+    ContractClause,
+    form=ContractClauseForm,
+    extra=1,
+    can_delete=True
+)
+

@@ -11,6 +11,7 @@ from django.core.paginator import Paginator
 from django.db.models import Q, Sum
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
+from django.views.decorators.clickjacking import xframe_options_exempt, xframe_options_sameorigin
 from django.utils import timezone
 from django.urls import reverse
 
@@ -20,7 +21,7 @@ from .models import (
 )
 from .forms import (
     InvoiceCreateForm, RecordPaymentForm, CashSettlementForm,
-    TransferInvoiceForm, PaymentForm,
+    TransferInvoiceForm, PaymentForm, InvoiceLegalPartiesForm,
 )
 from .filters import InvoiceFilter
 from apps.projects.models import Unit, UnitStatus
@@ -1100,5 +1101,400 @@ def unit_quotation_public_view(request, token):
         'whatsapp_message': '',
     }
     return render(request, 'payments/quotation_sheet.html', context)
+
+
+# ─── Official Legal Contract Generator & Templates Views (PAY-01) ─────────────
+import json
+from django.core.signing import Signer, BadSignature
+from .models import ContractTemplate, ContractClause, GeneratedContract
+from .forms import ContractTemplateForm, ContractClauseFormSet
+from .services.contract_engine import ContractEngine
+
+signer = Signer(salt='aqar-legal-contract-salt')
+
+
+@login_required
+def contract_template_list_view(request):
+    """استعراض وإدارة قوالب العقود الرسمية"""
+    templates = ContractTemplate.objects.select_related('project').prefetch_related('clauses').all()
+    # If no template exists, create default template
+    if not templates.exists():
+        ContractEngine.seed_standard_template()
+        templates = ContractTemplate.objects.select_related('project').prefetch_related('clauses').all()
+
+    context = {
+        'templates': templates,
+        'title': 'نماذج وقوالب العقود الرسمية',
+    }
+    return render(request, 'payments/contracts/template_list.html', context)
+
+
+@login_required
+def contract_template_create_view(request):
+    """إنشاء قالب عقد قانوني جديد"""
+    if request.method == 'POST':
+        form = ContractTemplateForm(request.POST, request.FILES)
+        formset = ContractClauseFormSet(request.POST)
+        if form.is_valid() and formset.is_valid():
+            template = form.save(commit=False)
+            template.created_by = request.user
+            template.save()
+            formset.instance = template
+            formset.save()
+            messages.success(request, f'تم إنشاء قالب العقد "{template.name}" بنجاح.')
+            return redirect('contract_template_list')
+    else:
+        form = ContractTemplateForm()
+        formset = ContractClauseFormSet()
+
+    context = {
+        'form': form,
+        'formset': formset,
+        'placeholders_catalog': ContractEngine.PLACEHOLDERS_CATALOG,
+        'title': 'إنشاء قالب عقد جديد',
+    }
+    return render(request, 'payments/contracts/template_form.html', context)
+
+
+@login_required
+def contract_template_edit_view(request, pk):
+    """تعديل قالب العقد وتصميمه وبنوده"""
+    template = get_object_or_404(ContractTemplate, pk=pk)
+    if request.method == 'POST':
+        form = ContractTemplateForm(request.POST, request.FILES, instance=template)
+        formset = ContractClauseFormSet(request.POST, instance=template)
+        if form.is_valid() and formset.is_valid():
+            form.save()
+            formset.save()
+            messages.success(request, f'تم تحديث قالب العقد "{template.name}" بنجاح.')
+            return redirect('contract_template_list')
+    else:
+        form = ContractTemplateForm(instance=template)
+        formset = ContractClauseFormSet(instance=template)
+
+    context = {
+        'form': form,
+        'formset': formset,
+        'template': template,
+        'placeholders_catalog': ContractEngine.PLACEHOLDERS_CATALOG,
+        'title': f'تعديل قالب: {template.name}',
+    }
+    return render(request, 'payments/contracts/template_form.html', context)
+
+
+@login_required
+@require_POST
+def contract_template_delete_view(request, pk):
+    """حذف قالب عقد"""
+    template = get_object_or_404(ContractTemplate, pk=pk)
+    name = template.name
+    template.delete()
+    messages.success(request, f'تم حذف قالب العقد "{name}" بنجاح.')
+    return redirect('contract_template_list')
+
+
+@login_required
+@require_POST
+def contract_template_set_default_view(request, pk):
+    """تعيين القالب كافتراضي للنظام"""
+    template = get_object_or_404(ContractTemplate, pk=pk)
+    template.is_default = True
+    template.save()
+    messages.success(request, f'تم تعيين "{template.name}" كقالب افتراضي للنظام.')
+    return redirect('contract_template_list')
+
+
+@login_required
+@require_POST
+def contract_template_duplicate_view(request, pk):
+    """استنساخ قالب عقد قائم مع كافة بنوده وتصميمه"""
+    source = get_object_or_404(ContractTemplate, pk=pk)
+    clauses = source.clauses.all()
+    
+    new_template = ContractTemplate.objects.create(
+        name=f"نسخة من {source.name}",
+        template_type=source.template_type,
+        project=source.project,
+        is_default=False,
+        is_active=True,
+        title=source.title,
+        preamble=source.preamble,
+        closing_statement=source.closing_statement,
+        signature_section_type=source.signature_section_type,
+        page_size=source.page_size,
+        page_orientation=source.page_orientation,
+        font_family=source.font_family,
+        font_size=source.font_size,
+        primary_color=source.primary_color,
+        secondary_color=source.secondary_color,
+        border_style=source.border_style,
+        margin_top_mm=source.margin_top_mm,
+        margin_bottom_mm=source.margin_bottom_mm,
+        margin_left_mm=source.margin_left_mm,
+        margin_right_mm=source.margin_right_mm,
+        show_header=source.show_header,
+        header_text_right=source.header_text_right,
+        header_text_left=source.header_text_left,
+        show_footer=source.show_footer,
+        footer_text=source.footer_text,
+        show_page_number=source.show_page_number,
+        watermark_text=source.watermark_text,
+        watermark_opacity=source.watermark_opacity,
+        created_by=request.user,
+    )
+    for c in clauses:
+        ContractClause.objects.create(
+            template=new_template,
+            clause_number_label=c.clause_number_label,
+            title=c.title,
+            body=c.body,
+            order=c.order,
+            is_mandatory=c.is_mandatory,
+        )
+    messages.success(request, f'تم استنساخ القالب بنجاح باسم "{new_template.name}".')
+    return redirect('contract_template_edit', pk=new_template.pk)
+
+
+@login_required
+@xframe_options_exempt
+def contract_template_preview_view(request, pk):
+    """معاينة حية لتصميم القالب ببيانات افتراضية وتجريبية"""
+    template = get_object_or_404(ContractTemplate, pk=pk)
+    # Build dummy invoice context
+    dummy_invoice = Invoice.objects.select_related('lead', 'unit', 'unit__project').first()
+    if dummy_invoice:
+        contract_data = ContractEngine.render_contract(dummy_invoice, template=template)
+    else:
+        # Static mock placeholders if no invoice exists
+        mock_placeholders = {
+            '{company_name}': 'شركة صروح العقارية للتطوير والاستثمار',
+            '{company_cr}': '1010987654',
+            '{company_tax_card}': '300-450-890',
+            '{company_address}': 'القاهرة الجديدة، التجمع الخامس، مبنى رقم 12',
+            '{company_representative}': 'م/ أحمد خالد',
+            '{company_representative_title}': 'رئيس مجلس الإدارة',
+            '{lead_name}': 'أحمد محمد عبد الله',
+            '{lead_national_id}': '29001010101234',
+            '{lead_phone}': '01001234567',
+            '{lead_address}': 'مدينة نصر، القاهرة',
+            '{lead_nationality}': 'مصري',
+            '{unit_number}': 'A-102',
+            '{project_name}': 'كمبوند الروضة هايتس',
+            '{project_location}': 'التجمع الخامس - القاهرة الجديدة',
+            '{unit_type}': 'شقة سكنية فاخرة',
+            '{unit_area}': '185',
+            '{floor}': 'الأول',
+            '{building_number}': '12',
+            '{unit_specs}': 'نصف تشطيب - شامل حصة بالجراج والمصعد',
+            '{delivery_date}': '2027/12/31',
+            '{unit_price}': '3,500,000 ج.م',
+            '{unit_price_words}': 'فقط ثلاثة ملايين وخمسمائة ألف جنيه مصري لا غير',
+            '{discount_amount}': '0 ج.م',
+            '{total_amount}': '3,500,000 ج.م',
+            '{total_amount_words}': 'فقط ثلاثة ملايين وخمسمائة ألف جنيه مصري لا غير',
+            '{down_payment}': '350,000 ج.م',
+            '{down_payment_words}': 'فقط ثلاثمائة وخمسون ألف جنيه مصري لا غير',
+            '{installments_count}': '20',
+            '{currency_symbol}': 'ج.م',
+            '{contract_number}': 'INV-2026-0099',
+            '{contract_date}': timezone.now().strftime('%Y/%m/%d'),
+            '{contract_date_day}': 'الخميس',
+            '{today_date}': timezone.now().strftime('%Y/%m/%d'),
+            '{installments_table}': """
+                <table class="table-contract-installments" style="width:100%; border-collapse:collapse; font-size:12px; border:1px solid #cbd5e1;">
+                    <thead>
+                        <tr style="background-color:#f1f5f9;">
+                            <th style="padding:6px; border:1px solid #cbd5e1;">م</th>
+                            <th style="padding:6px; border:1px solid #cbd5e1;">بيان القسط</th>
+                            <th style="padding:6px; border:1px solid #cbd5e1;">تاريخ الاستحقاق</th>
+                            <th style="padding:6px; border:1px solid #cbd5e1;">القيمة</th>
+                            <th style="padding:6px; border:1px solid #cbd5e1;">المبلغ بالحروف</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td style="text-align:center;">1</td><td>قسط ربع سنوي 1</td><td style="text-align:center;">2026/06/01</td><td style="text-align:center; font-weight:bold;">157,500 ج.م</td><td>مائة وسبعة وخمسون ألفاً وخمسمائة جنيه</td></tr>
+                        <tr><td style="text-align:center;">2</td><td>قسط ربع سنوي 2</td><td style="text-align:center;">2026/09/01</td><td style="text-align:center; font-weight:bold;">157,500 ج.م</td><td>مائة وسبعة وخمسون ألفاً وخمسمائة جنيه</td></tr>
+                        <tr><td style="text-align:center;">3</td><td>قسط ربع سنوي 3</td><td style="text-align:center;">2026/12/01</td><td style="text-align:center; font-weight:bold;">157,500 ج.م</td><td>مائة وسبعة وخمسون ألفاً وخمسمائة جنيه</td></tr>
+                    </tbody>
+                </table>
+            """,
+        }
+        mock_unwrapped = {}
+        for k, v in mock_placeholders.items():
+            if k.startswith('{') and k.endswith('}'):
+                mock_unwrapped[k[1:-1]] = v
+        mock_placeholders.update(mock_unwrapped)
+
+        rendered_clauses = []
+        for c in template.clauses.filter(is_mandatory=True).order_by('order', 'id'):
+            rendered_clauses.append({
+                'id': c.id,
+                'label': ContractEngine.replace_placeholders(c.clause_number_label, mock_placeholders),
+                'title': ContractEngine.replace_placeholders(c.title, mock_placeholders),
+                'body': ContractEngine.replace_placeholders(c.body, mock_placeholders),
+                'raw_body': c.body,
+                'order': c.order,
+            })
+        contract_data = {
+            'template': template,
+            'invoice': None,
+            'placeholders': mock_placeholders,
+            'title': ContractEngine.replace_placeholders(template.title, mock_placeholders),
+            'preamble': ContractEngine.replace_placeholders(template.preamble, mock_placeholders),
+            'clauses': rendered_clauses,
+            'closing': ContractEngine.replace_placeholders(template.closing_statement, mock_placeholders),
+            'header_right': ContractEngine.replace_placeholders(template.header_text_right, mock_placeholders),
+            'header_left': ContractEngine.replace_placeholders(template.header_text_left, mock_placeholders),
+            'footer': ContractEngine.replace_placeholders(template.footer_text, mock_placeholders),
+            'watermark': ContractEngine.replace_placeholders(template.watermark_text, mock_placeholders),
+            'today': timezone.now().date(),
+        }
+
+    context = {
+        'data': contract_data,
+        'template': template,
+        'is_preview_mode': True,
+    }
+    return render(request, 'payments/contracts/contract_paper_preview.html', context)
+
+
+@login_required
+def contract_generate_view(request, pk):
+    """توليد ومعاينة وتحرير عقد البيع الرسمي لعملية بيع / فاتورة محددة"""
+    invoice = get_object_or_404(_get_invoice_queryset(request.user).select_related(
+        'lead', 'unit', 'unit__project', 'unit__unit_type', 'payment_plan'
+    ), pk=pk)
+
+    template_id = request.GET.get('template_id')
+    if template_id:
+        template = get_object_or_404(ContractTemplate, pk=template_id, is_active=True)
+    else:
+        # Check project specific template or default
+        template = ContractTemplate.objects.filter(project=invoice.unit.project, is_active=True).first() if invoice.unit else None
+        if not template:
+            template = ContractEngine.get_or_create_default_template()
+
+    templates_list = ContractTemplate.objects.filter(is_active=True).order_by('-is_default', 'name')
+
+    # Handle POST saving / custom overrides
+    custom_overrides = None
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        custom_clauses_data = {}
+        for key, val in request.POST.items():
+            if key.startswith('clause_body_'):
+                cid = key.replace('clause_body_', '')
+                custom_clauses_data[cid] = {'body': val}
+
+        if action == 'save_legal_parties':
+            parties_form = InvoiceLegalPartiesForm(request.POST, instance=invoice)
+            if parties_form.is_valid():
+                parties_form.save()
+                messages.success(request, 'تم تحديث بيانات أطراف التعاقد والرقم القومي بنجاح.')
+                return redirect('contract_generate', pk=invoice.pk)
+
+        if action == 'save_snapshot':
+            contract_data = ContractEngine.render_contract(invoice, template=template, custom_clauses_override=custom_clauses_data)
+            rendered_html = render_to_string('payments/contracts/contract_paper_preview.html', {
+                'data': contract_data,
+                'template': template,
+                'invoice': invoice,
+                'is_embed': True
+            }, request=request)
+
+            generated = GeneratedContract.objects.create(
+                invoice=invoice,
+                template=template,
+                contract_title=f"عقد بيع {invoice.invoice_number}",
+                custom_clauses_snapshot=custom_clauses_data,
+                rendered_html=rendered_html,
+                generated_by=request.user,
+                status='ready',
+            )
+            messages.success(request, f'تم حفظ النسخة المعتمدة من العقد في الأرشيف (إصدار {generated.version}).')
+            return redirect('contract_generate', pk=invoice.pk)
+
+        custom_overrides = custom_clauses_data
+
+    contract_data = ContractEngine.render_contract(invoice, template=template, custom_clauses_override=custom_overrides)
+    public_token = signer.sign(str(invoice.pk))
+    public_url = request.build_absolute_uri(f"/contracts/public/legal/{public_token}/")
+
+    whatsapp_text = (
+        f"مرحباً أ/ {invoice.lead.full_name}،\n"
+        f"يسعدنا إرسال نسخة عقد بيع وحدتكم رقم ({invoice.unit.unit_number if invoice.unit else ''}) "
+        f"بمشروع ({invoice.unit.project.name if invoice.unit and invoice.unit.project else ''}).\n"
+        f"يمكنكم الاطلاع على العقد من الرابط التالي:\n{public_url}"
+    )
+
+    parties_form = InvoiceLegalPartiesForm(instance=invoice)
+
+    context = {
+        'invoice': invoice,
+        'template': template,
+        'templates_list': templates_list,
+        'data': contract_data,
+        'parties_form': parties_form,
+        'public_token': public_token,
+        'public_url': public_url,
+        'whatsapp_text': whatsapp_text,
+        'title': f'عقد بيع رسمي | {invoice.invoice_number}',
+    }
+    return render(request, 'payments/contracts/contract_generator.html', context)
+
+
+@login_required
+def contract_pdf_download_view(request, pk):
+    """توليد وتحميل ملف الـ PDF الرسمي للعقد"""
+    invoice = get_object_or_404(_get_invoice_queryset(request.user).select_related(
+        'lead', 'unit', 'unit__project'
+    ), pk=pk)
+
+    template_id = request.GET.get('template_id')
+    template = ContractTemplate.objects.filter(pk=template_id).first() if template_id else None
+    if not template:
+        template = ContractEngine.get_or_create_default_template()
+
+    contract_data = ContractEngine.render_contract(invoice, template=template)
+    
+    # Render printable HTML
+    pdf_bytes = ContractEngine.generate_pdf({'data': contract_data, 'template': template, 'invoice': invoice}, request=request)
+    if pdf_bytes:
+        response = HttpResponse(pdf_bytes, content_type='application/pdf')
+        filename = f"Contract_{invoice.invoice_number}_{invoice.lead.full_name}.pdf".replace(' ', '_')
+        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+        return response
+    else:
+        # Fallback to direct print
+        return redirect(f"/contracts/{invoice.pk}/contract/?template_id={template.pk}&autoprint=true")
+
+
+@xframe_options_exempt
+def contract_public_legal_view(request, token):
+    """رابط المعاينة العام والآمن للعميل برقم التوكن"""
+    try:
+        pk = signer.unsign(token)
+    except BadSignature:
+        return render(request, '404.html', {'error': 'رابط العقد غير صالح أو منتهي الصلاحية.'}, status=404)
+
+    invoice = get_object_or_404(Invoice.objects.select_related(
+        'lead', 'unit', 'unit__project'
+    ), pk=pk)
+
+    template = ContractTemplate.objects.filter(project=invoice.unit.project, is_active=True).first() if invoice.unit else None
+    if not template:
+        template = ContractEngine.get_or_create_default_template()
+
+    contract_data = ContractEngine.render_contract(invoice, template=template)
+
+    context = {
+        'invoice': invoice,
+        'template': template,
+        'data': contract_data,
+        'is_public_client_view': True,
+        'title': f'عقد بيع | {invoice.invoice_number}',
+    }
+    return render(request, 'payments/contracts/contract_paper_preview.html', context)
+
 
 

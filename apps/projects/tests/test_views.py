@@ -40,3 +40,43 @@ class TestProjectsViews:
         response = auth_sales_client.get(reverse('unit_update', kwargs={'pk': unit.pk}))
         assert response.status_code == 302
         assert response.url == reverse('project_list')
+
+    def test_project_payment_plan_create_and_delete_view(self, auth_client):
+        from apps.payments.models import PaymentPlanTemplate
+        project = ProjectFactory()
+        
+        # 1. Create Payment Plan via POST
+        data = {
+            'name_ar': 'تقسيط 6 سنوات — 15% مقدم',
+            'name': '6 Years - 15% Down Payment',
+            'down_payment_type': 'percentage',
+            'down_payment_value': '15',
+            'num_installments': 24,
+            'installment_interval_months': 3,
+            'interest_type': 'simple',
+            'interest_rate': '0',
+            'late_penalty_type': 'percentage',
+            'late_penalty_value': '0',
+            'late_penalty_grace_days': 7,
+            'is_active': True,
+        }
+        response = auth_client.post(
+            reverse('project_payment_plan_create', kwargs={'project_pk': project.pk}),
+            data=data
+        )
+        assert response.status_code == 302
+        assert response.url == f'/projects/{project.pk}/#tab-payment-plans'
+
+        plan = PaymentPlanTemplate.objects.filter(project=project, name_ar='تقسيط 6 سنوات — 15% مقدم').first()
+        assert plan is not None
+        assert plan.num_installments == 24
+        assert plan.down_payment_value == 15
+        assert plan.duration_years == 6
+
+        # 2. Delete Payment Plan via POST
+        del_response = auth_client.post(
+            reverse('project_payment_plan_delete', kwargs={'pk': plan.pk})
+        )
+        assert del_response.status_code == 302
+        assert not PaymentPlanTemplate.objects.filter(pk=plan.pk).exists()
+

@@ -15,4 +15,5 @@ urlpatterns = [
     path('login/', TokenObtainPairView.as_view(), name='api-token'),
     path('refresh/', TokenRefreshView.as_view(), name='api-token-refresh'),
     path('me/', api_views.me_view, name='api-me'),
+    path('change-password/', api_views.change_password_api_view, name='api-change-password'),
 ] + router.urls

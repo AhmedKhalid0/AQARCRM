@@ -11,6 +11,15 @@ urlpatterns = [
     path('distribution/distribute-unassigned/', views.distribute_unassigned_leads_view, name='settings_distribute_unassigned'),
     path('whatsapp/save/', views.save_whatsapp_settings_view, name='settings_whatsapp_save'),
     path('ai/save/', views.save_ai_settings_view, name='settings_ai_save'),
+    path('subscription/save/', views.save_subscription_settings_view, name='settings_subscription_save'),
+    path('subscription/add-tokens/', views.add_extra_tokens_view, name='settings_subscription_add_tokens'),
+    path('subscription/reset-quota/', views.reset_ai_quota_view, name='settings_subscription_reset_quota'),
+    path('subscription-plan/add/', views.save_subscription_plan_view, name='settings_subscription_plan_add'),
+    path('subscription-plan/<int:pk>/edit/', views.save_subscription_plan_view, name='settings_subscription_plan_edit'),
+    path('subscription-plan/<int:pk>/delete/', views.delete_subscription_plan_view, name='settings_subscription_plan_delete'),
+    path('automation/save/', views.settings_automation_save_view, name='settings_automation_save'),
+    path('automation/trigger/<str:task_key>/', views.trigger_celery_task_ajax, name='settings_automation_trigger'),
+
 
     # Stage CRUD
     path('stage/add/', views.save_stage_view, name='settings_stage_add'),

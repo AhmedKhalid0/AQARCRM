@@ -5,18 +5,22 @@ from django.contrib import messages
 from django.http import HttpResponse, JsonResponse, FileResponse
 from django.views.decorators.http import require_POST
 from apps.accounts.permissions import has_role
-from .models import SystemSettings, DynamicChoice, DynamicChoiceOption
+from .models import SystemSettings, DynamicChoice, DynamicChoiceOption, SubscriptionPlan
 from .forms import (
     SystemSettingsForm, StageForm, UnitTypeForm, UnitStatusForm,
     LeadSourceForm, PaymentPlanTemplateForm, RequestStatusForm,
-    WhatsAppSettingsForm, LeadDistributionSettingsForm, AIAssistantSettingsForm
+    WhatsAppSettingsForm, LeadDistributionSettingsForm, AIAssistantSettingsForm,
+    AutomationSettingsForm, SubscriptionPlanForm, SubscriptionAndQuotaForm
 )
+from .automation_services import get_all_periodic_tasks_status, sync_periodic_tasks_with_settings, TASK_REGISTRY
 from apps.pipeline.models import Stage
 from apps.projects.models import UnitType, UnitStatus
 from apps.leads.models import Lead, LeadSource
 from apps.leads.distribution import distribute_unassigned_leads
 from apps.payments.models import PaymentPlanTemplate, PaymentStatus, PaymentType
 from apps.client_requests.models import RequestStatus
+from apps.ai_assistant.services.quota_service import AIQuotaService
+from apps.ai_assistant.models import AITokenUsageLog
 from .backup import create_backup, restore_backup, get_backup_list, delete_backup
 
 
@@ -40,7 +44,13 @@ def settings_dashboard_view(request):
     distribution_form = LeadDistributionSettingsForm(instance=sys_settings)
     whatsapp_form = WhatsAppSettingsForm(instance=sys_settings)
     ai_form = AIAssistantSettingsForm(instance=sys_settings)
+    subscription_form = SubscriptionAndQuotaForm(instance=sys_settings)
+    automation_form = AutomationSettingsForm(instance=sys_settings)
+    periodic_tasks = get_all_periodic_tasks_status()
     unassigned_leads_count = Lead.objects.filter(is_active=True, assigned_to__isnull=True).count()
+    quota_status = AIQuotaService.get_quota_status()
+    recent_token_logs = AITokenUsageLog.objects.select_related('user').order_by('-created_at')[:25]
+    subscription_plans = SubscriptionPlan.objects.all().order_by('order', 'price')
 
     context = {
         'sys_settings': sys_settings,
@@ -48,7 +58,13 @@ def settings_dashboard_view(request):
         'distribution_form': distribution_form,
         'whatsapp_form': whatsapp_form,
         'ai_form': ai_form,
+        'subscription_form': subscription_form,
+        'automation_form': automation_form,
+        'periodic_tasks': periodic_tasks,
         'unassigned_leads_count': unassigned_leads_count,
+        'quota_status': quota_status,
+        'recent_token_logs': recent_token_logs,
+        'subscription_plans': subscription_plans,
         'stages': Stage.objects.all().order_by('order'),
         'unit_types': UnitType.objects.all().order_by('id'),
         'unit_statuses': UnitStatus.objects.all().order_by('order'),
@@ -63,6 +79,7 @@ def settings_dashboard_view(request):
         'lead_source_form': LeadSourceForm(),
         'payment_plan_form': PaymentPlanTemplateForm(),
         'request_status_form': RequestStatusForm(),
+        'subscription_plan_form': SubscriptionPlanForm(),
     }
     return render(request, 'settings_app/settings_dashboard.html', context)
 
@@ -145,6 +162,71 @@ def save_ai_settings_view(request):
     else:
         messages.error(request, 'خطأ في حفظ إعدادات المساعد الذكي.')
     return redirect('settings_dashboard')
+
+
+@_admin_required
+def save_subscription_settings_view(request):
+    """Save company subscription plan, status, and AI quota settings."""
+    if request.method != 'POST':
+        return redirect('settings_dashboard')
+
+    sys_settings = SystemSettings.get_settings()
+    form = SubscriptionAndQuotaForm(request.POST, instance=sys_settings)
+    if form.is_valid():
+        form.save()
+        messages.success(request, 'تم حفظ إعدادات باقة الاشتراك وكوتا الذكاء الاصطناعي بنجاح.')
+    else:
+        for field, errors in form.errors.items():
+            field_label = form.fields[field].label if field in form.fields and form.fields[field].label else field
+            for error in errors:
+                messages.error(request, f'خطأ في {field_label}: {error}')
+    return redirect('/settings/#tab-subscription')
+
+
+@_admin_required
+@require_POST
+def add_extra_tokens_view(request):
+    """Adds extra tokens to company's balance."""
+    try:
+        amount = int(request.POST.get('amount', 0))
+        if amount > 0:
+            AIQuotaService.add_extra_tokens(amount)
+            messages.success(request, f'تم شحن {amount:,} توكن إضافي بنجاح.')
+        else:
+            messages.warning(request, 'يرجى إدخال عدد توكنز صحيح أكبر من الصفر.')
+    except Exception as e:
+        messages.error(request, f'خطأ أثناء شحن التوكنز: {str(e)}')
+    return redirect('/settings/#tab-subscription')
+
+
+@_admin_required
+@require_POST
+def reset_ai_quota_view(request):
+    """Resets company's monthly AI tokens accumulator to 0."""
+    try:
+        AIQuotaService.reset_monthly_quota()
+        messages.success(request, 'تم تصفير عداد استهلاك التوكنز للشهر الحالي بنجاح.')
+    except Exception as e:
+        messages.error(request, f'خطأ أثناء تصفير العداد: {str(e)}')
+    return redirect('/settings/#tab-subscription')
+
+
+@_admin_required
+def save_subscription_plan_view(request, pk=None):
+    """Create or update a SaaS subscription plan."""
+    if request.method != 'POST':
+        return redirect('settings_dashboard')
+    msg = 'تم تعديل باقة الاشتراك بنجاح.' if pk else 'تم إضافة باقة الاشتراك بنجاح.'
+    return _generic_save(request, SubscriptionPlan, SubscriptionPlanForm, pk, msg)
+
+
+@_admin_required
+def delete_subscription_plan_view(request, pk):
+    """Delete a SaaS subscription plan."""
+    plan = get_object_or_404(SubscriptionPlan, pk=pk)
+    plan.delete()
+    messages.success(request, 'تم حذف باقة الاشتراك بنجاح.')
+    return redirect('/settings/#tab-subscription')
 
 
 # ─── Generic CRUD ─────────────────────────────────────────────────────────────
@@ -351,4 +433,70 @@ def service_worker_view(request):
 def offline_view(request):
     """Serve PWA Offline fallback page."""
     return render(request, 'offline.html')
+
+
+# ─── Celery & Automation Settings Views ───────────────────────────────────────
+
+@_admin_required
+def settings_automation_save_view(request):
+    """حفظ إعدادات الأتمتة والمهام الخلفية وتحديث جداول Celery Beat."""
+    if request.method != 'POST':
+        return redirect('settings_dashboard')
+
+    sys_settings = SystemSettings.get_settings()
+    form = AutomationSettingsForm(request.POST, instance=sys_settings)
+    if form.is_valid():
+        saved_settings = form.save()
+        sync_periodic_tasks_with_settings(saved_settings)
+        messages.success(request, 'تم حفظ وتحديث إعدادات الأتمتة وجداول المهام الخلفية بنجاح.')
+    else:
+        for field, errors in form.errors.items():
+            field_label = form.fields[field].label if field in form.fields and form.fields[field].label else field
+            for error in errors:
+                messages.error(request, f'خطأ في {field_label}: {error}')
+
+    return redirect('/settings/#tab-automation')
+
+
+@_admin_required
+@require_POST
+def trigger_celery_task_ajax(request, task_key):
+    """تشغيل أي مهمة مجدولة فورياً وتجريبياً عبر AJAX."""
+    from apps.leads.tasks import check_stale_leads_task
+    from apps.payments.tasks import check_overdue_installments_task, send_upcoming_installment_reminders_task
+    from apps.activities.tasks import send_activity_reminders_task, mark_overdue_activities_task
+    from apps.cheques.tasks import check_maturing_cheques_task
+    from apps.client_requests.tasks import match_client_requests_with_units_task
+    from apps.notifications.tasks import cleanup_old_notifications_task
+
+    task_map = {
+        'stale_leads': check_stale_leads_task,
+        'overdue_installments': check_overdue_installments_task,
+        'installment_reminders': send_upcoming_installment_reminders_task,
+        'activity_reminders': send_activity_reminders_task,
+        'maturing_cheques': check_maturing_cheques_task,
+        'client_request_matching': match_client_requests_with_units_task,
+        'notifications_cleanup': cleanup_old_notifications_task,
+        'overdue_activities': mark_overdue_activities_task,
+    }
+
+    if task_key not in task_map:
+        return JsonResponse({'status': 'error', 'message': 'المهمة المطلوبة غير مسجلة بالنظام.'}, status=400)
+
+    try:
+        task_func = task_map[task_key]
+        # Execute task (runs synchronously in eager mode or queues to worker)
+        result = task_func()
+        return JsonResponse({
+            'status': 'success',
+            'message': f'تم تشغيل المهمة بنجاح.',
+            'task_key': task_key,
+            'result': result if isinstance(result, dict) else str(result)
+        })
+    except Exception as e:
+        return JsonResponse({
+            'status': 'error',
+            'message': f'حدث خطأ أثناء تشغيل المهمة: {str(e)}'
+        }, status=500)
+
 

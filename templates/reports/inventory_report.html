@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static humanize %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/reports.css' %}">{% endblock %}
 {% block title %}حركة المخزون وأعمار الوحدات{% endblock %}
 {% block breadcrumb %}<a href="{% url 'reports_dashboard' %}">التقارير</a> / المخزون{% endblock %}
@@ -175,7 +175,7 @@
                             <a href="{% url 'unit_detail' unit.pk %}" class="text-decoration-none text-primary">{{ unit.unit_number }}</a>
                         </td>
                         <td class="fw-semibold text-muted">{{ unit.project.name }}</td>
-                        <td class="fw-bold text-primary" dir="ltr">{{ unit.price|floatformat:0 }} ج.م</td>
+                        <td class="fw-bold text-primary" dir="ltr">{{ unit.price|floatformat:0|intcomma }} ج.م</td>
                         <td class="fw-bold text-muted" dir="ltr">{{ unit.created_at|date:"Y/m/d" }}</td>
                         <td class="px-4"><span class="badge bg-danger rounded-pill px-3">{{ unit.created_at|timesince }}</span></td>
                     </tr>

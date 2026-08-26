@@ -26,6 +26,7 @@
 ## Documentation
 See `/docs/` for full documentation:
 - PRD, SRS, Architecture, Database Design, API Spec, UI/UX Guidelines
+- [Feature Roadmap & Tracker](docs/ROADMAP.md) - خريطة الطريق وتتبع تنفيذ الخصائص
 
 ## Setup
 ```bash

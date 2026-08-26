@@ -1,0 +1,129 @@
+{% extends 'base.html' %}
+{% load static humanize %}
+
+{% block title %}تعديل بيانات الشركة: {{ tenant.name_ar }} | SaaS Master{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard' %}" class="text-decoration-none">لوحة التحكم</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'saas_master:dashboard' %}" class="text-decoration-none">إدارة الشركات (SaaS Master)</a></li>
+        <li class="breadcrumb-item active" aria-current="page">تعديل شركة: {{ tenant.name_ar }}</li>
+    </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0 py-2">
+    <div class="card border-0 rounded-4 shadow-sm overflow-hidden mb-4">
+        <div class="card-header bg-white py-3 px-4 d-flex align-items-center justify-content-between border-bottom">
+            <div class="d-flex align-items-center gap-3">
+                <span class="p-2 rounded-3 bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center" style="width:40px;height:40px;">
+                    <i class="bi bi-pencil-square fs-5"></i>
+                </span>
+                <div>
+                    <h5 class="mb-0 fw-bold text-dark fs-6">تعديل بيانات وإعدادات شركة: {{ tenant.name_ar }}</h5>
+                    <p class="text-muted small mb-0">تعديل الباقة، الحالة، كوتا التوكنز، المفتاح الخاص، وبيانات التواصل</p>
+                </div>
+            </div>
+            <a href="{% url 'saas_master:dashboard' %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+                <i class="bi bi-arrow-right me-1"></i>العودة للوحة المركزية
+            </a>
+        </div>
+
+        <form method="POST">
+            {% csrf_token %}
+            <div class="card-body p-4">
+                <div class="row g-4">
+                    <!-- General Company Info -->
+                    <div class="col-md-6">
+                        <div class="p-3 bg-light rounded-4 border h-100">
+                            <h6 class="fw-bold text-dark mb-3"><i class="bi bi-building me-2 text-primary"></i>بيانات الشركة والنطاق</h6>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-secondary">اسم الشركة (عربي)</label>
+                                {{ form.name_ar }}
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-secondary">اسم الشركة (إنجليزي)</label>
+                                {{ form.name_en }}
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-secondary">الدومين الرئيسي (Subdomain)</label>
+                                {{ form.primary_domain }}
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-secondary">الدومين المخصص (Custom Domain)</label>
+                                {{ form.custom_domain }}
+                            </div>
+                            <div class="row g-2">
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold text-secondary">تاريخ بدء الاشتراك</label>
+                                    {{ form.start_date }}
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold text-secondary">تاريخ انتهاء الاشتراك</label>
+                                    {{ form.end_date }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Subscription & Quota -->
+                    <div class="col-md-6">
+                        <div class="p-3 bg-light rounded-4 border h-100">
+                            <h6 class="fw-bold text-dark mb-3"><i class="bi bi-award-fill me-2 text-warning"></i>الباقة وكوتا الذكاء الاصطناعي</h6>
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold text-secondary">باقة الاشتراك</label>
+                                    {{ form.plan }}
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold text-secondary">حالة الاشتراك</label>
+                                    {{ form.status }}
+                                </div>
+                            </div>
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold text-secondary">كوتا التوكنز الشهرية</label>
+                                    {{ form.ai_monthly_token_quota }}
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold text-secondary">رصيد التوكنز الإضافي</label>
+                                    {{ form.ai_extra_tokens_balance }}
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-secondary">Google Gemini API Key (خاص بالشركة BYOK)</label>
+                                {{ form.custom_gemini_api_key }}
+                            </div>
+                            <div class="row g-2">
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold text-secondary">مسؤول التواصل</label>
+                                    {{ form.contact_person }}
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold text-secondary">هاتف التواصل</label>
+                                    {{ form.contact_phone }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label small fw-bold text-secondary">ملاحظات وسجل العميل</label>
+                        {{ form.notes }}
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-footer bg-white border-top py-3 px-4 d-flex align-items-center justify-content-between">
+                <a href="{% url 'saas_master:dashboard' %}" class="btn btn-light rounded-pill px-4">إلغاء</a>
+                <button type="submit" class="btn btn-primary rounded-pill px-5 fw-bold shadow-sm d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-check2-circle fs-5"></i>
+                    <span>حفظ التعديلات</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

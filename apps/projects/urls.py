@@ -40,6 +40,9 @@ urlpatterns = [
     path('milestones/<int:pk>/edit/', views.project_milestone_update_view, name='project_milestone_update'),
     path('milestones/<int:pk>/delete/', views.project_milestone_delete_view, name='project_milestone_delete'),
     path('milestones/<int:pk>/progress/', views.project_milestone_progress_update_view, name='project_milestone_progress_update'),
+    # Project Payment Plans
+    path('<int:project_pk>/payment-plans/create/', views.project_payment_plan_create_view, name='project_payment_plan_create'),
+    path('payment-plans/<int:pk>/delete/', views.project_payment_plan_delete_view, name='project_payment_plan_delete'),
     path('calculator/', views.price_calculator_view, name='price_calculator'),
     # Public pages (no login required)
     path('showcase/', views.public_units_list_view, name='public_units'),

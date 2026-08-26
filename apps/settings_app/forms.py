@@ -4,7 +4,7 @@ from apps.projects.models import UnitType, UnitStatus
 from apps.leads.models import LeadSource
 from apps.payments.models import PaymentPlanTemplate, PaymentStatus, PaymentType
 from apps.client_requests.models import RequestStatus
-from .models import SystemSettings
+from .models import SystemSettings, SubscriptionPlan
 
 FC = {'class': 'form-control'}
 FCS = {'class': 'form-control form-control-sm'}
@@ -17,6 +17,8 @@ class SystemSettingsForm(forms.ModelForm):
         fields = [
             'company_name', 'company_logo', 'company_phone', 'company_whatsapp',
             'company_email', 'company_address', 'company_website',
+            'company_commercial_register', 'company_tax_card',
+            'company_representative', 'company_representative_title',
             'currency_code', 'currency_symbol', 'default_language',
             'items_per_page', 'notification_enabled', 'broker_commission_policy',
             'auto_distribute_leads',
@@ -29,6 +31,10 @@ class SystemSettingsForm(forms.ModelForm):
             'company_email': forms.EmailInput(attrs=FC),
             'company_address': forms.Textarea(attrs={**FC, 'rows': 2}),
             'company_website': forms.URLInput(attrs=FC),
+            'company_commercial_register': forms.TextInput(attrs={**FC, 'placeholder': 'مثال: 1010987654'}),
+            'company_tax_card': forms.TextInput(attrs={**FC, 'placeholder': 'مثال: 400-500-600'}),
+            'company_representative': forms.TextInput(attrs={**FC, 'placeholder': 'اسم المفوض بالتوقيع على العقود'}),
+            'company_representative_title': forms.TextInput(attrs={**FC, 'placeholder': 'مثال: رئيس مجلس الإدارة'}),
             'currency_code': forms.TextInput(attrs=FCS),
             'currency_symbol': forms.TextInput(attrs=FCS),
             'default_language': forms.Select(attrs=FCS),
@@ -112,11 +118,75 @@ class AIAssistantSettingsForm(forms.ModelForm):
         model = SystemSettings
         fields = [
             'ai_assistant_enabled',
+            'ai_monthly_token_quota',
+            'ai_extra_tokens_balance',
+            'custom_gemini_api_key',
             'ai_daily_limit_per_user',
             'ai_rate_limit_per_minute',
             'ai_allowed_roles',
         ]
         widgets = {
+            'ai_assistant_enabled': forms.CheckboxInput(attrs=CHK),
+            'ai_monthly_token_quota': forms.NumberInput(attrs={**FC, 'placeholder': '1000000'}),
+            'ai_extra_tokens_balance': forms.NumberInput(attrs={**FC, 'placeholder': '0'}),
+            'custom_gemini_api_key': forms.PasswordInput(attrs={**FC, 'placeholder': 'AIzaSy... (اختياري)'}, render_value=True),
+            'ai_daily_limit_per_user': forms.NumberInput(attrs={**FC, 'placeholder': '50'}),
+            'ai_rate_limit_per_minute': forms.NumberInput(attrs={**FC, 'placeholder': '5'}),
+            'ai_allowed_roles': forms.TextInput(attrs={**FC, 'placeholder': 'admin,sales_manager,general_manager'}),
+        }
+
+
+class SubscriptionPlanForm(forms.ModelForm):
+    class Meta:
+        model = SubscriptionPlan
+        fields = [
+            'name_ar', 'name', 'code', 'price', 'ai_monthly_token_quota',
+            'max_users', 'max_projects', 'max_leads_monthly',
+            'has_whatsapp', 'has_meta_leads', 'has_ai_assistant',
+            'is_active', 'order', 'description'
+        ]
+        widgets = {
+            'name_ar': forms.TextInput(attrs=FC),
+            'name': forms.TextInput(attrs=FC),
+            'code': forms.TextInput(attrs=FC),
+            'price': forms.NumberInput(attrs=FC),
+            'ai_monthly_token_quota': forms.NumberInput(attrs=FC),
+            'max_users': forms.NumberInput(attrs=FC),
+            'max_projects': forms.NumberInput(attrs=FC),
+            'max_leads_monthly': forms.NumberInput(attrs=FC),
+            'has_whatsapp': forms.CheckboxInput(attrs=CHK),
+            'has_meta_leads': forms.CheckboxInput(attrs=CHK),
+            'has_ai_assistant': forms.CheckboxInput(attrs=CHK),
+            'is_active': forms.CheckboxInput(attrs=CHK),
+            'order': forms.NumberInput(attrs=FCS),
+            'description': forms.Textarea(attrs={**FC, 'rows': 2}),
+        }
+
+
+class SubscriptionAndQuotaForm(forms.ModelForm):
+    class Meta:
+        model = SystemSettings
+        fields = [
+            'subscription_plan',
+            'subscription_status',
+            'subscription_start_date',
+            'subscription_end_date',
+            'ai_monthly_token_quota',
+            'ai_extra_tokens_balance',
+            'custom_gemini_api_key',
+            'ai_assistant_enabled',
+            'ai_daily_limit_per_user',
+            'ai_rate_limit_per_minute',
+            'ai_allowed_roles',
+        ]
+        widgets = {
+            'subscription_plan': forms.Select(attrs={'class': 'form-select'}),
+            'subscription_status': forms.Select(attrs={'class': 'form-select'}),
+            'subscription_start_date': forms.DateInput(attrs={**FC, 'type': 'date'}),
+            'subscription_end_date': forms.DateInput(attrs={**FC, 'type': 'date'}),
+            'ai_monthly_token_quota': forms.NumberInput(attrs={**FC, 'placeholder': '1000000'}),
+            'ai_extra_tokens_balance': forms.NumberInput(attrs={**FC, 'placeholder': '0'}),
+            'custom_gemini_api_key': forms.PasswordInput(attrs={**FC, 'placeholder': 'AIzaSy... (اختياري)'}, render_value=True),
             'ai_assistant_enabled': forms.CheckboxInput(attrs=CHK),
             'ai_daily_limit_per_user': forms.NumberInput(attrs={**FC, 'placeholder': '50'}),
             'ai_rate_limit_per_minute': forms.NumberInput(attrs={**FC, 'placeholder': '5'}),
@@ -205,3 +275,39 @@ class RequestStatusForm(forms.ModelForm):
             'order': forms.NumberInput(attrs=FCS),
             'is_active': forms.CheckboxInput(attrs=CHK),
         }
+
+
+class AutomationSettingsForm(forms.ModelForm):
+    class Meta:
+        model = SystemSettings
+        fields = [
+            'auto_activity_reminder_client_enabled',
+            'auto_activity_reminder_agent_enabled',
+            'activity_reminder_minutes_before',
+            'auto_installment_reminder_client_enabled',
+            'installment_reminder_days_before',
+            'auto_overdue_installment_enabled',
+            'auto_cheque_maturity_alert_enabled',
+            'cheque_alert_days_before',
+            'auto_stale_lead_alert_enabled',
+            'stale_lead_days',
+            'auto_match_client_requests_enabled',
+            'auto_notification_cleanup_enabled',
+            'notification_cleanup_days',
+        ]
+        widgets = {
+            'auto_activity_reminder_client_enabled': forms.CheckboxInput(attrs=CHK),
+            'auto_activity_reminder_agent_enabled': forms.CheckboxInput(attrs=CHK),
+            'activity_reminder_minutes_before': forms.NumberInput(attrs={**FCS, 'min': 5, 'max': 1440}),
+            'auto_installment_reminder_client_enabled': forms.CheckboxInput(attrs=CHK),
+            'installment_reminder_days_before': forms.NumberInput(attrs={**FCS, 'min': 1, 'max': 30}),
+            'auto_overdue_installment_enabled': forms.CheckboxInput(attrs=CHK),
+            'auto_cheque_maturity_alert_enabled': forms.CheckboxInput(attrs=CHK),
+            'cheque_alert_days_before': forms.NumberInput(attrs={**FCS, 'min': 1, 'max': 30}),
+            'auto_stale_lead_alert_enabled': forms.CheckboxInput(attrs=CHK),
+            'stale_lead_days': forms.NumberInput(attrs={**FCS, 'min': 1, 'max': 90}),
+            'auto_match_client_requests_enabled': forms.CheckboxInput(attrs=CHK),
+            'auto_notification_cleanup_enabled': forms.CheckboxInput(attrs=CHK),
+            'notification_cleanup_days': forms.NumberInput(attrs={**FCS, 'min': 7, 'max': 365}),
+        }
+

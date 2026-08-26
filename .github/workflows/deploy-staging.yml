@@ -1,0 +1,43 @@
+name: CD Staging Deployment
+
+on:
+  push:
+    branches: [ staging ]
+  workflow_dispatch:
+
+jobs:
+  deploy-staging:
+    name: Deploy to Staging Environment
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Deploy to Staging Server via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.STAGING_SERVER_HOST }}
+          username: ${{ secrets.STAGING_SERVER_USER }}
+          key: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
+          port: ${{ secrets.STAGING_SERVER_PORT || 22 }}
+          script_stop: true
+          script: |
+            echo "🚀 [1/5] Starting Staging Deployment for AQAR CRM..."
+            cd /opt/aqarcrm-staging || cd /home/ubuntu/aqarcrm-staging
+
+            echo "📥 [2/5] Pulling latest changes from 'staging' branch..."
+            git fetch origin staging
+            git reset --hard origin/staging
+
+            echo "🐳 [3/5] Building and updating Staging Docker Containers..."
+            docker compose -f docker-compose.staging.yml up -d --build --remove-orphans
+
+            echo "🔄 [4/5] Applying Database Migrations & Static Files..."
+            docker compose -f docker-compose.staging.yml exec -T web_staging python manage.py migrate --noinput
+            docker compose -f docker-compose.staging.yml exec -T web_staging python manage.py collectstatic --noinput
+
+            echo "🧹 [5/5] Pruning unused Docker images & checking health..."
+            docker image prune -f
+            
+            echo "✅ Staging Deployment Completed Successfully!"

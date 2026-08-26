@@ -1,0 +1,257 @@
+{% extends 'base.html' %}
+{% load static humanize %}
+
+{% block title %}{{ title }} | AQAR CRM{% endblock %}
+
+{% block extra_css %}
+<style>
+    .contract-preview-frame {
+        width: 100%;
+        min-height: 950px;
+        border: none;
+        background: #e2e8f0;
+        border-radius: 8px;
+        box-shadow: inset 0 2px 4px rgba(0,0,0,0.06);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+
+    <!-- Top Navigation & Breadcrumbs -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1">
+                    <li class="breadcrumb-item"><a href="{% url 'invoice_list' %}" class="text-decoration-none">العقود والمدفوعات</a></li>
+                    <li class="breadcrumb-item"><a href="{% url 'invoice_detail' invoice.pk %}" class="text-decoration-none">{{ invoice.invoice_number }}</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">مولد عقد البيع الرسمي</li>
+                </ol>
+            </nav>
+            <h2 class="h4 fw-bold text-dark mb-0">
+                <i class="bi bi-file-earmark-check text-primary me-2"></i> مولد ومعاين عقد البيع الرسمي القانوني (Legal Contract)
+            </h2>
+            <p class="text-muted small mb-0">
+                العميل: <strong>{{ invoice.buyer_legal_name|default:invoice.lead.full_name }}</strong> | الوحدة: <strong>{{ invoice.unit.unit_number|default:"-" }}</strong> | المشروع: <strong>{{ invoice.unit.project.name|default:"-" }}</strong>
+            </p>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="d-flex flex-wrap gap-2">
+            <!-- Edit Legal Parties Modal Button -->
+            <button type="button" class="btn btn-outline-dark shadow-sm" data-bs-toggle="modal" data-bs-target="#editPartiesModal">
+                <i class="bi bi-person-lines-fill me-1 text-primary"></i> بيانات الأطراف والرقم القومي
+            </button>
+            <button type="button" class="btn btn-outline-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#editClausesModal">
+                <i class="bi bi-pencil-square me-1"></i> تعديل بنود مخصصة
+            </button>
+            <a href="{% url 'contract_pdf_download' invoice.pk %}?template_id={{ template.pk }}" target="_blank" class="btn btn-outline-danger shadow-sm">
+                <i class="bi bi-file-earmark-pdf me-1"></i> تحميل PDF
+            </a>
+            <button onclick="printContractFrame()" class="btn btn-primary px-3 shadow-sm">
+                <i class="bi bi-printer me-1"></i> طباعة فورية (Print A4)
+            </button>
+            <a href="https://wa.me/{{ invoice.lead.phone|cut:' '|cut:'+'|cut:'-' }}?text={{ whatsapp_text|urlencode }}" target="_blank" class="btn btn-success shadow-sm">
+                <i class="bi bi-whatsapp me-1"></i> إرسال للعميل عبر واتساب
+            </a>
+        </div>
+    </div>
+
+    <!-- Template Selector Toolbar -->
+    <div class="card border-0 shadow-sm rounded-3 mb-4 p-3 bg-light">
+        <form method="get" class="row g-3 align-items-center">
+            <div class="col-auto">
+                <label class="form-label fw-bold small mb-0 text-dark">
+                    <i class="bi bi-palette me-1 text-primary"></i> اختيار نموذج/قالب العقد:
+                </label>
+            </div>
+            <div class="col-md-4">
+                <select name="template_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                    {% for t in templates_list %}
+                    <option value="{{ t.pk }}" {% if t.pk == template.pk %}selected{% endif %}>
+                        {{ t.name }} {% if t.is_default %}(الافتراضي){% endif %}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-auto">
+                <a href="{% url 'contract_template_edit' template.pk %}" class="btn btn-sm btn-outline-secondary" target="_blank">
+                    <i class="bi bi-gear me-1"></i> تعديل تصميم هذا القالب
+                </a>
+            </div>
+            <div class="col text-end">
+                <span class="badge bg-light text-muted border">
+                    الخط: <strong>{{ template.font_family }}</strong> | الإطار: <strong>{{ template.get_border_style_display }}</strong>
+                </span>
+            </div>
+        </form>
+    </div>
+
+    <!-- Live Preview Sheet Container -->
+    <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+            <div class="fw-bold text-dark small">
+                <i class="bi bi-eye text-primary me-2"></i> معاينة واقعية لمستند العقد الرسمي (ورق A4)
+            </div>
+            <div class="small text-muted">
+                <i class="bi bi-info-circle me-1"></i> يتم تطبيق التنسيق والتفقيط المالي والأرقام تلقائياً
+            </div>
+        </div>
+
+        <div class="card-body p-2 p-md-4 bg-secondary-subtle d-flex justify-content-center">
+            <!-- Responsive Embedded Frame -->
+            <iframe id="contractIframe" src="{% url 'contract_public_legal' public_token %}" class="contract-preview-frame"></iframe>
+        </div>
+
+        <div class="card-footer bg-white border-top p-3 d-flex justify-content-between align-items-center">
+            <form method="post" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="save_snapshot">
+                <button type="submit" class="btn btn-sm btn-outline-dark">
+                    <i class="bi bi-archive me-1"></i> حفظ نسخة معتمدة في أرشيف العقد
+                </button>
+            </form>
+
+            <div class="d-flex gap-2">
+                <button onclick="printContractFrame()" class="btn btn-sm btn-primary">
+                    <i class="bi bi-printer me-1"></i> طباعة فورية A4
+                </button>
+                <a href="{% url 'invoice_detail' invoice.pk %}" class="btn btn-sm btn-secondary">
+                    <i class="bi bi-arrow-right me-1"></i> العودة لتفاصيل العقد
+                </a>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Modal: Legal Parties & National ID Editor -->
+<div class="modal fade" id="editPartiesModal" tabindex="-1" aria-labelledby="editPartiesModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title h6 fw-bold" id="editPartiesModalLabel">
+                    <i class="bi bi-person-lines-fill me-2 text-warning"></i> تحرير بيانات أطراف التعاقد والرقم القومي الرسمي
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="save_legal_parties">
+                <div class="modal-body p-4">
+                    <div class="alert alert-info small border-0 mb-4">
+                        <i class="bi bi-info-circle-fill me-1"></i>
+                        يمكنك هنا تحديد الاسم القانوني الرسمي للمشتري (كما هو مدون بالبطاقة أو جواز السفر) ورقمه القومي وعنوانه، وتحديد الممثل القانوني للبائع. إذا تُركت أي خانة فارغة، سيستخدم النظام البيانات الافتراضية للعميل والشركة تلقائياً.
+                    </div>
+
+                    <!-- Buyer Legal Info (الطرف الثاني) -->
+                    <div class="card border-0 bg-light p-3 rounded-3 mb-4">
+                        <h6 class="fw-bold text-primary mb-3">
+                            <i class="bi bi-person-badge me-1"></i> بيانات الطرف الثاني (المشتري / العميل)
+                        </h6>
+                        <div class="row g-3">
+                            <div class="col-md-7">
+                                <label class="form-label small fw-bold text-secondary mb-1">الاسم القانوني الرسمي (كما بالبطاقة/الجواز):</label>
+                                {{ parties_form.buyer_legal_name }}
+                                <small class="text-muted" style="font-size:0.75rem;">الاسم الافتراضي بالسي آر إم: {{ invoice.lead.full_name }}</small>
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label small fw-bold text-secondary mb-1">الرقم القومي / جواز السفر:</label>
+                                {{ parties_form.buyer_national_id }}
+                                <small class="text-muted" style="font-size:0.75rem;">المسجل بالملف: {{ invoice.lead.national_id|default:"غير مسجل" }}</small>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-bold text-secondary mb-1">الجنسية:</label>
+                                {{ parties_form.buyer_nationality }}
+                            </div>
+                            <div class="col-md-8">
+                                <label class="form-label small fw-bold text-secondary mb-1">محل الإقامة المختار / العنوان المدون بالبطاقة:</label>
+                                {{ parties_form.buyer_address }}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold text-secondary mb-1">رقم الهاتف المعتمد بالعقد:</label>
+                                {{ parties_form.buyer_phone }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Seller Legal Info (الطرف الأول) -->
+                    <div class="card border-0 bg-light p-3 rounded-3">
+                        <h6 class="fw-bold text-success mb-3">
+                            <i class="bi bi-building me-1"></i> بيانات الطرف الأول (البائع / الشركة الموقعة)
+                        </h6>
+                        <div class="row g-3">
+                            <div class="col-md-12">
+                                <label class="form-label small fw-bold text-secondary mb-1">اسم الطرف الأول (اتركه فارغاً لاعتماد اسم الشركة):</label>
+                                {{ parties_form.seller_legal_name }}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold text-secondary mb-1">الممثل القانوني / المفوض بالتوقيع:</label>
+                                {{ parties_form.seller_representative }}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold text-secondary mb-1">صفة الممثل القانوني:</label>
+                                {{ parties_form.seller_representative_title }}
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary px-4 fw-bold">
+                        <i class="bi bi-check-circle me-1"></i> حفظ وتحديث بيانات العقد
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Custom Clauses Editor for this Invoice -->
+<div class="modal fade" id="editClausesModal" tabindex="-1" aria-labelledby="editClausesModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title h6 fw-bold" id="editClausesModalLabel">
+                    <i class="bi bi-pencil-square me-2"></i> تعديل بنود العقد بشكل استثنائي لهذا العميل
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <div class="modal-body p-4">
+                    <div class="alert alert-warning small border-0 mb-3">
+                        <i class="bi bi-exclamation-circle-fill me-1"></i>
+                        التعديلات التي تجريها هنا ستطبق على عقد العميل <strong>{{ invoice.buyer_legal_name|default:invoice.lead.full_name }}</strong> فقط دون التأثير على القالب الرئيسي.
+                    </div>
+
+                    {% for clause in data.clauses %}
+                    <div class="mb-3 p-3 border rounded bg-light">
+                        <label class="form-label fw-bold text-primary small mb-1">{{ clause.label }}: {{ clause.title }}</label>
+                        <textarea name="clause_body_{{ clause.id }}" class="form-control font-monospace small" rows="4">{{ clause.raw_body }}</textarea>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary px-4 fw-bold">
+                        <i class="bi bi-check-circle me-1"></i> تطبيق التعديلات وتحديث المعاينة
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    function printContractFrame() {
+        const iframe = document.getElementById('contractIframe');
+        if (iframe) {
+            iframe.contentWindow.focus();
+            iframe.contentWindow.print();
+        }
+    }
+</script>
+{% endblock %}

@@ -37,4 +37,16 @@ urlpatterns = [
     path('quotations/<int:unit_id>/sheet/', views.unit_quotation_sheet_view, name='unit_quotation_sheet'),
     path('quotations/<int:unit_id>/pdf/', views.unit_quotation_pdf_download_view, name='unit_quotation_pdf'),
     path('quotations/share/<str:token>/', views.unit_quotation_public_view, name='unit_quotation_public'),
+
+    # Legal Contracts & Official Document Generator (PAY-01)
+    path('templates/', views.contract_template_list_view, name='contract_template_list'),
+    path('templates/create/', views.contract_template_create_view, name='contract_template_create'),
+    path('templates/<int:pk>/edit/', views.contract_template_edit_view, name='contract_template_edit'),
+    path('templates/<int:pk>/delete/', views.contract_template_delete_view, name='contract_template_delete'),
+    path('templates/<int:pk>/duplicate/', views.contract_template_duplicate_view, name='contract_template_duplicate'),
+    path('templates/<int:pk>/set-default/', views.contract_template_set_default_view, name='contract_template_set_default'),
+    path('templates/<int:pk>/preview/', views.contract_template_preview_view, name='contract_template_preview'),
+    path('<int:pk>/contract/', views.contract_generate_view, name='contract_generate'),
+    path('<int:pk>/contract/pdf/', views.contract_pdf_download_view, name='contract_pdf_download'),
+    path('public/legal/<str:token>/', views.contract_public_legal_view, name='contract_public_legal'),
 ]

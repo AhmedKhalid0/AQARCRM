@@ -1,0 +1,550 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ title }} | AQAR CRM{% endblock %}
+
+{% block extra_css %}
+<style>
+    .profile-hero {
+        background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+        border-radius: 1rem;
+        color: #ffffff;
+        position: relative;
+        overflow: hidden;
+    }
+    .profile-hero::after {
+        content: '';
+        position: absolute;
+        top: -50%;
+        left: -20%;
+        width: 300px;
+        height: 300px;
+        background: radial-gradient(circle, rgba(255,255,255,0.15) 0%, rgba(255,255,255,0) 70%);
+        border-radius: 50%;
+        pointer-events: none;
+    }
+    .profile-avatar-wrapper {
+        position: relative;
+        width: 110px;
+        height: 110px;
+        border-radius: 50%;
+        border: 4px solid rgba(255, 255, 255, 0.85);
+        box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+        background: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+    }
+    .profile-avatar-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    .profile-avatar-initials {
+        font-size: 2.75rem;
+        font-weight: 800;
+        color: #1e3a8a;
+    }
+    .nav-pills-custom .nav-link {
+        color: #4b5563;
+        font-weight: 600;
+        padding: 12px 20px;
+        border-radius: 0.75rem;
+        transition: all 0.2s ease-in-out;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .nav-pills-custom .nav-link:hover {
+        background-color: #f1f5f9;
+        color: #1e3a8a;
+    }
+    .nav-pills-custom .nav-link.active {
+        background-color: #1e3a8a;
+        color: #ffffff;
+        box-shadow: 0 4px 12px rgba(30, 58, 138, 0.25);
+    }
+    .stat-card-custom {
+        background: #ffffff;
+        border-radius: 0.875rem;
+        border: 1px solid #e2e8f0;
+        padding: 18px;
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .stat-card-custom:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 8px 20px rgba(0,0,0,0.06);
+    }
+    .stat-icon-box {
+        width: 48px;
+        height: 48px;
+        border-radius: 0.75rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.4rem;
+    }
+    .permission-badge-item {
+        background-color: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.75rem;
+        padding: 12px 16px;
+        transition: all 0.2s;
+    }
+    .permission-badge-item:hover {
+        background-color: #f1f5f9;
+        border-color: #cbd5e1;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+
+    <!-- Hero Header Banner -->
+    <div class="profile-hero p-4 p-md-5 mb-4 shadow-sm">
+        <div class="d-flex flex-column flex-md-row align-items-center align-items-md-start gap-4">
+            
+            <!-- Avatar Display -->
+            <div class="profile-avatar-wrapper flex-shrink-0" style="width:110px; height:110px; min-width:110px; max-width:110px; max-height:110px; border-radius:50%; overflow:hidden; display:flex; align-items:center; justify-content:center; background:#ffffff; border:4px solid rgba(255,255,255,0.85); box-shadow:0 8px 24px rgba(0,0,0,0.15);">
+                {% if request.user.profile.avatar %}
+                <img src="{{ request.user.profile.avatar.url }}" alt="{{ request.user.get_full_name }}" class="profile-avatar-img" style="width:100%; height:100%; max-width:100%; max-height:100%; object-fit:cover; display:block;">
+                {% else %}
+                <div class="profile-avatar-initials" style="font-size:2.75rem; font-weight:800; color:#1e3a8a;">
+                    {{ request.user.first_name|first|default:request.user.username|first|upper }}
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- User Info Details -->
+            <div class="text-center text-md-end flex-grow-1">
+                <div class="d-flex flex-wrap align-items-center justify-content-center justify-content-md-start gap-2 mb-2">
+                    <h2 class="fw-bold mb-0 text-white">{{ request.user.get_full_name|default:request.user.username }}</h2>
+                    <span class="badge bg-white text-primary rounded-pill px-3 py-1 fw-bold fs-7 shadow-sm">
+                        <i class="bi bi-shield-check me-1"></i>{{ request.user.profile.role.name_ar|default:"مستخدم" }}
+                    </span>
+                    {% if request.user.is_superuser %}
+                    <span class="badge bg-warning text-dark rounded-pill px-2.5 py-1 fw-bold fs-7 shadow-sm">
+                        <i class="bi bi-star-fill me-1"></i>مدير النظام الأعلى (Superuser)
+                    </span>
+                    {% endif %}
+                </div>
+
+                <p class="text-white-50 mb-3 small">
+                    <span class="me-3"><i class="bi bi-person-badge me-1"></i>اسم المستخدم: <strong class="text-white">@{{ request.user.username }}</strong></span>
+                    {% if request.user.email %}
+                    <span class="me-3"><i class="bi bi-envelope me-1"></i>{{ request.user.email }}</span>
+                    {% endif %}
+                    {% if request.user.profile.phone %}
+                    <span class="me-3"><i class="bi bi-telephone me-1" dir="ltr"></i>{{ request.user.profile.phone }}</span>
+                    {% endif %}
+                </p>
+
+                <div class="d-flex flex-wrap align-items-center justify-content-center justify-content-md-start gap-3 text-white-50 small">
+                    <span><i class="bi bi-calendar-check me-1"></i>عضو منذ: <strong class="text-white">{{ request.user.date_joined|date:"d M Y" }}</strong></span>
+                    {% if request.user.profile.manager %}
+                    <span><i class="bi bi-diagram-3 me-1"></i>المدير المباشر: <strong class="text-white">{{ request.user.profile.manager.full_name }}</strong></span>
+                    {% endif %}
+                    {% if request.user.last_login %}
+                    <span><i class="bi bi-clock-history me-1"></i>آخر تسجيل دخول: <strong class="text-white">{{ request.user.last_login|date:"Y-m-d H:i" }}</strong></span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Quick Action Button -->
+            <div class="text-center text-md-start mt-3 mt-md-0">
+                <a href="#security-pane" onclick="document.getElementById('security-tab').click()" class="btn btn-outline-light rounded-pill px-4 shadow-sm">
+                    <i class="bi bi-key-fill me-1"></i>تغيير كلمة المرور
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Stats Cards Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="stat-card-custom d-flex align-items-center gap-3">
+                <div class="stat-icon-box bg-primary-subtle text-primary">
+                    <i class="bi bi-people-fill"></i>
+                </div>
+                <div>
+                    <div class="text-muted small">العملاء المعينين</div>
+                    <div class="fs-4 fw-bold text-dark">{{ assigned_leads_count }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="stat-card-custom d-flex align-items-center gap-3">
+                <div class="stat-icon-box bg-success-subtle text-success">
+                    <i class="bi bi-check2-circle"></i>
+                </div>
+                <div>
+                    <div class="text-muted small">المهام والأنشطة المكتملة</div>
+                    <div class="fs-4 fw-bold text-dark">{{ completed_activities_count }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="stat-card-custom d-flex align-items-center gap-3">
+                <div class="stat-icon-box bg-info-subtle text-info">
+                    <i class="bi bi-file-earmark-check-fill"></i>
+                </div>
+                <div>
+                    <div class="text-muted small">العقود والصفقات المغلقة</div>
+                    <div class="fs-4 fw-bold text-dark">{{ closed_invoices_count }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="stat-card-custom d-flex align-items-center gap-3">
+                <div class="stat-icon-box bg-warning-subtle text-warning">
+                    <i class="bi bi-cash-stack"></i>
+                </div>
+                <div>
+                    <div class="text-muted small">إجمالي المبيعات المحققة</div>
+                    <div class="fs-5 fw-bold text-dark">{{ total_sales_volume|floatformat:0 }} ج.م</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Navigation Tabs -->
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+        <div class="card-header bg-white border-bottom p-3">
+            <ul class="nav nav-pills nav-pills-custom gap-2" id="profileTab" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link {% if active_tab == 'profile_info' %}active{% endif %}" id="profile-info-tab" data-bs-toggle="pill" data-bs-target="#profile-info-pane" type="button" role="tab">
+                        <i class="bi bi-person-lines-fill"></i>البيانات الشخصية
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link {% if active_tab == 'security' %}active{% endif %}" id="security-tab" data-bs-toggle="pill" data-bs-target="#security-pane" type="button" role="tab">
+                        <i class="bi bi-shield-lock-fill"></i>الأمان وكلمة المرور
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link {% if active_tab == 'permissions' %}active{% endif %}" id="permissions-tab" data-bs-toggle="pill" data-bs-target="#permissions-pane" type="button" role="tab">
+                        <i class="bi bi-grid-fill"></i>الصلاحيات والموديولات
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link {% if active_tab == 'activities' %}active{% endif %}" id="activities-tab" data-bs-toggle="pill" data-bs-target="#activities-pane" type="button" role="tab">
+                        <i class="bi bi-clock-history"></i>سجل نشاطي الأخير
+                    </button>
+                </li>
+            </ul>
+        </div>
+
+        <div class="card-body p-4">
+            <div class="tab-content" id="profileTabContent">
+
+                <!-- ════════════════ TAB 1: Personal Info (ACC-01) ════════════════ -->
+                <div class="tab-pane fade {% if active_tab == 'profile_info' %}show active{% endif %}" id="profile-info-pane" role="tabpanel">
+                    <form method="post" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="update_profile">
+                        <input type="hidden" name="active_tab" value="profile_info">
+
+                        {% if profile_form.errors %}
+                        <div class="alert alert-danger border-0 rounded-3 shadow-sm mb-4">
+                            <h6 class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i> يرجى تصحيح الأخطاء التالية:</h6>
+                            <ul class="mb-0 small">
+                                {% for field, errors in profile_form.errors.items %}
+                                <li><strong>{{ field }}:</strong> {{ errors|join:", " }}</li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                        {% endif %}
+
+                        <div class="row g-4">
+                            <div class="col-lg-8">
+                                <h5 class="fw-bold text-primary mb-3"><i class="bi bi-pencil-square me-2"></i>تعديل المعلومات الشخصية</h5>
+                                
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-bold small text-secondary">الاسم الأول <span class="text-danger">*</span></label>
+                                        {{ profile_form.first_name }}
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-bold small text-secondary">اسم العائلة <span class="text-danger">*</span></label>
+                                        {{ profile_form.last_name }}
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-bold small text-secondary">البريد الإلكتروني <span class="text-danger">*</span></label>
+                                        {{ profile_form.email }}
+                                        <div class="form-text small">يُستخدم لتلقي الإشعارات واستعادة الحساب.</div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-bold small text-secondary">رقم الهاتف الشخصي</label>
+                                        {{ profile_form.phone }}
+                                        <div class="form-text small">رقم التواصل المباشر الخاص بك.</div>
+                                    </div>
+
+                                    <div class="col-12">
+                                        <label class="form-label fw-bold small text-secondary">تحديث الصورة الشخصية (Avatar)</label>
+                                        {% if request.user.profile.avatar %}
+                                        <div class="d-flex align-items-center gap-3 mb-2 p-2 bg-light border rounded-3">
+                                            <img src="{{ request.user.profile.avatar.url }}" alt="{{ request.user.get_full_name }}" style="width:48px; height:48px; min-width:48px; max-width:48px; max-height:48px; border-radius:50%; object-fit:cover;" class="border p-0.5 bg-white">
+                                            <div>
+                                                <span class="small fw-bold text-success d-block"><i class="bi bi-check-circle-fill me-1"></i>الصورة الشخصية الحالية</span>
+                                                <span class="text-muted" style="font-size:0.75rem;">اختر ملف جديد لاستبدال الصورة الحالية</span>
+                                            </div>
+                                        </div>
+                                        {% endif %}
+                                        {{ profile_form.avatar }}
+                                        <div class="form-text small">يدعم صيغ JPG, PNG, WEBP (حجم مثالي مربع 400×400).</div>
+                                    </div>
+                                </div>
+
+                                <div class="mt-4 pt-3 border-top d-flex gap-2">
+                                    <button type="submit" class="btn btn-primary rounded-pill px-4 shadow-sm">
+                                        <i class="bi bi-check2-circle me-1"></i>حفظ التعديلات
+                                    </button>
+                                    <a href="{% url 'profile' %}" class="btn btn-outline-secondary rounded-pill px-3">إلغاء</a>
+                                </div>
+                            </div>
+
+                            <!-- Read-only Account Meta Info -->
+                            <div class="col-lg-4 border-start-lg ps-lg-4">
+                                <div class="bg-light p-3.5 rounded-3 border">
+                                    <h6 class="fw-bold text-dark mb-3"><i class="bi bi-info-circle me-1"></i>بيانات الحساب الوظيفية</h6>
+                                    
+                                    <div class="mb-2.5">
+                                        <span class="text-muted small d-block">اسم المستخدم (لتسجيل الدخول):</span>
+                                        <span class="fw-bold font-monospace text-dark">@{{ request.user.username }}</span>
+                                    </div>
+                                    <div class="mb-2.5">
+                                        <span class="text-muted small d-block">الدور الوظيفي:</span>
+                                        <span class="badge bg-primary-subtle text-primary fw-bold">{{ request.user.profile.role.name_ar }}</span>
+                                    </div>
+                                    <div class="mb-2.5">
+                                        <span class="text-muted small d-block">المدير المباشر:</span>
+                                        <span class="fw-medium text-dark">{{ request.user.profile.manager.full_name|default:"غير محدد" }}</span>
+                                    </div>
+                                    <div class="mb-2.5">
+                                        <span class="text-muted small d-block">حالة الحساب:</span>
+                                        <span class="badge bg-success-subtle text-success fw-bold"><i class="bi bi-check-circle me-1"></i>نشط ومفعل</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-muted small d-block">تاريخ الإنشاء:</span>
+                                        <span class="small text-muted">{{ request.user.date_joined|date:"d F Y - H:i" }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- ════════════════ TAB 2: Security & Password (ACC-02) ════════════════ -->
+                <div class="tab-pane fade {% if active_tab == 'security' %}show active{% endif %}" id="security-pane" role="tabpanel">
+                    <div class="row g-4">
+                        <div class="col-lg-7">
+                            <h5 class="fw-bold text-primary mb-3"><i class="bi bi-shield-lock me-2"></i>تغيير كلمة المرور</h5>
+                            <p class="text-muted small mb-4">
+                                قم بتحديث كلمة مرورك بانتظام للحفاظ على أمان حسابك وبيانات العملاء داخل النظام.
+                            </p>
+
+                            <form method="post">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="change_password">
+                                <input type="hidden" name="active_tab" value="security">
+
+                                {% if password_form.errors %}
+                                <div class="alert alert-danger border-0 rounded-3 shadow-sm mb-4">
+                                    <h6 class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i> تعذر تغيير كلمة المرور:</h6>
+                                    <ul class="mb-0 small">
+                                        {% for field, errors in password_form.errors.items %}
+                                        <li><strong>{{ field }}:</strong> {{ errors|join:", " }}</li>
+                                        {% endfor %}
+                                    </ul>
+                                </div>
+                                {% endif %}
+
+                                <div class="mb-3">
+                                    <label class="form-label fw-bold small text-secondary">كلمة المرور الحالية <span class="text-danger">*</span></label>
+                                    <div class="input-group">
+                                        {{ password_form.old_password }}
+                                        <button class="btn btn-outline-secondary" type="button" onclick="togglePassVisibility('id_old_password', this)">
+                                            <i class="bi bi-eye"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label fw-bold small text-secondary">كلمة المرور الجديدة <span class="text-danger">*</span></label>
+                                    <div class="input-group">
+                                        {{ password_form.new_password1 }}
+                                        <button class="btn btn-outline-secondary" type="button" onclick="togglePassVisibility('id_new_password1', this)">
+                                            <i class="bi bi-eye"></i>
+                                        </button>
+                                    </div>
+                                    <div class="form-text small">يجب ألا تقل عن 8 خانات، ويفضل أن تحتوي على أحرف وأرقام ورموز.</div>
+                                </div>
+
+                                <div class="mb-4">
+                                    <label class="form-label fw-bold small text-secondary">تأكيد كلمة المرور الجديدة <span class="text-danger">*</span></label>
+                                    <div class="input-group">
+                                        {{ password_form.new_password2 }}
+                                        <button class="btn btn-outline-secondary" type="button" onclick="togglePassVisibility('id_new_password2', this)">
+                                            <i class="bi bi-eye"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="pt-2 border-top">
+                                    <button type="submit" class="btn btn-success rounded-pill px-4 shadow-sm">
+                                        <i class="bi bi-shield-check me-1"></i>تحديث كلمة المرور الآن
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- Security Best Practices -->
+                        <div class="col-lg-5">
+                            <div class="bg-light p-4 rounded-4 border">
+                                <h6 class="fw-bold text-dark mb-3"><i class="bi bi-shield-shaded text-primary me-2"></i>نصائح الأمان والحماية</h6>
+                                <ul class="list-unstyled mb-0 d-flex flex-column gap-2.5 small text-muted">
+                                    <li class="d-flex align-items-start gap-2">
+                                        <i class="bi bi-check2-circle text-success fs-6 mt-0.5"></i>
+                                        <span>استخدم كلمة مرور فريدة لا تستخدمها في حسابات أو مواقع أخرى.</span>
+                                    </li>
+                                    <li class="d-flex align-items-start gap-2">
+                                        <i class="bi bi-check2-circle text-success fs-6 mt-0.5"></i>
+                                        <span>اجمع بين الأحرف الكبيرة والصغيرة (A-Z, a-z) والأرقام والرموز الخاصة (@, #, $).</span>
+                                    </li>
+                                    <li class="d-flex align-items-start gap-2">
+                                        <i class="bi bi-check2-circle text-success fs-6 mt-0.5"></i>
+                                        <span>تجنب استخدام بيانات شخصية واضحة مثل اسمك، رقم هاتفك، أو تاريخ ميلادك.</span>
+                                    </li>
+                                    <li class="d-flex align-items-start gap-2">
+                                        <i class="bi bi-check2-circle text-success fs-6 mt-0.5"></i>
+                                        <span>لن يقوم فريق الدعم الفني بالنظام بطلب كلمة المرور الخاصة بك مطلقاً.</span>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ════════════════ TAB 3: Roles & Permissions ════════════════ -->
+                <div class="tab-pane fade {% if active_tab == 'permissions' %}show active{% endif %}" id="permissions-pane" role="tabpanel">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div>
+                            <h5 class="fw-bold text-primary mb-1"><i class="bi bi-shield-lock-fill me-2"></i>صلاحيات دور: {{ request.user.profile.role.name_ar }}</h5>
+                            <p class="text-muted small mb-0">الموديولات والوظائف المصرح لك بالوصول إليها في النظام</p>
+                        </div>
+                        {% if request.user.profile.is_admin %}
+                        <a href="{% url 'role_list' %}" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                            <i class="bi bi-gear-fill me-1"></i>إدارة أدوار النظام
+                        </a>
+                        {% endif %}
+                    </div>
+
+                    <div class="row g-3">
+                        {% for mod in modules_registry %}
+                        <div class="col-md-6 col-xl-4">
+                            <div class="permission-badge-item h-100">
+                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="text-primary fs-5"><i class="bi bi-{{ mod.icon|default:'app' }}"></i></div>
+                                        <span class="fw-bold text-dark">{{ mod.name_ar }}</span>
+                                    </div>
+                                    {% if request.user.profile.role.has_full_access or request.user.profile|default:'' %}
+                                        {% if request.user.profile.role.has_full_access %}
+                                        <span class="badge bg-success-subtle text-success small">صلاحية كاملة</span>
+                                        {% else %}
+                                        <span class="badge bg-primary-subtle text-primary small">متاح</span>
+                                        {% endif %}
+                                    {% endif %}
+                                </div>
+                                <p class="text-muted small mb-0">{{ mod.description|default:"الوصول إلى وظائف وإجراءات الموديول." }}</p>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- ════════════════ TAB 4: Recent Activities ════════════════ -->
+                <div class="tab-pane fade {% if active_tab == 'activities' %}show active{% endif %}" id="activities-pane" role="tabpanel">
+                    <h5 class="fw-bold text-primary mb-3"><i class="bi bi-activity me-2"></i>آخر الأنشطة والمهام المسجلة</h5>
+                    
+                    {% if recent_activities %}
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>نوع النشاط</th>
+                                    <th>العميل المستهدف</th>
+                                    <th>التفاصيل والملاحظات</th>
+                                    <th>التاريخ والوقت</th>
+                                    <th>الحالة</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for act in recent_activities %}
+                                <tr>
+                                    <td>
+                                        <span class="badge bg-light text-dark border">
+                                            <i class="bi bi-telephone-fill text-primary me-1"></i>{{ act.activity_type.name_ar|default:act.activity_type.name|default:"نشاط" }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        {% if act.lead %}
+                                        <a href="{% url 'lead_detail' act.lead.pk %}" class="fw-bold text-decoration-none">
+                                            {{ act.lead.full_name }}
+                                        </a>
+                                        {% else %}
+                                        <span class="text-muted">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="small text-muted text-truncate" style="max-width: 250px;">
+                                        {{ act.description|default:act.title|default:"-" }}
+                                    </td>
+                                    <td class="small text-muted">{{ act.created_at|date:"Y-m-d H:i" }}</td>
+                                    <td>
+                                        {% if act.is_completed %}
+                                        <span class="badge bg-success-subtle text-success"><i class="bi bi-check-circle me-1"></i>مكتمل</span>
+                                        {% elif act.is_overdue %}
+                                        <span class="badge bg-danger-subtle text-danger"><i class="bi bi-clock-history me-1"></i>متأخر</span>
+                                        {% else %}
+                                        <span class="badge bg-warning-subtle text-warning"><i class="bi bi-hourglass-split me-1"></i>قيد المتابعة</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-5 text-muted">
+                        <i class="bi bi-inbox fs-1 d-block mb-2 text-secondary"></i>
+                        <p class="mb-0">لا توجد أنشطة مسجلة باسمك حتى الآن.</p>
+                    </div>
+                    {% endif %}
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function togglePassVisibility(inputId, btn) {
+        const input = document.getElementById(inputId);
+        const icon = btn.querySelector('i');
+        if (input.type === 'password') {
+            input.type = 'text';
+            icon.classList.remove('bi-eye');
+            icon.classList.add('bi-eye-slash');
+        } else {
+            input.type = 'password';
+            icon.classList.remove('bi-eye-slash');
+            icon.classList.add('bi-eye');
+        }
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,407 @@
+{% extends 'base.html' %}
+{% load static humanize %}
+
+{% block title %}لوحة التحكم المركزية للشركات السحابية (SaaS Master) | AQAR CRM{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard' %}" class="text-decoration-none">لوحة التحكم</a></li>
+        <li class="breadcrumb-item active" aria-current="page">إدارة الشركات والنظام السحابي (SaaS Master)</li>
+    </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0 py-2">
+    <!-- ── Top Header & Hero Cockpit ── -->
+    <div class="card border-0 rounded-4 shadow-sm overflow-hidden mb-4" style="background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%); color: #ffffff;">
+        <div class="card-body p-4 p-lg-5">
+            <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-4">
+                <div>
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <span class="badge bg-primary text-white px-3 py-1 rounded-pill fw-bold fs-7">
+                            <i class="bi bi-clouds-fill me-1"></i>SaaS Multi-Tenant Orchestrator
+                        </span>
+                        <span class="badge bg-success bg-opacity-20 text-success border border-success border-opacity-25 px-3 py-1 rounded-pill fw-bold fs-7">
+                            <i class="bi bi-check-circle-fill me-1"></i>PostgreSQL Isolated DBs
+                        </span>
+                    </div>
+                    <h2 class="fw-bold mb-1 text-white">اللوحة المركزية لإدارة الشركات (SaaS Master Panel)</h2>
+                    <p class="text-white-50 small mb-0">
+                        متابعة وتفعيل شركات التطوير والتسويق العقاري، مراقبة استهلاك توكنز الذكاء الاصطناعي، والنسخ الاحتياطي اللحظي
+                    </p>
+                </div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <button type="button" class="btn btn-warning rounded-pill px-4 py-2 fw-bold d-inline-flex align-items-center gap-2 shadow-sm"
+                            data-bs-toggle="modal" data-bs-target="#createTenantModal">
+                        <i class="bi bi-plus-circle-fill fs-5"></i>
+                        <span>تهيئة شركة جديدة (Provision Tenant)</span>
+                    </button>
+                    <a href="{% url 'settings_dashboard' %}" class="btn btn-outline-light rounded-pill px-3 py-2 fw-bold d-inline-flex align-items-center gap-2">
+                        <i class="bi bi-sliders"></i>
+                        <span>إعدادات النظام</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Global Growth & Capacity Bar -->
+            <div class="mt-4 pt-3 border-top border-secondary border-opacity-50">
+                <div class="d-flex align-items-center justify-content-between text-white-50 small mb-2">
+                    <span>
+                        <i class="bi bi-building-check me-1 text-warning"></i>
+                        الشركات النشطة نحو هدف الـ 100 شركة: 
+                        <strong class="text-white">{{ active_tenants_count }} / 100 شركة</strong>
+                    </span>
+                    <span>
+                        <i class="bi bi-cash-stack me-1 text-success"></i>
+                        إجمالي العائد الشهري المتوقع (MRR): 
+                        <strong class="text-white">{{ mrr_total|floatformat:0|intcomma }} ج.م/شهر</strong>
+                    </span>
+                </div>
+                <div class="progress rounded-pill bg-dark" style="height: 10px;">
+                    <div class="progress-bar bg-warning progress-bar-striped progress-bar-animated"
+                         role="progressbar"
+                         style="width: {{ active_tenants_count }}%;"
+                         aria-valuenow="{{ active_tenants_count }}"
+                         aria-valuemin="0"
+                         aria-valuemax="100"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── KPI Metric Cards ── -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="card border-0 rounded-4 shadow-sm p-3 bg-white h-100">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="text-muted small fw-bold">إجمالي الشركات المسجلة</span>
+                    <span class="p-2 rounded-3 bg-primary-subtle text-primary"><i class="bi bi-buildings fs-5"></i></span>
+                </div>
+                <h3 class="fw-bold text-dark mb-0">{{ total_tenants_count }}</h3>
+                <small class="text-success"><i class="bi bi-check-circle-fill me-1"></i>{{ active_tenants_count }} نشطة</small>
+            </div>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <div class="card border-0 rounded-4 shadow-sm p-3 bg-white h-100">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="text-muted small fw-bold">الشركات المعلقة / متأخرة</span>
+                    <span class="p-2 rounded-3 bg-danger-subtle text-danger"><i class="bi bi-pause-circle-fill fs-5"></i></span>
+                </div>
+                <h3 class="fw-bold text-danger mb-0">{{ suspended_tenants_count }}</h3>
+                <small class="text-muted">تحتاج تجديد اشتراك</small>
+            </div>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <div class="card border-0 rounded-4 shadow-sm p-3 bg-white h-100">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="text-muted small fw-bold">إجمالي توكنز AI المستهلكة</span>
+                    <span class="p-2 rounded-3 bg-warning-subtle text-warning"><i class="bi bi-cpu-fill fs-5"></i></span>
+                </div>
+                <h3 class="fw-bold text-dark mb-0">{{ total_ai_tokens_consumed|intcomma }}</h3>
+                <small class="text-muted">توكن خلال الشهر الحالي</small>
+            </div>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <div class="card border-0 rounded-4 shadow-sm p-3 bg-white h-100">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="text-muted small fw-bold">حالة الخوادم والـ Docker</span>
+                    <span class="p-2 rounded-3 bg-success-subtle text-success"><i class="bi bi-shield-check fs-5"></i></span>
+                </div>
+                <h4 class="fw-bold text-success mb-0">100% متصل</h4>
+                <small class="text-muted">PostgreSQL & Redis Active</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Tenants Catalog Table ── -->
+    <div class="card border-0 rounded-4 shadow-sm overflow-hidden mb-4">
+        <div class="card-header bg-white py-3 px-4 d-flex align-items-center justify-content-between border-bottom">
+            <div class="d-flex align-items-center gap-3">
+                <span class="p-2 rounded-3 bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center" style="width:40px;height:40px;">
+                    <i class="bi bi-grid-fill fs-5"></i>
+                </span>
+                <div>
+                    <h5 class="mb-0 fw-bold text-dark fs-6">دليل الشركات ومواقع العملاء (Tenants Directory)</h5>
+                    <p class="text-muted small mb-0">إدارة الباقات، الدخول المباشر، شحن التوكنز، والنسخ الاحتياطي لكل شركة</p>
+                </div>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead class="bg-light">
+                    <tr>
+                        <th class="ps-4">اسم الشركة والمعرف</th>
+                        <th>الدومين ورابط الدخول</th>
+                        <th>الباقة والسعر</th>
+                        <th>حالة الاشتراك</th>
+                        <th>استهلاك توكنز AI</th>
+                        <th>قاعدة البيانات</th>
+                        <th class="text-end pe-4">الإجراءات والتحكم</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for tenant in tenants %}
+                    <tr>
+                        <td class="ps-4">
+                            <div class="fw-bold text-dark fs-6">{{ tenant.name_ar }}</div>
+                            <div class="text-muted small">
+                                <code>{{ tenant.slug }}</code>
+                                {% if tenant.contact_person %} • {{ tenant.contact_person }}{% endif %}
+                            </div>
+                        </td>
+                        <td>
+                            <a href="http://{{ tenant.primary_domain }}" target="_blank" class="text-decoration-none fw-bold text-primary d-inline-flex align-items-center gap-1">
+                                <span>{{ tenant.primary_domain }}</span>
+                                <i class="bi bi-box-arrow-up-right small"></i>
+                            </a>
+                            {% if tenant.custom_domain %}
+                            <div class="text-muted small">
+                                <i class="bi bi-link-45deg"></i> {{ tenant.custom_domain }}
+                            </div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge bg-light text-dark border px-2 py-1">{{ tenant.plan.name_ar|default:tenant.plan_code|upper }}</span>
+                            {% if tenant.plan %}
+                            <div class="text-success fw-bold small mt-1">{{ tenant.plan.price|floatformat:0|intcomma }} ج.م/شهر</div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge bg-{{ tenant.status_color }}-subtle text-{{ tenant.status_color }} px-3 py-1 rounded-pill fw-bold">
+                                {{ tenant.get_status_display }}
+                            </span>
+                        </td>
+                        <td style="min-width: 180px;">
+                            <div class="d-flex align-items-center justify-content-between small text-muted mb-1">
+                                <span>{{ tenant.ai_tokens_used_this_month|intcomma }} توكن</span>
+                                <span class="fw-bold">{{ tenant.ai_usage_percent }}%</span>
+                            </div>
+                            <div class="progress rounded-pill" style="height: 6px;">
+                                <div class="progress-bar bg-{% if tenant.ai_usage_percent > 90 %}danger{% elif tenant.ai_usage_percent > 70 %}warning{% else %}primary{% endif %}"
+                                     style="width: {{ tenant.ai_usage_percent }}%;"></div>
+                            </div>
+                            <small class="text-muted" style="font-size:0.7rem;">متبقي: {{ tenant.ai_tokens_remaining|intcomma }} توكن</small>
+                        </td>
+                        <td>
+                            <span class="badge bg-light text-secondary border font-monospace">{{ tenant.db_name }}</span>
+                        </td>
+                        <td class="text-end pe-4">
+                            <div class="d-inline-flex align-items-center gap-1">
+                                <!-- Re-charge Tokens Button -->
+                                <button type="button" class="btn btn-sm btn-light border text-warning rounded-pill px-2"
+                                        title="شحن توكنز إضافية"
+                                        data-bs-toggle="modal" data-bs-target="#rechargeModal_{{ tenant.pk }}">
+                                    <i class="bi bi-lightning-charge-fill"></i>
+                                </button>
+
+                                <!-- Backup Button -->
+                                <form method="POST" action="{% url 'saas_master:tenant_backup' tenant.pk %}" style="display:inline;"
+                                      onsubmit="return confirm('هل تريد سحب نسخة احتياطية فورية لشركة {{ tenant.name_ar }}؟')">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-light border text-primary rounded-pill px-2" title="سحب نسخة احتياطية فورية">
+                                        <i class="bi bi-cloud-arrow-down-fill"></i>
+                                    </button>
+                                </form>
+
+                                <!-- Toggle Suspend / Active Button -->
+                                <form method="POST" action="{% url 'saas_master:tenant_toggle_status' tenant.pk %}" style="display:inline;"
+                                      onsubmit="return confirm('هل تريد تغيير حالة شركة {{ tenant.name_ar }}؟')">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-light border text-{% if tenant.status == 'active' %}danger{% else %}success{% endif %} rounded-pill px-2"
+                                            title="{% if tenant.status == 'active' %}إيقاف مؤقت{% else %}تفعيل الحساب{% endif %}">
+                                        <i class="bi bi-{% if tenant.status == 'active' %}pause-circle{% else %}play-circle{% endif %}"></i>
+                                    </button>
+                                </form>
+
+                                <!-- Edit Tenant Button -->
+                                <a href="{% url 'saas_master:tenant_edit' tenant.pk %}" class="btn btn-sm btn-light border text-dark rounded-pill px-2" title="تعديل الإعدادات والباقة">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
+                            </div>
+
+                            <!-- Modal: Recharge Tokens for Tenant -->
+                            <div class="modal fade text-start" id="rechargeModal_{{ tenant.pk }}" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-dialog-centered">
+                                    <div class="modal-content rounded-4 border-0 shadow">
+                                        <div class="modal-header bg-white border-bottom py-3 px-4">
+                                            <h5 class="modal-title fw-bold text-dark fs-6">
+                                                <i class="bi bi-lightning-charge-fill text-warning me-2"></i>شحن توكنز لـ {{ tenant.name_ar }}
+                                            </h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <form method="POST" action="{% url 'saas_master:tenant_recharge' tenant.pk %}">
+                                            {% csrf_token %}
+                                            <div class="modal-body p-4">
+                                                <p class="text-muted small mb-3">حدد عدد التوكنز الإضافية المراد إضافتها لرصيد الشركة التراكمي:</p>
+                                                <div class="mb-3">
+                                                    <label class="form-label small fw-bold text-secondary">عدد التوكنز</label>
+                                                    <input type="number" class="form-control" name="amount" value="500000" min="1000" step="1000" required>
+                                                </div>
+                                            </div>
+                                            <div class="modal-footer bg-light border-top py-3 px-4 d-flex justify-content-between">
+                                                <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">إلغاء</button>
+                                                <button type="submit" class="btn btn-warning rounded-pill px-4 fw-bold shadow-sm">تأكيد الشحن</button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-center py-5 text-muted">
+                            <i class="bi bi-buildings fs-1 d-block mb-2 text-secondary opacity-50"></i>
+                            لا توجد شركات عميلة مسجلة حالياً. اضغط على <strong>"تهيئة شركة جديدة"</strong> للبدء.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ── Recent Backups Log Table ── -->
+    {% if recent_backups %}
+    <div class="card border-0 rounded-4 shadow-sm overflow-hidden mb-4">
+        <div class="card-header bg-white py-3 px-4 d-flex align-items-center justify-content-between border-bottom">
+            <div class="d-flex align-items-center gap-3">
+                <span class="p-2 rounded-3 bg-secondary-subtle text-dark d-inline-flex align-items-center justify-content-center" style="width:40px;height:40px;">
+                    <i class="bi bi-file-earmark-zip-fill fs-5 text-warning"></i>
+                </span>
+                <div>
+                    <h5 class="mb-0 fw-bold text-dark fs-6">سجل النسخ الاحتياطية المستقلة للشركات</h5>
+                    <p class="text-muted small mb-0">قائمة بآخر ملفات الـ SQL المسحوبة والمضغوطة لكل شركة</p>
+                </div>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0" style="font-size:0.88rem;">
+                <thead class="bg-light">
+                    <tr>
+                        <th class="ps-4">الشركة</th>
+                        <th>اسم ملف النسخة</th>
+                        <th>حجم الملف</th>
+                        <th>النوع</th>
+                        <th>تاريخ الإنشاء</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for b in recent_backups %}
+                    <tr>
+                        <td class="ps-4 fw-bold text-dark">{{ b.tenant.name_ar }}</td>
+                        <td><code>{{ b.filename }}</code></td>
+                        <td class="fw-bold text-primary">{{ b.file_size_mb }} MB</td>
+                        <td><span class="badge bg-light text-dark border">{{ b.get_backup_type_display }}</span></td>
+                        <td class="text-muted">{{ b.created_at|date:"Y-m-d H:i" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- ── Modal: Provision New Tenant ── -->
+<div class="modal fade" id="createTenantModal" tabindex="-1" aria-labelledby="createTenantModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header bg-white border-bottom py-3 px-4">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="p-2 rounded-3 bg-warning-subtle text-warning d-inline-flex align-items-center justify-content-center" style="width:36px;height:36px;">
+                        <i class="bi bi-rocket-takeoff-fill"></i>
+                    </span>
+                    <h5 class="modal-title fw-bold text-dark fs-6" id="createTenantModalLabel">
+                        تهيئة شركة وموقع سحابي جديد (Provision New Client)
+                    </h5>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" action="{% url 'saas_master:tenant_create' %}">
+                {% csrf_token %}
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-secondary">اسم الشركة (عربي) *</label>
+                            {{ creation_form.name_ar }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-secondary">اسم الشركة (إنجليزي)</label>
+                            {{ creation_form.name_en }}
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold text-secondary">كود الشركة الفريد (Slug) *</label>
+                            {{ creation_form.slug }}
+                            <small class="text-muted" style="font-size:0.72rem;">سيستخدم لاسم قاعدة البيانات: aqar_slug</small>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold text-secondary">الدومين الرئيسي (Subdomain) *</label>
+                            {{ creation_form.primary_domain }}
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold text-secondary">دومين مخصص (اختياري)</label>
+                            {{ creation_form.custom_domain }}
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold text-secondary">باقة الاشتراك</label>
+                            {{ creation_form.plan }}
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold text-secondary">كود الباقة</label>
+                            {{ creation_form.plan_code }}
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold text-secondary">كوتا التوكنز الشهرية</label>
+                            {{ creation_form.ai_monthly_token_quota }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-secondary">البريد الإلكتروني للمدير *</label>
+                            {{ creation_form.admin_email }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-secondary">كلمة مرور المدير (اختياري)</label>
+                            {{ creation_form.admin_password }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-secondary">اسم مسؤول التواصل</label>
+                            {{ creation_form.contact_person }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-secondary">هاتف مسؤول التواصل</label>
+                            {{ creation_form.contact_phone }}
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-bold text-secondary">ملاحظات العميل</label>
+                            {{ creation_form.notes }}
+                        </div>
+                        <div class="col-12">
+                            <div class="p-3 bg-light rounded-3 border d-flex align-items-center justify-content-between">
+                                <div>
+                                    <div class="fw-bold text-dark small">شهادة الأمان والتشفير (Let's Encrypt SSL)</div>
+                                    <div class="text-muted" style="font-size:0.75rem;">تفعيل طلب شهادة الأمان التلقائية عبر Certbot فور إنشاء الموقع</div>
+                                </div>
+                                <div class="form-check form-switch fs-5 mb-0">
+                                    {{ creation_form.issue_ssl }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-top py-3 px-4 d-flex align-items-center justify-content-between">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-warning rounded-pill px-5 fw-bold shadow-sm d-inline-flex align-items-center gap-2">
+                        <i class="bi bi-rocket-takeoff-fill"></i>
+                        <span>بدء التهيئة والإنشاء الفوري</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

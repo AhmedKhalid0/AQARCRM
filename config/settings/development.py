@@ -48,3 +48,8 @@ LOGGING = {
         },
     },
 }
+
+# Celery: In dev mode, allow immediate task execution without needing a running Redis broker
+CELERY_TASK_ALWAYS_EAGER = config('CELERY_ALWAYS_EAGER', default=True, cast=bool)
+CELERY_TASK_EAGER_PROPAGATES = True
+

@@ -126,6 +126,7 @@
 {% endblock %}
 
 {% block content %}
+{% load humanize %}
 <div class="container-fluid px-0 py-2">
     <!-- Header -->
     <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
@@ -137,6 +138,16 @@
                 <h1 class="h3 fw-bold mb-1 text-dark">إعدادات النظام وهوية الشركة</h1>
                 <p class="text-muted small mb-0">تهيئة هوية الشركة، العملات الافتراضية، مراحل البيع، قواميس العمليات، وقواعد التوزيع</p>
             </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <a href="{% url 'role_list' %}" class="btn btn-outline-primary rounded-pill px-3 py-2 fw-bold d-inline-flex align-items-center gap-2 shadow-sm">
+                <i class="bi bi-shield-lock-fill"></i>
+                <span>الأدوار والصلاحيات</span>
+            </a>
+            <a href="{% url 'user_list' %}" class="btn btn-outline-secondary rounded-pill px-3 py-2 fw-bold d-inline-flex align-items-center gap-2 shadow-sm">
+                <i class="bi bi-people-fill"></i>
+                <span>إدارة المستخدمين</span>
+            </a>
         </div>
     </div>
 
@@ -355,6 +366,54 @@
                             </div>
                         </div>
 
+                        <!-- Section 4: Legal & Contract Settings -->
+                        <div class="col-12 mt-3">
+                            <div class="p-3 bg-light rounded-4 border">
+                                <div class="settings-section-title">
+                                    <i class="bi bi-file-earmark-ruled text-primary"></i>
+                                    <span>البيانات القانونية والتعاقدية للشركة (تُدرج تلقائياً في عقود البيع الرسمية والمستندات)</span>
+                                </div>
+                                <div class="row g-3">
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.company_commercial_register.id_for_label }}">
+                                            {{ settings_form.company_commercial_register.label }}
+                                        </label>
+                                        <div class="input-group">
+                                            <span class="input-group-text bg-white text-muted"><i class="bi bi-card-text"></i></span>
+                                            {{ settings_form.company_commercial_register }}
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.company_tax_card.id_for_label }}">
+                                            {{ settings_form.company_tax_card.label }}
+                                        </label>
+                                        <div class="input-group">
+                                            <span class="input-group-text bg-white text-muted"><i class="bi bi-receipt"></i></span>
+                                            {{ settings_form.company_tax_card }}
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.company_representative.id_for_label }}">
+                                            {{ settings_form.company_representative.label }}
+                                        </label>
+                                        <div class="input-group">
+                                            <span class="input-group-text bg-white text-muted"><i class="bi bi-person-badge"></i></span>
+                                            {{ settings_form.company_representative }}
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-bold text-secondary mb-1" for="{{ settings_form.company_representative_title.id_for_label }}">
+                                            {{ settings_form.company_representative_title.label }}
+                                        </label>
+                                        <div class="input-group">
+                                            <span class="input-group-text bg-white text-muted"><i class="bi bi-award"></i></span>
+                                            {{ settings_form.company_representative_title }}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                     </div>
                 </div>
 
@@ -433,9 +492,17 @@
             </a>
         </li>
         <li class="nav-item">
-            <a class="nav-link" data-bs-toggle="pill" href="#tab-ai-governance">
-                <i class="bi bi-robot text-warning"></i>
-                <span>المساعد الذكي والحوكمة</span>
+            <a class="nav-link" data-bs-toggle="pill" href="#tab-subscription">
+                <i class="bi bi-gem text-warning"></i>
+                <span>باقة الاشتراك وكوتا الذكاء الاصطناعي</span>
+                <span class="tab-badge" style="background:#fef3c7;color:#b45309;">SaaS & AI</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" data-bs-toggle="pill" href="#tab-automation">
+                <i class="bi bi-cpu-fill text-primary"></i>
+                <span>المهام الخلفية والأتمتة</span>
+                <span class="tab-badge" style="background:#e0e7ff;color:#4338ca;">Celery Beat</span>
             </a>
         </li>
         <li class="nav-item">
@@ -882,26 +949,219 @@
             {% endif %}
         </div>
 
-        <!-- 8. AI Assistant Governance & Safety Controls -->
-        <div class="tab-pane fade" id="tab-ai-governance">
+        <!-- 8. Subscription Plans & AI Quota Cockpit -->
+        <div class="tab-pane fade" id="tab-subscription">
+            <!-- ── Top Cockpit Hero Card ── -->
+            <div class="card border-0 rounded-4 shadow-sm overflow-hidden mb-4" style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: #ffffff;">
+                <div class="card-body p-4">
+                    <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-4">
+                        <div>
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="badge bg-warning text-dark px-3 py-1 rounded-pill fw-bold fs-7">
+                                    <i class="bi bi-gem me-1"></i>{{ quota_status.plan.name_ar }}
+                                </span>
+                                <span class="badge bg-{{ quota_status.status_color }} px-3 py-1 rounded-pill fw-bold fs-7">
+                                    <i class="bi bi-circle-fill me-1 small"></i>{{ quota_status.status_label }}
+                                </span>
+                                {% if quota_status.is_custom_key %}
+                                <span class="badge bg-info text-dark px-3 py-1 rounded-pill fw-bold fs-7">
+                                    <i class="bi bi-key-fill me-1"></i>مفتاح خاص (BYOK)
+                                </span>
+                                {% endif %}
+                            </div>
+                            <h3 class="fw-bold mb-1 text-white">إدارة باقة الاشتراك وكوتا الذكاء الاصطناعي</h3>
+                            <p class="text-white-50 small mb-0">
+                                متابعة استهلاك التوكنز، حدود الاستعلامات، شحن الباقات، وحوكمة المساعد التحليلي الذكي للشركة
+                            </p>
+                        </div>
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <button type="button" class="btn btn-warning rounded-pill px-4 py-2 fw-bold d-inline-flex align-items-center gap-2 shadow-sm"
+                                    data-bs-toggle="modal" data-bs-target="#addTokensModal">
+                                <i class="bi bi-lightning-charge-fill"></i>
+                                <span>شحن رصيد توكنز إضافي</span>
+                            </button>
+                            <form method="POST" action="{% url 'settings_subscription_reset_quota' %}" style="display:inline;"
+                                  onsubmit="return confirm('هل تريد بالتأكيد تصفير عداد استهلاك التوكنز للشهر الحالي؟')">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-outline-light rounded-pill px-3 py-2 fw-bold d-inline-flex align-items-center gap-2" title="تصفير العداد يدوياً">
+                                    <i class="bi bi-arrow-clockwise"></i>
+                                    <span>تصفير العداد</span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Usage Progress Bar -->
+                    <div class="mt-4 pt-2 border-top border-secondary">
+                        <div class="d-flex align-items-center justify-content-between text-white-50 small mb-2">
+                            <span>
+                                <i class="bi bi-pie-chart-fill me-1 text-warning"></i>
+                                استهلاك التوكنز لهذا الشهر: 
+                                <strong class="text-white">
+                                    {% if quota_status.is_custom_key %}
+                                        غير محدود (مفتاح خاص)
+                                    {% else %}
+                                        {{ quota_status.tokens_used|intcomma }} / {{ quota_status.total_limit|intcomma }} توكن
+                                    {% endif %}
+                                </strong>
+                            </span>
+                            <span>
+                                <i class="bi bi-calendar3 me-1"></i>
+                                تجديد الكوتا بعد: <strong class="text-white">{{ quota_status.days_until_reset }} أيام</strong>
+                            </span>
+                        </div>
+                        <div class="progress rounded-pill bg-dark" style="height: 12px;">
+                            <div class="progress-bar bg-{{ quota_status.status_color }} progress-bar-striped progress-bar-animated"
+                                 role="progressbar"
+                                 style="width: {{ quota_status.usage_percent }}%;"
+                                 aria-valuenow="{{ quota_status.usage_percent }}"
+                                 aria-valuemin="0"
+                                 aria-valuemax="100"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── KPI Metric Cards ── -->
+            <div class="row g-3 mb-4">
+                <div class="col-6 col-md-3">
+                    <div class="card border-0 rounded-4 shadow-sm p-3 bg-white h-100">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="text-muted small fw-bold">الكوتا الشهرية للباقة</span>
+                            <span class="p-2 rounded-3 bg-primary-subtle text-primary"><i class="bi bi-award fs-5"></i></span>
+                        </div>
+                        <h4 class="fw-bold text-dark mb-0">
+                            {% if quota_status.monthly_quota > 0 %}
+                                {{ quota_status.monthly_quota|intcomma }}
+                            {% else %}
+                                غير محدود
+                            {% endif %}
+                        </h4>
+                        <small class="text-muted" style="font-size:0.75rem;">توكن / شهر</small>
+                    </div>
+                </div>
+
+                <div class="col-6 col-md-3">
+                    <div class="card border-0 rounded-4 shadow-sm p-3 bg-white h-100">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="text-muted small fw-bold">المستهلك هذا الشهر</span>
+                            <span class="p-2 rounded-3 bg-danger-subtle text-danger"><i class="bi bi-graph-up-arrow fs-5"></i></span>
+                        </div>
+                        <h4 class="fw-bold text-danger mb-0">{{ quota_status.tokens_used|intcomma }}</h4>
+                        <small class="text-muted" style="font-size:0.75rem;">{{ quota_status.usage_percent }}% من الإجمالي</small>
+                    </div>
+                </div>
+
+                <div class="col-6 col-md-3">
+                    <div class="card border-0 rounded-4 shadow-sm p-3 bg-white h-100">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="text-muted small fw-bold">الرصيد المتبقي</span>
+                            <span class="p-2 rounded-3 bg-success-subtle text-success"><i class="bi bi-battery-charging fs-5"></i></span>
+                        </div>
+                        <h4 class="fw-bold text-success mb-0">
+                            {% if quota_status.is_custom_key %}
+                                ∞ (BYOK)
+                            {% else %}
+                                {{ quota_status.tokens_remaining|intcomma }}
+                            {% endif %}
+                        </h4>
+                        <small class="text-muted" style="font-size:0.75rem;">توكن متاح للاستخدام</small>
+                    </div>
+                </div>
+
+                <div class="col-6 col-md-3">
+                    <div class="card border-0 rounded-4 shadow-sm p-3 bg-white h-100">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="text-muted small fw-bold">الرصيد الإضافي المشحون</span>
+                            <span class="p-2 rounded-3 bg-warning-subtle text-warning"><i class="bi bi-plus-circle-fill fs-5"></i></span>
+                        </div>
+                        <h4 class="fw-bold text-dark mb-0">{{ quota_status.extra_balance|intcomma }}</h4>
+                        <small class="text-muted" style="font-size:0.75rem;">توكن إضافي متاح</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── Subscription & Quota Settings Form ── -->
             <div class="card border-0 rounded-4 shadow-sm overflow-hidden mb-4">
                 <div class="card-header bg-white py-3 px-4 d-flex align-items-center justify-content-between border-bottom">
                     <div class="d-flex align-items-center gap-3">
-                        <span class="p-2 rounded-3 bg-warning-subtle text-dark d-inline-flex align-items-center justify-content-center" style="width:40px;height:40px;">
-                            <i class="bi bi-robot fs-5 text-warning"></i>
+                        <span class="p-2 rounded-3 bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center" style="width:40px;height:40px;">
+                            <i class="bi bi-sliders fs-5"></i>
                         </span>
                         <div>
-                            <h5 class="mb-0 fw-bold text-dark fs-6">حوكمة وضوابط المساعد التحليلي الذكي (AI Assistant Governance)</h5>
-                            <p class="text-muted small mb-0">إدارة صلاحيات الوصول، حدود الاستهلاك ومعدل الأسئلة، وصمامات الأمان ضد سوء الاستخدام</p>
+                            <h5 class="mb-0 fw-bold text-dark fs-6">إعدادات الاشتراك والمفتاح الخاص وضوابط الحوكمة</h5>
+                            <p class="text-muted small mb-0">تحديد باقة الشركة، الكوتا الشهرية، المفتاح الخاص (BYOK)، وحدود الأسئلة اليومية</p>
                         </div>
                     </div>
                 </div>
 
-                <form method="POST" action="{% url 'settings_ai_save' %}">
+                <form method="POST" action="{% url 'settings_subscription_save' %}">
                     {% csrf_token %}
                     <div class="card-body p-4">
                         <div class="row g-4">
-                            <!-- Master Switch -->
+                            <!-- Subscription Plan & Status -->
+                            <div class="col-md-6">
+                                <div class="p-3 bg-light rounded-4 border h-100">
+                                    <h6 class="fw-bold text-dark mb-3"><i class="bi bi-award-fill text-warning me-2"></i>باقة وحالة الاشتراك</h6>
+                                    
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-bold text-secondary">باقة الاشتراك للشركة</label>
+                                        {{ subscription_form.subscription_plan }}
+                                        <small class="text-muted d-block mt-1">اختر الباقة الحالية لتطبيق حدود المستخدمين والمشاريع وكوتا الذكاء الاصطناعي.</small>
+                                    </div>
+
+                                    <div class="row g-2 mb-3">
+                                        <div class="col-6">
+                                            <label class="form-label small fw-bold text-secondary">حالة الاشتراك</label>
+                                            {{ subscription_form.subscription_status }}
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small fw-bold text-secondary">تاريخ التجديد / الانتهاء</label>
+                                            {{ subscription_form.subscription_end_date }}
+                                        </div>
+                                    </div>
+
+                                    <div class="mb-0">
+                                        <label class="form-label small fw-bold text-secondary">الكوتا الشهرية المخصصة (توكن)</label>
+                                        {{ subscription_form.ai_monthly_token_quota }}
+                                        <small class="text-muted d-block mt-1">يمكن تعديل الكوتا الشهرية يدوياً لهذه الشركة إذا رغبت في منحها رصيداً خاصاً.</small>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Custom API Key & BYOK -->
+                            <div class="col-md-6">
+                                <div class="p-3 bg-light rounded-4 border h-100">
+                                    <h6 class="fw-bold text-dark mb-3"><i class="bi bi-key-fill text-info me-2"></i>مفتاح API الخاص بالشركة (BYOK)</h6>
+                                    
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-bold text-secondary">Google Gemini API Key (خاص بالشركة)</label>
+                                        {{ subscription_form.custom_gemini_api_key }}
+                                        <small class="text-muted d-block mt-1">
+                                            اختياري: إذا وضعت الشركة مفتاح Google Gemini خاصاً بها، سيتم الاستهلاك مباشرة من حساب Google الخاص بها وإلغاء قيود الكوتا.
+                                        </small>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-bold text-secondary">الأدوار المسموح لها باستخدام الذكاء الاصطناعي</label>
+                                        {{ subscription_form.ai_allowed_roles }}
+                                        <small class="text-muted d-block mt-1">مفاتيح الأدوار مفصولة بفواصل (مثال: admin,sales_manager,general_manager).</small>
+                                    </div>
+
+                                    <div class="row g-2">
+                                        <div class="col-6">
+                                            <label class="form-label small fw-bold text-secondary">الحد الأقصى للأسئلة/دقيقة</label>
+                                            {{ subscription_form.ai_rate_limit_per_minute }}
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small fw-bold text-secondary">الحد اليومي للمستخدم</label>
+                                            {{ subscription_form.ai_daily_limit_per_user }}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Master AI Toggle -->
                             <div class="col-12">
                                 <div class="p-3 bg-light rounded-4 border d-flex align-items-center justify-content-between">
                                     <div>
@@ -909,49 +1169,7 @@
                                         <p class="text-muted small mb-0">عند إيقاف هذا الخيار، يتم تعطيل المساعد الذكي وإيقاف نافذة الشات عن كافة المستخدمين فوراً.</p>
                                     </div>
                                     <div class="form-check form-switch fs-4 mb-0">
-                                        {{ ai_form.ai_assistant_enabled }}
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Rate Limits & Quotas -->
-                            <div class="col-md-6">
-                                <div class="p-3 bg-light rounded-4 border h-100">
-                                    <h6 class="fw-bold text-dark mb-3"><i class="bi bi-speedometer2 text-primary me-2"></i>حدود الاستهلاك ومعدل الطلبات</h6>
-                                    
-                                    <div class="mb-3">
-                                        <label class="form-label small fw-bold text-secondary">الحد الأقصى للأسئلة في الدقيقة لكل مستخدم (Rate Limit / min)</label>
-                                        {{ ai_form.ai_rate_limit_per_minute }}
-                                        <small class="text-muted d-block mt-1">لحماية السيرفر من الإغراق والضغط المتزامن (الافتراضي: 5 أسئلة/دقيقة).</small>
-                                    </div>
-
-                                    <div class="mb-0">
-                                        <label class="form-label small fw-bold text-secondary">الحد الأقصى للأسئلة اليومية لكل موظف (Daily Quota)</label>
-                                        {{ ai_form.ai_daily_limit_per_user }}
-                                        <small class="text-muted d-block mt-1">الرصيد المسموح به يومياً لكل مستخدم (0 تعني غير محدود، الافتراضي: 50 سؤال/يوم).</small>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Roles & Active Guardrails -->
-                            <div class="col-md-6">
-                                <div class="p-3 bg-light rounded-4 border h-100">
-                                    <h6 class="fw-bold text-dark mb-3"><i class="bi bi-shield-lock-fill text-success me-2"></i>صلاحيات الأدوار وصمامات الأمان النشطة</h6>
-                                    
-                                    <div class="mb-3">
-                                        <label class="form-label small fw-bold text-secondary">الأدوار المصرح لها باستخدام الشات التحليلي</label>
-                                        {{ ai_form.ai_allowed_roles }}
-                                        <small class="text-muted d-block mt-1">أدخل مفاتيح الأدوار مفصولة بفواصل (مثال: admin,sales_manager,general_manager).</small>
-                                    </div>
-
-                                    <div class="p-2 bg-white rounded-3 border small text-muted">
-                                        <div class="fw-bold text-dark mb-1"><i class="bi bi-check-circle-fill text-success me-1"></i> صمامات الأمان الإجبارية المطبقة آلياً:</div>
-                                        <ul class="mb-0 ps-3">
-                                            <li>قراءة فقط (SELECT Only) وحظر تام لأوامر الحذف والتعديل.</li>
-                                            <li>حظر حقول كلمات المرور والرموز المشفرة وجداول النظام.</li>
-                                            <li>كشف ومنع محاولات كسر الحماية (Prompt Injection).</li>
-                                            <li>تقييد النتائج بحد أقصى 50 صف لحفظ سرعة النظام.</li>
-                                        </ul>
+                                        {{ subscription_form.ai_assistant_enabled }}
                                     </div>
                                 </div>
                             </div>
@@ -961,8 +1179,566 @@
                     <div class="card-footer bg-white border-top py-3 px-4 d-flex align-items-center justify-content-end">
                         <button type="submit" class="btn btn-primary rounded-pill px-5 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-2">
                             <i class="bi bi-check2-circle fs-5"></i>
-                            <span>حفظ ضوابط وحوكمة الذكاء الاصطناعي</span>
+                            <span>حفظ إعدادات الباقة وكوتا الذكاء الاصطناعي</span>
                         </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- ── Subscription Plans Catalog ── -->
+            <div class="card border-0 rounded-4 shadow-sm overflow-hidden mb-4">
+                <div class="card-header bg-white py-3 px-4 d-flex align-items-center justify-content-between border-bottom">
+                    <div class="d-flex align-items-center gap-3">
+                        <span class="p-2 rounded-3 bg-warning-subtle text-warning d-inline-flex align-items-center justify-content-center" style="width:40px;height:40px;">
+                            <i class="bi bi-box-seam fs-5"></i>
+                        </span>
+                        <div>
+                            <h5 class="mb-0 fw-bold text-dark fs-6">دليل باقات الاشتراك المتاحة للنظام (SaaS Plans)</h5>
+                            <p class="text-muted small mb-0">قائمة الباقات ومميزاتها والكوتا الشهرية المخصصة لكل باقة</p>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-2 fw-bold d-inline-flex align-items-center gap-2"
+                            data-bs-toggle="modal" data-bs-target="#createPlanModal">
+                        <i class="bi bi-plus-lg"></i>
+                        <span>إضافة باقة جديدة</span>
+                    </button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead class="bg-light">
+                            <tr>
+                                <th class="ps-4">اسم الباقة</th>
+                                <th>الكود</th>
+                                <th>السعر الشهري</th>
+                                <th>كوتا التوكنز الشهرية</th>
+                                <th>المستخدمين</th>
+                                <th>المشاريع</th>
+                                <th>المميزات</th>
+                                <th>الحالة</th>
+                                <th class="text-end pe-4">الإجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for plan in subscription_plans %}
+                            <tr>
+                                <td class="ps-4">
+                                    <div class="fw-bold text-dark">{{ plan.name_ar }}</div>
+                                    <small class="text-muted">{{ plan.name }}</small>
+                                </td>
+                                <td><code>{{ plan.code }}</code></td>
+                                <td class="fw-bold text-success">{{ plan.price|floatformat:0|intcomma }} ج.م</td>
+                                <td>
+                                    {% if plan.ai_monthly_token_quota > 0 %}
+                                        <span class="badge bg-primary-subtle text-primary px-2 py-1 rounded-pill">{{ plan.ai_monthly_token_quota|intcomma }} توكن</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary-subtle text-secondary px-2 py-1 rounded-pill">غير محدود</span>
+                                    {% endif %}
+                                </td>
+                                <td>{% if plan.max_users > 0 %}{{ plan.max_users }}{% else %}غير محدود{% endif %}</td>
+                                <td>{% if plan.max_projects > 0 %}{{ plan.max_projects }}{% else %}غير محدود{% endif %}</td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-1">
+                                        {% if plan.has_whatsapp %}<span class="badge bg-success-subtle text-success p-1" title="واتساب"><i class="bi bi-whatsapp"></i></span>{% endif %}
+                                        {% if plan.has_meta_leads %}<span class="badge bg-primary-subtle text-primary p-1" title="ميتا"><i class="bi bi-meta"></i></span>{% endif %}
+                                        {% if plan.has_ai_assistant %}<span class="badge bg-warning-subtle text-warning p-1" title="ذكاء اصطناعي"><i class="bi bi-robot"></i></span>{% endif %}
+                                    </div>
+                                </td>
+                                <td>
+                                    {% if plan.is_active %}
+                                        <span class="badge bg-success-subtle text-success">نشطة</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary-subtle text-secondary">معطلة</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end pe-4">
+                                    <form method="POST" action="{% url 'settings_subscription_plan_delete' plan.pk %}" style="display:inline;"
+                                          onsubmit="return confirm('هل تريد بالتأكيد حذف باقة {{ plan.name_ar }}؟')">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-light border text-danger rounded-pill px-2 py-1" title="حذف الباقة">
+                                            <i class="bi bi-trash3"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="9" class="text-center py-4 text-muted">لا توجد باقات مسجلة حالياً.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ── Real-Time AI Token Usage Logs Table ── -->
+            <div class="card border-0 rounded-4 shadow-sm overflow-hidden mb-4">
+                <div class="card-header bg-white py-3 px-4 d-flex align-items-center justify-content-between border-bottom">
+                    <div class="d-flex align-items-center gap-3">
+                        <span class="p-2 rounded-3 bg-info-subtle text-info d-inline-flex align-items-center justify-content-center" style="width:40px;height:40px;">
+                            <i class="bi bi-journal-text fs-5"></i>
+                        </span>
+                        <div>
+                            <h5 class="mb-0 fw-bold text-dark fs-6">سجل استهلاك التوكنز اللحظي (AI Usage Log)</h5>
+                            <p class="text-muted small mb-0">متابعة تفصيلية لآخر الاستعلامات المنفذة وحجم التوكنز المستهلكة لكل عملية</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0" style="font-size:0.85rem;">
+                        <thead class="bg-light">
+                            <tr>
+                                <th class="ps-4">الوقت والتاريخ</th>
+                                <th>المستخدم</th>
+                                <th>نص الاستعلام</th>
+                                <th>توكنز المدخلات</th>
+                                <th>توكنز الإجابة</th>
+                                <th>إجمالي التوكنز</th>
+                                <th>الموديل</th>
+                                <th class="text-end pe-4">النوع</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for log in recent_token_logs %}
+                            <tr>
+                                <td class="ps-4 text-muted">{{ log.created_at|date:"Y-m-d H:i" }}</td>
+                                <td class="fw-bold text-dark">
+                                    <i class="bi bi-person-circle me-1 text-primary"></i>
+                                    {{ log.user.get_full_name|default:log.user.username|default:"مدير النظام" }}
+                                </td>
+                                <td class="text-truncate" style="max-width: 260px;" title="{{ log.query_preview }}">
+                                    {{ log.query_preview }}
+                                </td>
+                                <td>{{ log.prompt_tokens|intcomma }}</td>
+                                <td>{{ log.completion_tokens|intcomma }}</td>
+                                <td class="fw-bold text-primary">{{ log.total_tokens|intcomma }}</td>
+                                <td><span class="badge bg-light text-dark border">{{ log.model_used }}</span></td>
+                                <td class="text-end pe-4">
+                                    {% if log.is_custom_key %}
+                                        <span class="badge bg-info-subtle text-info">BYOK</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary-subtle text-secondary">Quota</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="8" class="text-center py-4 text-muted">لم يتم تسجيل أي عمليات استهلاك للذكاء الاصطناعي بعد.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── Modal: Add Extra Tokens ── -->
+        <div class="modal fade" id="addTokensModal" tabindex="-1" aria-labelledby="addTokensModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content rounded-4 border-0 shadow">
+                    <div class="modal-header bg-white border-bottom py-3 px-4">
+                        <h5 class="modal-title fw-bold text-dark fs-6" id="addTokensModalLabel">
+                            <i class="bi bi-lightning-charge-fill text-warning me-2"></i>شحن رصيد توكنز إضافي للشركة
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <form method="POST" action="{% url 'settings_subscription_add_tokens' %}">
+                        {% csrf_token %}
+                        <div class="modal-body p-4">
+                            <p class="text-muted small mb-3">
+                                سيتم إضافة هذا الرصيد مباشرة إلى رصيد الشركة التراكمي ولن يضيع مع التصفير الشهري التلقائي.
+                            </p>
+                            
+                            <label class="form-label small fw-bold text-secondary mb-2">اختر حزمة شحن سريعة أو أدخل القيمة:</label>
+                            <div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
+                                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill" onclick="document.getElementById('tokenAmountInput').value=250000;">+250,000 توكن</button>
+                                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill" onclick="document.getElementById('tokenAmountInput').value=500000;">+500,000 توكن</button>
+                                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill" onclick="document.getElementById('tokenAmountInput').value=1000000;">+1,000,000 توكن</button>
+                                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill" onclick="document.getElementById('tokenAmountInput').value=5000000;">+5,000,000 توكن</button>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-secondary" for="tokenAmountInput">عدد التوكنز المطلوبة للشحن</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-white text-muted"><i class="bi bi-coin"></i></span>
+                                    <input type="number" class="form-control" id="tokenAmountInput" name="amount" value="500000" min="1000" step="1000" required>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer bg-light border-top py-3 px-4 d-flex align-items-center justify-content-between">
+                            <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">إلغاء</button>
+                            <button type="submit" class="btn btn-warning rounded-pill px-4 fw-bold shadow-sm">
+                                <i class="bi bi-check2-circle me-1"></i>تأكيد وشحن الرصيد
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── Modal: Create Subscription Plan ── -->
+        <div class="modal fade" id="createPlanModal" tabindex="-1" aria-labelledby="createPlanModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-lg modal-dialog-centered">
+                <div class="modal-content rounded-4 border-0 shadow">
+                    <div class="modal-header bg-white border-bottom py-3 px-4">
+                        <h5 class="modal-title fw-bold text-dark fs-6" id="createPlanModalLabel">
+                            <i class="bi bi-box-seam text-primary me-2"></i>إضافة باقة اشتراك جديدة (SaaS Plan)
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <form method="POST" action="{% url 'settings_subscription_plan_add' %}">
+                        {% csrf_token %}
+                        <div class="modal-body p-4">
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold text-secondary">اسم الباقة (عربي)</label>
+                                    {{ subscription_plan_form.name_ar }}
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold text-secondary">اسم الباقة (إنجليزي)</label>
+                                    {{ subscription_plan_form.name }}
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold text-secondary">كود الباقة (فريد)</label>
+                                    {{ subscription_plan_form.code }}
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold text-secondary">السعر الشهري (ج.م)</label>
+                                    {{ subscription_plan_form.price }}
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold text-secondary">كوتا التوكنز الشهرية</label>
+                                    {{ subscription_plan_form.ai_monthly_token_quota }}
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold text-secondary">أقصى عدد مستخدمين (0=غير محدود)</label>
+                                    {{ subscription_plan_form.max_users }}
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold text-secondary">أقصى عدد مشاريع (0=غير محدود)</label>
+                                    {{ subscription_plan_form.max_projects }}
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold text-secondary">أقصى عملاء شهرياً (0=غير محدود)</label>
+                                    {{ subscription_plan_form.max_leads_monthly }}
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label small fw-bold text-secondary">وصف الباقة ومميزاتها</label>
+                                    {{ subscription_plan_form.description }}
+                                </div>
+                                <div class="col-12">
+                                    <div class="d-flex align-items-center gap-4 p-3 bg-light rounded-3 border">
+                                        <div class="form-check">
+                                            {{ subscription_plan_form.has_whatsapp }}
+                                            <label class="form-check-label small fw-bold">رسائل الواتساب</label>
+                                        </div>
+                                        <div class="form-check">
+                                            {{ subscription_plan_form.has_meta_leads }}
+                                            <label class="form-check-label small fw-bold">ربط إعلانات ميتا</label>
+                                        </div>
+                                        <div class="form-check">
+                                            {{ subscription_plan_form.has_ai_assistant }}
+                                            <label class="form-check-label small fw-bold">المساعد الذكي</label>
+                                        </div>
+                                        <div class="form-check">
+                                            {{ subscription_plan_form.is_active }}
+                                            <label class="form-check-label small fw-bold">باقة نشطة</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer bg-light border-top py-3 px-4 d-flex align-items-center justify-content-between">
+                            <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">إلغاء</button>
+                            <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold shadow-sm">
+                                <i class="bi bi-plus-lg me-1"></i>إضافة الباقة
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- 10. Celery & Automation Governance Tab -->
+        <div class="tab-pane fade" id="tab-automation">
+            <div class="card border-0 shadow-sm rounded-4 mb-4">
+                <div class="card-header bg-white py-3 px-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+                    <div class="d-flex align-items-center gap-3">
+                        <span class="p-2 rounded-3 bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center" style="width:44px;height:44px;">
+                            <i class="bi bi-cpu-fill fs-4"></i>
+                        </span>
+                        <div>
+                            <h5 class="mb-0 fw-bold text-dark fs-6">لوحة حوكمة المهام الخلفية والأتمتة المجدولة (Celery & Celery Beat)</h5>
+                            <small class="text-muted">التحكم في تشغيل وتوقيت وسياسات كل مهمة دورية وخلفية في النظام مع إمكانية التشغيل التجريبي الفوري</small>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill fw-bold">
+                            <i class="bi bi-broadcast me-1"></i>Celery Beat Active
+                        </span>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-pill fw-bold">
+                            <i class="bi bi-database-check me-1"></i>Database Scheduler
+                        </span>
+                    </div>
+                </div>
+
+                <form method="post" action="{% url 'settings_automation_save' %}">
+                    {% csrf_token %}
+                    <div class="card-body p-4">
+                        <!-- Top Summary Cards -->
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-3">
+                                <div class="p-3 bg-light rounded-4 border text-center h-100">
+                                    <div class="text-muted small fw-bold mb-1"><i class="bi bi-list-task me-1 text-primary"></i>إجمالي المهام المجدولة</div>
+                                    <div class="fs-4 fw-bold text-dark">{{ periodic_tasks|length }} مهام</div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="p-3 bg-light rounded-4 border text-center h-100">
+                                    <div class="text-muted small fw-bold mb-1"><i class="bi bi-lightning-charge me-1 text-warning"></i>وسيط المهام (Broker)</div>
+                                    <div class="fs-6 fw-bold text-success"><i class="bi bi-check-circle-fill me-1"></i>Redis Engine</div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="p-3 bg-light rounded-4 border text-center h-100">
+                                    <div class="text-muted small fw-bold mb-1"><i class="bi bi-clock-history me-1 text-info"></i>المنطقة الزمنية للتنفيذ</div>
+                                    <div class="fs-6 fw-bold text-dark">{{ sys_settings.company_name|default:'Africa/Cairo' }}</div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="p-3 bg-light rounded-4 border text-center h-100">
+                                    <div class="text-muted small fw-bold mb-1"><i class="bi bi-shield-check me-1 text-success"></i>وضع الأمان والتراجع</div>
+                                    <div class="fs-6 fw-bold text-primary">Auto-Retry & Logs</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Section 1: Policies & Switches Grid -->
+                        <div class="row g-4 mb-4">
+                            <!-- Group A: Activities & Visits -->
+                            <div class="col-lg-6">
+                                <div class="p-3 bg-light rounded-4 border h-100">
+                                    <div class="settings-section-title">
+                                        <i class="bi bi-calendar-event text-primary"></i>
+                                        <span>1. أتمتة مواعيد الزيارات والأنشطة</span>
+                                    </div>
+                                    
+                                    <div class="form-check form-switch mb-3 p-2 bg-white rounded-3 border">
+                                        {{ automation_form.auto_activity_reminder_client_enabled }}
+                                        <label class="form-check-label fw-bold text-dark ms-2" for="{{ automation_form.auto_activity_reminder_client_enabled.id_for_label }}">
+                                            إرسال رسالة تذكير تلقائية للعميل بالزيارة (WhatsApp/SMS)
+                                        </label>
+                                        <small class="text-muted d-block mt-1 ps-4" style="font-size:0.78rem;">
+                                            إذا تم تعطيلها، لن يتم إرسال أي رسالة للعميل نهائياً، وتقتصر التنبيهات على الموظف أو الإرسال اليدوي.
+                                        </small>
+                                    </div>
+
+                                    <div class="form-check form-switch mb-3 p-2 bg-white rounded-3 border">
+                                        {{ automation_form.auto_activity_reminder_agent_enabled }}
+                                        <label class="form-check-label fw-bold text-dark ms-2" for="{{ automation_form.auto_activity_reminder_agent_enabled.id_for_label }}">
+                                            تنبيه مسؤول المبيعات داخلياً بميعاد الموعد القادم
+                                        </label>
+                                    </div>
+
+                                    <div class="mb-2">
+                                        <label class="form-label small fw-bold text-secondary mb-1">
+                                            وقت التذكير المسبق بالموعد (بالدقائق)
+                                        </label>
+                                        {{ automation_form.activity_reminder_minutes_before }}
+                                        <small class="text-muted d-block mt-1" style="font-size:0.75rem;">مثال: 30 دقيقة قبل الموعد.</small>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Group B: Installments & Payments -->
+                            <div class="col-lg-6">
+                                <div class="p-3 bg-light rounded-4 border h-100">
+                                    <div class="settings-section-title">
+                                        <i class="bi bi-cash-coin text-success"></i>
+                                        <span>2. أتمتة الأقساط والتحصيل والمدفوعات</span>
+                                    </div>
+
+                                    <div class="form-check form-switch mb-3 p-2 bg-white rounded-3 border">
+                                        {{ automation_form.auto_installment_reminder_client_enabled }}
+                                        <label class="form-check-label fw-bold text-dark ms-2" for="{{ automation_form.auto_installment_reminder_client_enabled.id_for_label }}">
+                                            إرسال تذكير تلقائي للعميل بقرب موعد استحقاق القسط
+                                        </label>
+                                        <small class="text-muted d-block mt-1 ps-4" style="font-size:0.78rem;">
+                                            يرسل رسالة واتساب للعميل بالمبلغ ورقم العقد وتاريخ الاستحقاق.
+                                        </small>
+                                    </div>
+
+                                    <div class="row g-2 mb-3">
+                                        <div class="col-6">
+                                            <label class="form-label small fw-bold text-secondary mb-1">
+                                                إرسال التذكير قبل موعده بـ (أيام)
+                                            </label>
+                                            {{ automation_form.installment_reminder_days_before }}
+                                        </div>
+                                        <div class="col-6">
+                                            <div class="form-check form-switch mt-4 p-2 bg-white rounded-3 border">
+                                                {{ automation_form.auto_overdue_installment_enabled }}
+                                                <label class="form-check-label fw-bold text-dark ms-2" for="{{ automation_form.auto_overdue_installment_enabled.id_for_label }}">
+                                                    تحويل المتأخرات آلياً
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <small class="text-muted d-block" style="font-size:0.75rem;">
+                                        تحويل الأقساط المستحقة الفائتة إلى حالة متأخرة (Overdue) عند منتصف الليل وتنبيه الإدارة المالية.
+                                    </small>
+                                </div>
+                            </div>
+
+                            <!-- Group C: Cheques & Stale Leads -->
+                            <div class="col-lg-6">
+                                <div class="p-3 bg-light rounded-4 border h-100">
+                                    <div class="settings-section-title">
+                                        <i class="bi bi-file-earmark-text text-warning"></i>
+                                        <span>3. أتمتة الشيكات والعملاء الراكدين</span>
+                                    </div>
+
+                                    <div class="form-check form-switch mb-3 p-2 bg-white rounded-3 border">
+                                        {{ automation_form.auto_cheque_maturity_alert_enabled }}
+                                        <label class="form-check-label fw-bold text-dark ms-2" for="{{ automation_form.auto_cheque_maturity_alert_enabled.id_for_label }}">
+                                            تنبيه الخزينة والمحاسبين بالشيكات المقتربة من موعد الصرف
+                                        </label>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-bold text-secondary mb-1">
+                                            تنبيه الشيكات قبل تاريخ استحقاقها بـ (أيام)
+                                        </label>
+                                        {{ automation_form.cheque_alert_days_before }}
+                                    </div>
+
+                                    <div class="form-check form-switch mb-2 p-2 bg-white rounded-3 border">
+                                        {{ automation_form.auto_stale_lead_alert_enabled }}
+                                        <label class="form-check-label fw-bold text-dark ms-2" for="{{ automation_form.auto_stale_lead_alert_enabled.id_for_label }}">
+                                            فحص وتنبيه العملاء الراكدين (Stale Leads)
+                                        </label>
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label small fw-bold text-secondary mb-1">
+                                            مهلة اعتبار العميل مهملاً (أيام)
+                                        </label>
+                                        {{ automation_form.stale_lead_days }}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Group D: Matching & Maintenance -->
+                            <div class="col-lg-6">
+                                <div class="p-3 bg-light rounded-4 border h-100">
+                                    <div class="settings-section-title">
+                                        <i class="bi bi-gear-wide-connected text-info"></i>
+                                        <span>4. مطابقة المخزون وصيانة النظام</span>
+                                    </div>
+
+                                    <div class="form-check form-switch mb-3 p-2 bg-white rounded-3 border">
+                                        {{ automation_form.auto_match_client_requests_enabled }}
+                                        <label class="form-check-label fw-bold text-dark ms-2" for="{{ automation_form.auto_match_client_requests_enabled.id_for_label }}">
+                                            مطابقة طلبات العملاء المعلقة مع الوحدات المتاحة تلقائياً
+                                        </label>
+                                        <small class="text-muted d-block mt-1 ps-4" style="font-size:0.78rem;">
+                                            يرسل إشعاراً فورياً للبائع عند توفر وحدة جديدة مطابقة لطلب عميله.
+                                        </small>
+                                    </div>
+
+                                    <div class="form-check form-switch mb-3 p-2 bg-white rounded-3 border">
+                                        {{ automation_form.auto_notification_cleanup_enabled }}
+                                        <label class="form-check-label fw-bold text-dark ms-2" for="{{ automation_form.auto_notification_cleanup_enabled.id_for_label }}">
+                                            تنظيف وأرشفة الإشعارات المقروءة القديمة أسبوعياً
+                                        </label>
+                                    </div>
+
+                                    <div class="mb-2">
+                                        <label class="form-label small fw-bold text-secondary mb-1">
+                                            حذف الإشعارات المقروءة الأقدم من (أيام)
+                                        </label>
+                                        {{ automation_form.notification_cleanup_days }}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Save Bar for settings -->
+                        <div class="d-flex align-items-center justify-content-between p-3 bg-light rounded-4 border mb-4">
+                            <span class="text-muted small"><i class="bi bi-info-circle me-1"></i>يتم تحديث جداول المهام في قاعدة بيانات Celery Beat فور حفظ الإعدادات.</span>
+                            <button type="submit" class="btn btn-primary rounded-pill px-5 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-2">
+                                <i class="bi bi-check2-circle fs-5"></i>
+                                <span>حفظ وتحديث إعدادات الأتمتة وجداول المهام</span>
+                            </button>
+                        </div>
+
+                        <!-- Section 2: Live Periodic Tasks Table & Instant Trigger -->
+                        <div class="border rounded-4 overflow-hidden shadow-2xs">
+                            <div class="bg-light p-3 border-bottom d-flex align-items-center justify-content-between">
+                                <div class="fw-bold text-dark">
+                                    <i class="bi bi-table me-2 text-primary"></i>سجل وجداول المهام المجدولة المسجلة في Celery Beat
+                                </div>
+                                <span class="badge bg-secondary rounded-pill px-3">{{ periodic_tasks|length }} مهام</span>
+                            </div>
+
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0 plan-table">
+                                    <thead>
+                                        <tr>
+                                            <th>اسم المهمة والغرض</th>
+                                            <th>الجدول الزمني / التكرار</th>
+                                            <th>الحالة الحالية</th>
+                                            <th>آخر تشغيل</th>
+                                            <th>مرات التشغيل</th>
+                                            <th class="text-center">إجراء فوري</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for t in periodic_tasks %}
+                                        <tr>
+                                            <td>
+                                                <div class="fw-bold text-dark">{{ t.title }}</div>
+                                                <small class="text-muted font-monospace" style="font-size:0.75rem;">{{ t.task_path }}</small>
+                                                <div class="text-secondary small">{{ t.description }}</div>
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-light text-dark border px-2 py-1">
+                                                    <i class="bi bi-clock me-1 text-primary"></i>{{ t.schedule_display }}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                {% if t.enabled %}
+                                                <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 rounded-pill">
+                                                    <i class="bi bi-check-circle-fill me-1"></i>مفعلة
+                                                </span>
+                                                {% else %}
+                                                <span class="badge bg-secondary-subtle text-secondary border px-2 py-1 rounded-pill">
+                                                    <i class="bi bi-pause-circle me-1"></i>معطلة
+                                                </span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                {% if t.last_run_at %}
+                                                <span class="small text-muted">{{ t.last_run_at|date:"Y/m/d H:i" }}</span>
+                                                {% else %}
+                                                <span class="small text-muted">لم تُشغل بعد</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-light text-secondary border">{{ t.total_run_count }}</span>
+                                            </td>
+                                            <td class="text-center">
+                                                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold btn-trigger-task"
+                                                        data-task-key="{{ t.key }}"
+                                                        data-task-name="{{ t.title }}">
+                                                    <i class="bi bi-play-circle me-1"></i>تشغيل تجريبي الآن
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
                     </div>
                 </form>
             </div>
@@ -1029,6 +1805,43 @@ document.addEventListener('DOMContentLoaded', function () {
             collapseHintText.textContent = 'تعديل الإعدادات العامة';
         });
     }
+
+    // 4. Instant Celery Task Trigger via AJAX
+    const triggerButtons = document.querySelectorAll('.btn-trigger-task');
+    triggerButtons.forEach(btn => {
+        btn.addEventListener('click', function () {
+            const taskKey = this.getAttribute('data-task-key');
+            const taskName = this.getAttribute('data-task-name');
+            const originalHtml = this.innerHTML;
+
+            this.disabled = true;
+            this.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status"></span> جاري التشغيل...`;
+
+            fetch(`/settings/automation/trigger/${taskKey}/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}',
+                    'Content-Type': 'application/json',
+                }
+            })
+            .then(res => res.json())
+            .then(data => {
+                this.disabled = false;
+                this.innerHTML = originalHtml;
+                if (data.status === 'success') {
+                    let details = JSON.stringify(data.result);
+                    alert(`✅ تم تشغيل المهمة بنجاح:\n${taskName}\n\nالنتيجة:\n${details}`);
+                } else {
+                    alert(`❌ حدث خطأ:\n${data.message}`);
+                }
+            })
+            .catch(err => {
+                this.disabled = false;
+                this.innerHTML = originalHtml;
+                alert(`❌ تعذر الاتصال بالسيرفر: ${err}`);
+            });
+        });
+    });
 });
 </script>
 {% endblock %}

@@ -13,7 +13,7 @@ from .models import (
 )
 from .forms import (
     ProjectForm, UnitForm, ProjectLaunchForm, ProjectMilestoneForm,
-    MilestoneProgressUpdateForm
+    MilestoneProgressUpdateForm, ProjectPaymentPlanForm
 )
 from apps.accounts.permissions import has_role
 
@@ -275,7 +275,7 @@ def project_detail_view(request, pk):
 
     # Payment Plans for this project
     from apps.payments.models import PaymentPlanTemplate
-    payment_plans = PaymentPlanTemplate.objects.filter(project=project, is_active=True)
+    payment_plans = PaymentPlanTemplate.objects.filter(project=project).order_by('-is_active', 'name_ar')
 
     # Active Leads for reservation modal
     from apps.leads.models import Lead
@@ -287,13 +287,15 @@ def project_detail_view(request, pk):
 
     from .forms import (
         QuickReservationForm, UnitResaleForm,
-        ProjectLaunchForm, ProjectMilestoneForm, MilestoneProgressUpdateForm
+        ProjectLaunchForm, ProjectMilestoneForm, MilestoneProgressUpdateForm,
+        ProjectPaymentPlanForm
     )
     quick_reservation_form = QuickReservationForm()
     resale_form = UnitResaleForm()
     launch_form = ProjectLaunchForm()
     milestone_form = ProjectMilestoneForm()
     milestone_update_form = MilestoneProgressUpdateForm()
+    payment_plan_form = ProjectPaymentPlanForm()
 
     context = {
         'project': project,
@@ -307,6 +309,7 @@ def project_detail_view(request, pk):
         'status_filter': status_filter,
         'launch_filter': launch_filter,
         'payment_plans': payment_plans,
+        'payment_plan_form': payment_plan_form,
         'active_leads': active_leads,
         'quick_reservation_form': quick_reservation_form,
         'resale_form': resale_form,
@@ -1211,4 +1214,49 @@ def project_milestone_progress_update_view(request, pk):
             messages.error(request, '⚠️ يرجى إدخال البيانات بصورة صحيحة.')
 
     return redirect(f'/projects/{milestone.project.pk}/#tab-milestones')
+
+
+# ─── Project Payment Plans Views ─────────────────────────────────────────
+
+@login_required
+def project_payment_plan_create_view(request, project_pk):
+    """Add a new payment plan template to a project directly from the project detail page modal."""
+    project = get_object_or_404(Project, pk=project_pk)
+    if not has_role(request.user, 'admin', 'sales_manager', 'general_manager') and not request.user.is_superuser:
+        messages.error(request, 'ليس لديك صلاحية لإضافة خطط سداد للمشروع.')
+        return redirect('project_detail', pk=project_pk)
+
+    if request.method == 'POST':
+        form = ProjectPaymentPlanForm(request.POST)
+        if form.is_valid():
+            plan = form.save(commit=False)
+            plan.project = project
+            if not plan.name:
+                plan.name = plan.name_ar
+            plan.save()
+            messages.success(request, f'✅ تم إضافة خطة السداد "{plan.name_ar}" للمشروع بنجاح.')
+        else:
+            errors = ' - '.join([f'{f}: {e[0]}' for f, e in form.errors.items()])
+            messages.error(request, f'⚠️ تعذر حفظ خطة السداد: {errors}')
+
+    return redirect(f'/projects/{project_pk}/#tab-payment-plans')
+
+
+@login_required
+def project_payment_plan_delete_view(request, pk):
+    """Delete a payment plan template from a project."""
+    from apps.payments.models import PaymentPlanTemplate
+    plan = get_object_or_404(PaymentPlanTemplate, pk=pk)
+    project_id = plan.project.pk
+    if not has_role(request.user, 'admin', 'sales_manager', 'general_manager') and not request.user.is_superuser:
+        messages.error(request, 'ليس لديك صلاحية لحذف خطة السداد.')
+        return redirect('project_detail', pk=project_id)
+
+    if request.method == 'POST':
+        plan_name = plan.name_ar
+        plan.delete()
+        messages.success(request, f'✅ تم حذف خطة السداد "{plan_name}" بنجاح.')
+
+    return redirect(f'/projects/{project_id}/#tab-payment-plans')
+
 

@@ -1,17 +1,23 @@
 """
-Accounts Views - Template-based views for web interface.
+Accounts Views - Template-based views for web interface and permissions management.
 """
+import json
+from datetime import timedelta
 from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth import login, logout
+from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.contrib import messages
-from django.db.models import Count, Q
+from django.db.models import Count, Q, Sum
 from django.utils import timezone
+from django.http import JsonResponse
 
-from .forms import LoginForm, UserCreateForm, UserUpdateForm
+from .forms import (
+    LoginForm, UserCreateForm, UserUpdateForm, RoleForm,
+    UserProfileSelfUpdateForm, UserPasswordChangeCustomForm
+)
 from .models import Role, UserProfile
-from .permissions import has_role
+from .permissions import has_role, MODULES_REGISTRY, ROLE_PRESETS
 
 
 def login_view(request):
@@ -45,10 +51,7 @@ def logout_view(request):
 @login_required
 def dashboard_view(request):
     """Main dashboard with comprehensive financial, sales, pipeline, and inventory intelligence."""
-    import json
-    from datetime import timedelta
-    from django.db.models import Sum, Count, Q, Avg
-    from django.db.models.functions import TruncWeek, TruncMonth
+    from django.db.models.functions import TruncWeek
 
     user = request.user
     profile = user.profile
@@ -62,7 +65,7 @@ def dashboard_view(request):
     from apps.payments.models import Invoice
     from apps.client_requests.models import ClientRequest
 
-    is_manager = profile.is_admin or profile.is_manager
+    is_manager = profile.is_manager
 
     # ── Timeframe Filter ──
     period = request.GET.get('period', 'all')
@@ -76,11 +79,18 @@ def dashboard_view(request):
     elif period == 'year':
         start_dt = now.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
 
-    # ── Base QuerySets scoped by Role ──
-    lead_base = Lead.objects.filter(is_active=True) if is_manager else Lead.objects.filter(is_active=True).filter(Q(assigned_to=user) | Q(created_by=user))
-    inv_base = Invoice.objects.filter(status__in=['active', 'completed']) if is_manager else Invoice.objects.filter(status__in=['active', 'completed']).filter(Q(lead__assigned_to=user) | Q(lead__created_by=user) | Q(created_by=user))
-    req_base = ClientRequest.objects.all() if is_manager else ClientRequest.objects.filter(Q(lead__assigned_to=user) | Q(lead__created_by=user) | Q(created_by=user))
-    act_base = Activity.objects.all() if is_manager else Activity.objects.filter(Q(assigned_to=user) | Q(created_by=user) | Q(lead__assigned_to=user) | Q(lead__created_by=user))
+    # ── Base QuerySets scoped by Role & Scope ──
+    leads_scope = profile.get_scope('leads')
+    if is_manager or leads_scope == 'all':
+        lead_base = Lead.objects.filter(is_active=True)
+        inv_base = Invoice.objects.filter(status__in=['active', 'completed'])
+        req_base = ClientRequest.objects.all()
+        act_base = Activity.objects.all()
+    else:
+        lead_base = Lead.objects.filter(is_active=True).filter(Q(assigned_to=user) | Q(created_by=user))
+        inv_base = Invoice.objects.filter(status__in=['active', 'completed']).filter(Q(lead__assigned_to=user) | Q(lead__created_by=user) | Q(created_by=user))
+        req_base = ClientRequest.objects.filter(Q(lead__assigned_to=user) | Q(lead__created_by=user) | Q(created_by=user))
+        act_base = Activity.objects.filter(Q(assigned_to=user) | Q(created_by=user) | Q(lead__assigned_to=user) | Q(lead__created_by=user))
 
     # ── Filter by Period if selected ──
     inv_period = inv_base.filter(created_at__gte=start_dt) if start_dt else inv_base
@@ -136,10 +146,6 @@ def dashboard_view(request):
 
     overdue_count = act_base.filter(
         is_completed=False, scheduled_at__lt=now
-    ).count()
-
-    today_completed_count = act_base.filter(
-        is_completed=True, completed_at__date=today
     ).count()
 
     # ── Sales Leaderboard (for managers) ──
@@ -239,18 +245,21 @@ def dashboard_view(request):
     return render(request, 'accounts/dashboard.html', context)
 
 
+# ══════════════════════════════════════════════════════════════════
+# USER MANAGEMENT VIEWS
+# ══════════════════════════════════════════════════════════════════
+
 @login_required
 def user_list_view(request):
-    """List all users (Admin only)."""
-    if not has_role(request.user, 'admin'):
-        messages.error(request, 'ليس لديك صلاحية الوصول.')
+    """List all users (Admin/Manage Users only)."""
+    if not (request.user.profile.is_admin or request.user.profile.has_perm('settings', 'manage_users')):
+        messages.error(request, 'ليس لديك صلاحية الوصول لإدارة المستخدمين.')
         return redirect('dashboard')
 
     users = UserProfile.objects.select_related(
         'user', 'role', 'manager__user'
     ).order_by('-created_at')
 
-    # Search
     search = request.GET.get('search', '')
     if search:
         users = users.filter(
@@ -260,7 +269,6 @@ def user_list_view(request):
             Q(phone__icontains=search)
         )
 
-    # Filter by role
     role_filter = request.GET.get('role', '')
     if role_filter:
         users = users.filter(role_id=role_filter)
@@ -287,9 +295,9 @@ def user_list_view(request):
 
 @login_required
 def user_create_view(request):
-    """Create new user (Admin only)."""
-    if not has_role(request.user, 'admin'):
-        messages.error(request, 'ليس لديك صلاحية الوصول.')
+    """Create new user."""
+    if not (request.user.profile.is_admin or request.user.profile.has_perm('settings', 'manage_users')):
+        messages.error(request, 'ليس لديك صلاحية لإضافة مستخدمين.')
         return redirect('dashboard')
 
     if request.method == 'POST':
@@ -320,9 +328,9 @@ def user_create_view(request):
 
 @login_required
 def user_update_view(request, pk):
-    """Update existing user (Admin only)."""
-    if not has_role(request.user, 'admin'):
-        messages.error(request, 'ليس لديك صلاحية الوصول.')
+    """Update existing user."""
+    if not (request.user.profile.is_admin or request.user.profile.has_perm('settings', 'manage_users')):
+        messages.error(request, 'ليس لديك صلاحية لتعديل المستخدمين.')
         return redirect('dashboard')
 
     profile = get_object_or_404(UserProfile.objects.select_related('user', 'role'), pk=pk)
@@ -354,3 +362,225 @@ def user_update_view(request, pk):
         'is_create': False,
         'profile': profile,
     })
+
+
+# ══════════════════════════════════════════════════════════════════
+# ROLE & PERMISSIONS MANAGEMENT (NEW)
+# ══════════════════════════════════════════════════════════════════
+
+def _parse_permissions_from_post(post_data):
+    """Helper to convert permission matrix checkboxes from POST into structured JSON."""
+    is_full_access = post_data.get('full_access') in ['on', 'true', '1']
+    if is_full_access:
+        return {'full_access': True, 'modules': {}}
+
+    modules_cfg = {}
+    for module in MODULES_REGISTRY:
+        mod_id = module['id']
+        is_mod_enabled = post_data.get(f'module_{mod_id}_enabled') in ['on', 'true', '1']
+        scope = post_data.get(f'module_{mod_id}_scope', 'assigned_only')
+
+        mod_dict = {
+            'enabled': is_mod_enabled,
+            'scope': scope,
+        }
+
+        for action in module['actions']:
+            act_id = action['id']
+            is_act_granted = post_data.get(f'perm_{mod_id}_{act_id}') in ['on', 'true', '1']
+            mod_dict[act_id] = is_act_granted and is_mod_enabled
+
+        modules_cfg[mod_id] = mod_dict
+
+    return {
+        'full_access': False,
+        'modules': modules_cfg,
+    }
+
+
+@login_required
+def role_list_view(request):
+    """List all user roles with active user counts and enabled modules."""
+    if not (request.user.profile.is_admin or request.user.profile.has_perm('settings', 'manage_roles')):
+        messages.error(request, 'ليس لديك صلاحية الوصول لإدارة الأدوار والصلاحيات.')
+        return redirect('dashboard')
+
+    roles = Role.objects.annotate(users_count=Count('users')).order_by('name')
+
+    context = {
+        'roles': roles,
+        'total_roles': roles.count(),
+        'active_roles': roles.filter(is_active=True).count(),
+        'modules_registry': MODULES_REGISTRY,
+        'role_presets': ROLE_PRESETS,
+    }
+    return render(request, 'accounts/role_list.html', context)
+
+
+@login_required
+def role_create_view(request):
+    """Create a new role with dynamic permissions matrix."""
+    if not (request.user.profile.is_admin or request.user.profile.has_perm('settings', 'manage_roles')):
+        messages.error(request, 'ليس لديك صلاحية لإنشاء أدوار جديدة.')
+        return redirect('dashboard')
+
+    if request.method == 'POST':
+        form = RoleForm(request.POST)
+        if form.is_valid():
+            role = form.save(commit=False)
+            role.permissions = _parse_permissions_from_post(request.POST)
+            role.save()
+
+            messages.success(request, f'تم إنشاء الدور "{role.name_ar}" وتعيين صلاحياته بنجاح.')
+            return redirect('role_list')
+    else:
+        form = RoleForm()
+
+    context = {
+        'form': form,
+        'title': 'إضافة دور وصلاحيات جديدة',
+        'is_create': True,
+        'modules_registry': MODULES_REGISTRY,
+        'role_presets_json': json.dumps(ROLE_PRESETS),
+        'role_permissions': {},
+    }
+    return render(request, 'accounts/role_form.html', context)
+
+
+@login_required
+def role_update_view(request, pk):
+    """Edit existing role and its permissions matrix."""
+    if not (request.user.profile.is_admin or request.user.profile.has_perm('settings', 'manage_roles')):
+        messages.error(request, 'ليس لديك صلاحية لتعديل هذا الدور.')
+        return redirect('dashboard')
+
+    role = get_object_or_404(Role, pk=pk)
+
+    if request.method == 'POST':
+        form = RoleForm(request.POST, instance=role)
+        if form.is_valid():
+            role = form.save(commit=False)
+            # Admin role always preserves full access
+            if role.name == 'admin':
+                role.permissions = {'full_access': True}
+            else:
+                role.permissions = _parse_permissions_from_post(request.POST)
+            role.save()
+
+            messages.success(request, f'تم تحديث صلاحيات دور "{role.name_ar}" بنجاح.')
+            return redirect('role_list')
+    else:
+        form = RoleForm(instance=role)
+
+    context = {
+        'form': form,
+        'role': role,
+        'title': f'تعديل صلاحيات: {role.name_ar}',
+        'is_create': False,
+        'modules_registry': MODULES_REGISTRY,
+        'role_presets_json': json.dumps(ROLE_PRESETS),
+        'role_permissions': role.permissions or {},
+    }
+    return render(request, 'accounts/role_form.html', context)
+
+
+@login_required
+def role_delete_view(request, pk):
+    """Deactivate or delete a role if no users are attached."""
+    if not (request.user.profile.is_admin or request.user.profile.has_perm('settings', 'manage_roles')):
+        messages.error(request, 'ليس لديك صلاحية لحذف الأدوار.')
+        return redirect('dashboard')
+
+    role = get_object_or_404(Role, pk=pk)
+    if role.name in ['admin', 'sales_manager', 'sales_agent']:
+        messages.error(request, 'لا يمكن حذف الأدوار الأساسية للنظام.')
+        return redirect('role_list')
+
+    assigned_users_count = role.users.count()
+    if assigned_users_count > 0:
+        messages.error(request, f'لا يمكن حذف الدور "{role.name_ar}" لأنه مرتبط بـ {assigned_users_count} مستخدم. يرجى نقلهم لدور آخر أولاً.')
+        return redirect('role_list')
+
+    if request.method == 'POST':
+        role_name = role.name_ar
+        role.delete()
+        messages.success(request, f'تم حذف الدور "{role_name}" بنجاح.')
+        return redirect('role_list')
+
+    return render(request, 'accounts/role_confirm_delete.html', {'role': role})
+
+
+# ─── Self Profile View (ACC-01 & ACC-02) ──────────────────────────────────────
+
+@login_required
+def profile_view(request):
+    """
+    عرض وتعديل الملف الشخصي للمستخدم وتغيير كلمة المرور واستعراض الصلاحيات والأداء.
+    """
+    user = request.user
+    profile = getattr(user, 'profile', None)
+    active_tab = request.POST.get('active_tab', 'profile_info') if request.method == 'POST' else 'profile_info'
+
+    if request.method == 'POST':
+        action = request.POST.get('action', 'update_profile')
+
+        if action == 'update_profile':
+            profile_form = UserProfileSelfUpdateForm(request.POST, request.FILES, instance=user, profile=profile)
+            password_form = UserPasswordChangeCustomForm(user=user)
+            if profile_form.is_valid():
+                profile_form.save()
+                messages.success(request, 'تم حفظ وتحديث بياناتك الشخصية بنجاح.')
+                return redirect('profile')
+            else:
+                messages.error(request, 'يرجى تصحيح الأخطاء الموضحة في بيانات الملف الشخصي.')
+                active_tab = 'profile_info'
+
+        elif action == 'change_password':
+            profile_form = UserProfileSelfUpdateForm(instance=user, profile=profile)
+            password_form = UserPasswordChangeCustomForm(user=user, data=request.POST)
+            if password_form.is_valid():
+                password_form.save()
+                update_session_auth_hash(request, user)
+                messages.success(request, 'تم تغيير كلمة المرور بنجاح والحفاظ على أمان جلستك.')
+                return redirect('profile')
+            else:
+                messages.error(request, 'تعذر تغيير كلمة المرور. يرجى مراجعة وتصحيح الحقول الموضحة.')
+                active_tab = 'security'
+        else:
+            profile_form = UserProfileSelfUpdateForm(instance=user, profile=profile)
+            password_form = UserPasswordChangeCustomForm(user=user)
+    else:
+        profile_form = UserProfileSelfUpdateForm(instance=user, profile=profile)
+        password_form = UserPasswordChangeCustomForm(user=user)
+
+    # ── User Performance & Activity KPIs ──
+    from apps.leads.models import Lead
+    from apps.activities.models import Activity
+    from apps.payments.models import Invoice
+
+    assigned_leads_count = Lead.objects.filter(assigned_to=user, is_active=True).count()
+    completed_activities_count = Activity.objects.filter(assigned_to=user, is_completed=True).count()
+    closed_invoices_count = Invoice.objects.filter(lead__assigned_to=user, status__in=['active', 'completed']).count()
+    total_sales_volume = Invoice.objects.filter(
+        lead__assigned_to=user, status__in=['active', 'completed']
+    ).aggregate(s=Sum('total_amount'))['s'] or 0
+
+    recent_activities = Activity.objects.filter(
+        Q(assigned_to=user) | Q(created_by=user)
+    ).select_related('lead').order_by('-created_at')[:8]
+
+    context = {
+        'profile_form': profile_form,
+        'password_form': password_form,
+        'active_tab': active_tab,
+        'profile': profile,
+        'assigned_leads_count': assigned_leads_count,
+        'completed_activities_count': completed_activities_count,
+        'closed_invoices_count': closed_invoices_count,
+        'total_sales_volume': total_sales_volume,
+        'recent_activities': recent_activities,
+        'modules_registry': MODULES_REGISTRY,
+        'title': 'الملف الشخصي والحساب',
+    }
+    return render(request, 'accounts/profile.html', context)
+

@@ -283,6 +283,17 @@ class Invoice(models.Model):
                                           verbose_name='مبلغ الفائدة')
     penalty_total = models.DecimalField(max_digits=14, decimal_places=0, default=0,
                                         verbose_name='إجمالي الغرامات')
+    # ─── بيانات أطراف التعاقد القانونية الرسمية (Legal Parties Info) ───
+    buyer_legal_name = models.CharField(max_length=255, blank=True, verbose_name='الاسم الرسمي للمشتري (كما بالبطاقة/الجواز)')
+    buyer_national_id = models.CharField(max_length=50, blank=True, verbose_name='رقم الهوية / الرقم القومي / جواز السفر للمشتري')
+    buyer_nationality = models.CharField(max_length=100, blank=True, default='مصري', verbose_name='جنسية المشتري')
+    buyer_address = models.CharField(max_length=300, blank=True, verbose_name='محل إقامة المشتري المختار بالعقد')
+    buyer_phone = models.CharField(max_length=50, blank=True, verbose_name='هاتف المشتري المعتمد بالعقد')
+
+    seller_legal_name = models.CharField(max_length=255, blank=True, verbose_name='اسم الطرف الأول (البائع)')
+    seller_representative = models.CharField(max_length=200, blank=True, verbose_name='الممثل القانوني للطرف الأول')
+    seller_representative_title = models.CharField(max_length=100, blank=True, verbose_name='صفة الممثل القانوني')
+
     notes = models.TextField(blank=True, verbose_name='ملاحظات')
     created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True,
                                     related_name='created_invoices',
@@ -543,3 +554,179 @@ class InvoiceLog(models.Model):
 
     def __str__(self):
         return f'[{self.get_action_display()}] {self.invoice.invoice_number}'
+
+
+# ─── Official Legal Contracts & Custom Templates Engine (PAY-01) ─────────────
+
+class ContractTemplate(models.Model):
+    """قوالب عقود البيع والمستندات القانونية القابلة للتخصيص الكامل"""
+    TEMPLATE_TYPES = [
+        ('sales_preliminary', 'عقد بيع ابتدائي (سكني / فيلات)'),
+        ('sales_commercial', 'عقد بيع تجاري وإداري'),
+        ('sales_final', 'عقد بيع نهائي وخالص الثمن'),
+        ('booking_form', 'استمارة حجز وتخصيص وحدة'),
+        ('lease', 'عقد إيجار وحدة عقارية'),
+        ('custom', 'قالب مخصص'),
+    ]
+
+    PAGE_SIZES = [
+        ('A4', 'A4 (210 × 297 mm)'),
+        ('Letter', 'Letter (216 × 279 mm)'),
+    ]
+
+    PAGE_ORIENTATIONS = [
+        ('portrait', 'عمودي (Portrait)'),
+        ('landscape', 'أفقي (Landscape)'),
+    ]
+
+    FONT_CHOICES = [
+        ('Cairo', 'Cairo (كايرو - عصري ومعتمد)'),
+        ('Amiri', 'Amiri (أميري - كلاسيكي رسمي)'),
+        ('Tahoma', 'Tahoma (تاهوما)'),
+        ('Traditional Arabic', 'Traditional Arabic (الخط العربي التقليدي)'),
+    ]
+
+    FONT_SIZES = [
+        ('12px', 'صغير (12px)'),
+        ('13px', 'متوسط قياسي (13px)'),
+        ('14px', 'كبير (14px)'),
+        ('15px', 'كبير جداً (15px)'),
+    ]
+
+    BORDER_STYLES = [
+        ('classic_double', 'إطار رسمي مزدوج (Classic Double Frame)'),
+        ('modern_single', 'إطار حديث رفيع (Modern Minimalist Frame)'),
+        ('islamic_ornament', 'إطار رسمي مزخرف (Ornate Frame)'),
+        ('none', 'بدون إطار (No Border)'),
+    ]
+
+    SIGNATURE_TYPES = [
+        ('standard_two_party', 'طرف أول (البائع) + طرف ثانٍ (المشتري)'),
+        ('with_witnesses', 'الأطراف + شاهد أول وشاهد ثانٍ'),
+        ('with_stamp_box', 'الأطراف + مربع مخصص لختم الشركة الرسمي'),
+    ]
+
+    name = models.CharField(max_length=200, verbose_name='اسم القالب')
+    template_type = models.CharField(max_length=50, choices=TEMPLATE_TYPES, default='sales_preliminary', verbose_name='نوع القالب')
+    project = models.ForeignKey('projects.Project', on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='contract_templates', verbose_name='المشروع المخصص (اتركه فارغاً لكل المشاريع)')
+    is_default = models.BooleanField(default=False, verbose_name='القالب الافتراضي للنظام')
+    is_active = models.BooleanField(default=True, verbose_name='نشط')
+
+    # ─── نصوص وهيكل الوثيقة ───
+    title = models.CharField(max_length=255, default='عقد بيع وحدة عقارية بالتقسيط', verbose_name='عنوان وثيقة العقد')
+    preamble = models.TextField(
+        blank=True,
+        default=(
+            "إنه في يوم {contract_date_day} الموافق {contract_date} م، تحرر هذا العقد بين كل من:\n\n"
+            "أولاً: {company_name}، سجل تجاري رقم ({company_cr})، بطاقة ضريبية رقم ({company_tax_card})، "
+            "ومقرها الرئيسي: {company_address}، ويمثلها قانوناً في التوقيع على هذا العقد السيد/ {company_representative} بصفته {company_representative_title}.\n"
+            "(ويُشار إليها في هذا العقد بـ 'الطرف الأول' أو 'البائع')\n\n"
+            "ثانياً: السيد / السيدة: {lead_name}، الجنسية: {lead_nationality}، بطاقة رقم قومي / جواز سفر رقم: ({lead_national_id})، "
+            "المقيم في: {lead_address}، هاتف: ({lead_phone}).\n"
+            "(ويُشار إليه في هذا العقد بـ 'الطرف الثاني' أو 'المشتري')\n\n"
+            "تمهيد:\n"
+            "لما كان الطرف الأول يمتلك ويطور المشروع العقاري المسمى ({project_name}) الكائن في ({project_location})، "
+            "ورغب الطرف الثاني في شراء الوحدة رقم ({unit_number})، وبعد أن أقر الطرفان بأهليتهما القانونية الكاملة للتعاقد والتصرف وخلوهما من كافة الموانع الشرعية والقانونية، فقد اتفقا على ما يلي:"
+        ),
+        verbose_name='تمهيد ومقدمة العقد وأطراف التعاقد'
+    )
+    closing_statement = models.TextField(
+        blank=True,
+        default='حرر هذا العقد من نسختين أصليتين، استلم كل طرف نسخة للعمل بموجبها والالتزام بما ورد فيها قانوناً، وتعتبر التوقيعات أدناه إقراراً بالرضا والموافقة النافذة.',
+        verbose_name='خاتمة العقد'
+    )
+    signature_section_type = models.CharField(max_length=50, choices=SIGNATURE_TYPES, default='standard_two_party', verbose_name='شكل قسم التوقيعات')
+
+    # ─── خصائص تصميم الورقة (Paper Layout & Visual Styling) ───
+    page_size = models.CharField(max_length=20, choices=PAGE_SIZES, default='A4', verbose_name='حجم الورق')
+    page_orientation = models.CharField(max_length=20, choices=PAGE_ORIENTATIONS, default='portrait', verbose_name='اتجاه الصفحة')
+    font_family = models.CharField(max_length=50, choices=FONT_CHOICES, default='Cairo', verbose_name='نوع الخط العربي')
+    font_size = models.CharField(max_length=10, choices=FONT_SIZES, default='13px', verbose_name='حجم الخط الأساسي')
+    primary_color = models.CharField(max_length=20, default='#1e3a8a', verbose_name='اللون الأساسي للإطار والعناوين')
+    secondary_color = models.CharField(max_length=20, default='#2563eb', verbose_name='اللون الثانوي')
+    border_style = models.CharField(max_length=50, choices=BORDER_STYLES, default='classic_double', verbose_name='نمط إطار الصفحة')
+    margin_top_mm = models.PositiveIntegerField(default=12, verbose_name='الهامش العلوي (مم)')
+    margin_bottom_mm = models.PositiveIntegerField(default=12, verbose_name='الهامش السفلي (مم)')
+    margin_left_mm = models.PositiveIntegerField(default=12, verbose_name='الهامش الأيسر (مم)')
+    margin_right_mm = models.PositiveIntegerField(default=12, verbose_name='الهامش الأيمن (مم)')
+
+    # ─── الترويسة والتذييل والعلامة المائية ───
+    show_header = models.BooleanField(default=True, verbose_name='إظهار رأس الصفحة (Header)')
+    header_logo = models.ImageField(upload_to='contracts/logos/', null=True, blank=True, verbose_name='شعار مخصص للترويسة')
+    header_text_right = models.CharField(max_length=200, blank=True, verbose_name='نص رأس الصفحة (يمين)')
+    header_text_left = models.CharField(max_length=200, blank=True, verbose_name='نص رأس الصفحة (يسار)')
+    show_footer = models.BooleanField(default=True, verbose_name='إظهار تذييل الصفحة (Footer)')
+    footer_text = models.TextField(blank=True, verbose_name='نص تذييل الصفحة')
+    show_page_number = models.BooleanField(default=True, verbose_name='إظهار ترقيم الصفحات')
+    watermark_text = models.CharField(max_length=100, blank=True, default='', verbose_name='نص العلامة المائية الشفافة')
+    watermark_opacity = models.PositiveIntegerField(default=15, verbose_name='شفافية العلامة المائية (%)')
+
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, verbose_name='تم الإنشاء بواسطة')
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='تاريخ الإنشاء')
+    updated_at = models.DateTimeField(auto_now=True, verbose_name='تاريخ التحديث')
+
+    class Meta:
+        verbose_name = 'قالب عقد قانوني'
+        verbose_name_plural = 'قوالب العقود القانونية'
+        ordering = ['-is_default', 'name']
+
+    def __str__(self):
+        return f'{self.name} ({self.get_template_type_display()})'
+
+    def save(self, *args, **kwargs):
+        if self.is_default:
+            ContractTemplate.objects.filter(is_default=True).exclude(pk=self.pk).update(is_default=False)
+        super().save(*args, **kwargs)
+
+
+class ContractClause(models.Model):
+    """بنود العقد الديناميكية المرتبطة بالقالب"""
+    template = models.ForeignKey(ContractTemplate, on_delete=models.CASCADE,
+                                 related_name='clauses', verbose_name='القالب')
+    clause_number_label = models.CharField(max_length=100, default='البند الأول', verbose_name='رقم / عنوان البند')
+    title = models.CharField(max_length=255, verbose_name='مسمى البند')
+    body = models.TextField(verbose_name='نص البند مع التاجات')
+    order = models.PositiveIntegerField(default=1, verbose_name='الترتيب')
+    is_mandatory = models.BooleanField(default=True, verbose_name='بند إلزامي')
+
+    class Meta:
+        verbose_name = 'بند العقد'
+        verbose_name_plural = 'بنود العقود'
+        ordering = ['order', 'id']
+
+    def __str__(self):
+        return f'{self.clause_number_label}: {self.title}'
+
+
+class GeneratedContract(models.Model):
+    """نسخة العقد المولد لكل عملية بيع / فاتورة"""
+    STATUS_CHOICES = [
+        ('draft', 'مسودة'),
+        ('ready', 'جاهز للتوقيع والطباعة'),
+        ('signed', 'موقع ومعتمد'),
+        ('archived', 'مؤرشف'),
+    ]
+
+    invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE,
+                                related_name='generated_contracts', verbose_name='العقد / الفاتورة')
+    template = models.ForeignKey(ContractTemplate, on_delete=models.SET_NULL, null=True,
+                                 related_name='generated_instances', verbose_name='القالب المستخدم')
+    contract_title = models.CharField(max_length=255, verbose_name='عنوان وثيقة العقد')
+    custom_clauses_snapshot = models.JSONField(default=dict, blank=True, verbose_name='النصوص والبنود في لحظة التوليد')
+    rendered_html = models.TextField(blank=True, verbose_name='محتوى العقد النهائي HTML')
+    version = models.PositiveIntegerField(default=1, verbose_name='رقم الإصدار')
+    status = models.CharField(max_length=50, choices=STATUS_CHOICES, default='ready', verbose_name='حالة العقد')
+    pdf_file = models.FileField(upload_to='contracts/generated_pdfs/%Y/%m/', null=True, blank=True, verbose_name='ملف PDF')
+    generated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, verbose_name='تم التوليد بواسطة')
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='تاريخ التوليد')
+    updated_at = models.DateTimeField(auto_now=True, verbose_name='تاريخ التحديث')
+
+    class Meta:
+        verbose_name = 'عقد بيع مولد'
+        verbose_name_plural = 'العقود المولدة والأرشيف'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.contract_title} - {self.invoice.invoice_number} (v{self.version})'
+

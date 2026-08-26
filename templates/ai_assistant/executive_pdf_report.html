@@ -1,0 +1,302 @@
+{% load humanize %}
+{% load ai_chat_tags %}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>تقرير تنفيذي ذكي — عقاري CRM</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 15mm 15mm 20mm 15mm;
+            @bottom-center {
+                content: "صفحة " counter(page) " من " counter(pages);
+                font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
+                font-size: 8pt;
+                color: #64748b;
+            }
+        }
+        
+        * {
+            box-sizing: border-box;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        body {
+            font-family: 'Cairo', 'Segoe UI', Tahoma, Arial, sans-serif;
+            direction: rtl;
+            text-align: right;
+            color: #0f172a;
+            background: #ffffff;
+            margin: 0;
+            padding: 0;
+            font-size: 10pt;
+            line-height: 1.6;
+        }
+
+        /* ── Header ── */
+        .report-header {
+            border-bottom: 2px solid #2563eb;
+            padding-bottom: 12px;
+            margin-bottom: 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .brand-title {
+            font-size: 18pt;
+            font-weight: 800;
+            color: #1e3a8a;
+            margin: 0 0 2px 0;
+            letter-spacing: -0.5px;
+        }
+
+        .report-subtitle {
+            font-size: 9pt;
+            color: #64748b;
+            margin: 0;
+        }
+
+        .meta-box {
+            text-align: left;
+            font-size: 8.5pt;
+            color: #334155;
+        }
+
+        .meta-badge {
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-weight: 600;
+            display: inline-block;
+            margin-bottom: 3px;
+        }
+
+        /* ── Question Card ── */
+        .question-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-right: 4px solid #3b82f6;
+            padding: 10px 14px;
+            border-radius: 6px;
+            margin-bottom: 16px;
+        }
+
+        .question-title {
+            font-size: 8.5pt;
+            color: #2563eb;
+            font-weight: 700;
+            margin-bottom: 2px;
+            text-transform: uppercase;
+        }
+
+        .question-text {
+            font-size: 11pt;
+            font-weight: 700;
+            color: #0f172a;
+            margin: 0;
+        }
+
+        /* ── AI Executive Summary ── */
+        .section-title {
+            font-size: 12pt;
+            font-weight: 700;
+            color: #1e293b;
+            margin: 16px 0 8px 0;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            border-bottom: 1px solid #f1f5f9;
+            padding-bottom: 4px;
+        }
+
+        .ai-summary-box {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            font-size: 10pt;
+            line-height: 1.8;
+            color: #1e293b;
+        }
+
+        .ai-summary-box strong {
+            color: #0f172a;
+        }
+
+        .ai-list-item {
+            margin: 6px 0;
+            padding: 2px 0;
+        }
+
+        /* ── Recommendations Box ── */
+        .recommendations-card {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-right: 4px solid #16a34a;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 18px;
+        }
+
+        .rec-title {
+            font-size: 10.5pt;
+            font-weight: 800;
+            color: #15803d;
+            margin: 0 0 6px 0;
+        }
+
+        .rec-content {
+            font-size: 9.5pt;
+            color: #166534;
+            line-height: 1.7;
+        }
+
+        /* ── Data Table ── */
+        .table-title {
+            font-size: 11pt;
+            font-weight: 700;
+            color: #0f172a;
+            margin: 16px 0 8px;
+        }
+
+        table.data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 16px;
+            font-size: 8.5pt;
+        }
+
+        table.data-table th {
+            background: #1e293b;
+            color: #ffffff;
+            padding: 7px 10px;
+            font-weight: 700;
+            text-align: center;
+            border: 1px solid #334155;
+            white-space: nowrap;
+        }
+
+        table.data-table td {
+            padding: 6px 10px;
+            text-align: center;
+            border: 1px solid #e2e8f0;
+            color: #334155;
+        }
+
+        table.data-table tr:nth-child(even) td {
+            background: #f8fafc;
+        }
+
+        /* ── Footer ── */
+        .report-footer {
+            margin-top: 24px;
+            padding-top: 10px;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 7.5pt;
+            color: #94a3b8;
+        }
+
+        .security-badge {
+            color: #16a34a;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. Branded Header -->
+    <div class="report-header" style="border-bottom: 2px solid #2563eb; padding-bottom: 14px; margin-bottom: 18px;">
+        <table style="width: 100%; border: none; border-collapse: collapse; margin-bottom: 0;">
+            <tr style="border: none;">
+                <td style="border: none; text-align: right; vertical-align: middle; padding: 0;">
+                    <div style="display: flex; align-items: center; gap: 14px;">
+                        {% if company_logo_b64 %}
+                        <img src="{{ company_logo_b64 }}" alt="{{ system_settings.company_name|default:'Logo' }}" style="max-height: 55px; max-width: 150px; object-fit: contain; vertical-align: middle; margin-left: 12px;">
+                        {% elif system_settings.company_logo %}
+                        <img src="{{ system_settings.company_logo.url }}" alt="{{ system_settings.company_name|default:'Logo' }}" style="max-height: 55px; max-width: 150px; object-fit: contain; vertical-align: middle; margin-left: 12px;">
+                        {% endif %}
+                        <div style="display: inline-block; vertical-align: middle;">
+                            <h1 class="brand-title" style="margin: 0; line-height: 1.2; font-size: 18pt; font-weight: 800; color: #1e3a8a;">{{ system_settings.company_name|default:"عقاري | AQAR CRM" }}</h1>
+                            <p class="report-subtitle" style="margin: 3px 0 0 0; font-size: 8.5pt; color: #64748b;">
+                                {% if system_settings.company_phone %}
+                                هاتف: {{ system_settings.company_phone }} &nbsp;|&nbsp;
+                                {% endif %}
+                                تقرير تحليلي استراتيجي صادر عن المساعد الذكي (Executive AI Advisor)
+                            </p>
+                        </div>
+                    </div>
+                </td>
+                <td style="border: none; text-align: left; vertical-align: middle; padding: 0; width: 220px; white-space: nowrap;">
+                    <div class="meta-box" style="text-align: left; font-size: 8.5pt; color: #334155;">
+                        <div><span class="meta-badge" style="background: #f1f5f9; border: 1px solid #cbd5e1; padding: 2px 8px; border-radius: 6px; font-weight: 600; display: inline-block; margin-bottom: 3px;">تاريخ التقرير: {{ now|date:"Y-m-d — h:i A" }}</span></div>
+                        <div>المستخدم: <strong>{{ user.get_full_name|default:user.username }}</strong></div>
+                        <div>الجلسة: <strong>{{ session.title }}</strong></div>
+                    </div>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <!-- 2. Question Box -->
+    <div class="question-card">
+        <div class="question-title">استفسار التحليل</div>
+        <div class="question-text">{{ user_question }}</div>
+    </div>
+
+    <!-- 3. Executive AI Summary -->
+    <div class="section-title">📊 التحليل والملخص التنفيذي</div>
+    <div class="ai-summary-box">
+        {{ formatted_summary|safe }}
+    </div>
+
+    <!-- 4. Strategic Recommendations -->
+    {% if recommendations %}
+    <div class="recommendations-card">
+        <div class="rec-title">💡 التوصيات والقرارات الاستراتيجية المقترحة</div>
+        <div class="rec-content">
+            {{ recommendations|safe }}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- 5. Data Table -->
+    {% if raw_data %}
+    <div class="table-title">📋 جدول البيانات التفصيلي المستخرج ({{ raw_data|length }} سجل):</div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                {% for key in raw_data.0.keys %}
+                <th>{{ key|col_title_ar }}</th>
+                {% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in raw_data %}
+            <tr>
+                {% for k in raw_data.0.keys %}
+                {% with val=row|get_dict_item:k %}
+                <td>{{ val|format_cell:k }}</td>
+                {% endwith %}
+                {% endfor %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+    <!-- 6. Audit & Security Stamp -->
+    <div class="report-footer">
+        <div>نظام عقاري الذكي لإدارة علاقات العملاء والتطوير العقاري © {{ now|date:"Y" }}</div>
+        <div class="security-badge">🛡️ استعلام آمن ومباشر لقاعدة البيانات (Read-Only Verified)</div>
+    </div>
+
+</body>
+</html>

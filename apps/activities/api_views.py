@@ -8,7 +8,11 @@ class ActivityViewSet(viewsets.ModelViewSet):
     serializer_class = ActivitySerializer
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Activity.objects.none()
         user = self.request.user
+        if not user.is_authenticated:
+            return Activity.objects.none()
         if getattr(user, 'profile', None) and (user.profile.is_admin or user.profile.is_manager):
             return Activity.objects.all()
         return Activity.objects.filter(

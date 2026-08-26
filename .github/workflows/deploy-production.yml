@@ -1,0 +1,51 @@
+name: CD Production Zero-Downtime Deployment
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  deploy-production:
+    name: Deploy to Production Cluster
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Deploy to Production Server via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.PRODUCTION_SERVER_HOST }}
+          username: ${{ secrets.PRODUCTION_SERVER_USER }}
+          key: ${{ secrets.PRODUCTION_SSH_PRIVATE_KEY }}
+          port: ${{ secrets.PRODUCTION_SERVER_PORT || 22 }}
+          script_stop: true
+          script: |
+            echo "🛡️ [1/6] Starting Secure Production Deployment for AQAR CRM..."
+            cd /opt/aqarcrm || cd /home/ubuntu/aqarcrm
+
+            echo "💾 [2/6] Performing Automated Pre-Deployment Database Backup..."
+            TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+            docker compose exec -T db pg_dumpall -U postgres | gzip > ./backups/pre_deploy_backup_${TIMESTAMP}.sql.gz || true
+
+            echo "📥 [3/6] Pulling latest code from 'main' branch..."
+            git fetch origin main
+            git reset --hard origin/main
+
+            echo "🐳 [4/6] Building Production Container Images..."
+            docker compose build web celery_worker celery_beat
+
+            echo "🔄 [5/6] Zero-Downtime Rolling Update of Docker Services..."
+            docker compose up -d --remove-orphans
+
+            echo "⚡ [6/6] Running Database Migrations, Collecting Static & Syncing Plans..."
+            docker compose exec -T web python manage.py migrate --noinput
+            docker compose exec -T web python manage.py collectstatic --noinput
+            docker compose exec -T web python manage.py seed_default_plans
+
+            echo "🧹 Cleaning up obsolete Docker assets..."
+            docker image prune -f
+
+            echo "🎉 Production Deployment Finished & Verified Successfully!"

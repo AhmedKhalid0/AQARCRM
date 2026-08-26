@@ -173,7 +173,7 @@ class TestSchemaProvider:
         assert "payments_invoice" in schema
         assert "payments_installment" in schema
         assert "cheques_cheque" in schema
-        assert "commissions_commission" in schema
+        assert "commissions_dealcommission" in schema
         assert "activities_activity" in schema
         assert "auth_user" in schema
 
@@ -185,7 +185,7 @@ class TestAIAssistantEngine:
     def test_missing_api_key_returns_friendly_guidance(self, monkeypatch):
         monkeypatch.setattr('apps.ai_assistant.services.ai_engine.get_gemini_api_key', lambda: None)
         engine = AIAssistantEngine(api_key=None)
-        res = engine.process_user_query("كم عدد العملاء؟")
+        res = engine.process_user_query("سؤال تحليلي غير موجود في القوالب الجاهزة إطلاقاً")
         assert res["success"] is False
         assert "GEMINI_API_KEY" in res["content"]
         assert res["is_error"] is True
@@ -255,6 +255,19 @@ class TestAIAssistantViews:
         assert resp.status_code == 200
         assert "المساعد التحليلي الذكي" in resp.content.decode('utf-8')
 
+    def test_chat_page_view_requires_login(self):
+        client = Client()
+        url = reverse('ai_assistant:chat_page')
+        resp = client.get(url)
+        assert resp.status_code == 302
+
+    def test_chat_page_view_authenticated(self, auth_client):
+        client, user = auth_client
+        url = reverse('ai_assistant:chat_page')
+        resp = client.get(url)
+        assert resp.status_code == 200
+        assert "المساعد التحليلي الذكي" in resp.content.decode('utf-8')
+
     @patch('apps.ai_assistant.services.ai_engine.AIAssistantEngine.process_user_query')
     def test_send_message_view(self, mock_process, auth_client):
         client, user = auth_client
@@ -307,3 +320,23 @@ class TestAIAssistantViews:
         assert resp.status_code == 200
         assert resp['Content-Type'] == 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
         assert f'ai_analytics_export_{msg.id}' in resp['Content-Disposition']
+
+    def test_export_pdf_view(self, auth_client, monkeypatch):
+        client, user = auth_client
+        session = AIChatSession.objects.create(user=user, title='Test PDF Session')
+        msg = AIChatMessage.objects.create(
+            session=session,
+            sender='assistant',
+            content='تحليل تنفيذي تجريبي',
+            raw_data_json=[{'unit_number': 'U-101', 'price': 1500000}]
+        )
+        
+        # Mock PDF generation to return dummy bytes
+        monkeypatch.setattr('apps.ai_assistant.services.pdf_report_service.generate_ai_executive_pdf', lambda m, user, request=None: b'%PDF-1.4 mock pdf')
+
+        url = reverse('ai_assistant:chat_export_pdf', args=[msg.id])
+        resp = client.get(url)
+        assert resp.status_code == 200
+        assert resp['Content-Type'] == 'application/pdf'
+        assert f'aqar_ai_executive_report_{msg.id}' in resp['Content-Disposition']
+        assert resp.content == b'%PDF-1.4 mock pdf'

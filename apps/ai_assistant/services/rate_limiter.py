@@ -54,6 +54,13 @@ def check_ai_rate_limits(user) -> Tuple[bool, Optional[str]]:
         if today_count >= daily_limit:
             return False, f"⚠️ لقد استهلكت رصيدك اليومي المسموح به من الأسئلة التحليلية ({daily_limit} سؤال/يوم). سيتجدد رصيدك غداً."
 
+    # 5. Check Company Monthly Token Quota (if not using custom key)
+    if not settings_obj.is_custom_ai_key_active and settings_obj.is_ai_quota_exceeded:
+        used = settings_obj.ai_tokens_used_this_month
+        total = settings_obj.total_ai_token_limit
+        plan_name = settings_obj.subscription_plan.name_ar if settings_obj.subscription_plan else "الباقة الحالية"
+        return False, f"⚠️ استنفدت شركتكم كوتا توكنز الذكاء الاصطناعي للشهر الحالي ({used:,} / {total:,} توكن) ضمن {plan_name}. يرجى ترقية الباقة أو شحن رصيد إضافي لمتابعة الاستخدام."
+
     # Increment minute cache counter (expires in 70s)
     cache.set(minute_cache_key, current_minute_count + 1, timeout=70)
 

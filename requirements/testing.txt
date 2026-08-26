@@ -1,0 +1,8 @@
+-r base.txt
+
+# Testing dependencies
+pytest>=9.0.0
+pytest-django>=4.10.0
+pytest-cov>=6.0.0
+factory-boy>=3.3.0
+Faker>=33.0.0

@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% load humanize %}
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -59,7 +60,7 @@
                 <div class="detail-card p-4 mb-4">
                     <h2 class="fw-bold mb-1">{{ unit.project.name }}</h2>
                     <h4 class="mb-3" style="color:#94a3b8;">وحدة {{ unit.unit_number }}</h4>
-                    <div class="price-tag mb-4">{{ unit.price|floatformat:0 }} ج.م</div>
+                    <div class="price-tag mb-4" dir="ltr">{{ unit.price|floatformat:0|intcomma }} ج.م</div>
 
                     <div class="spec-item">
                         <div class="spec-icon"><i class="bi bi-house-door"></i></div>
@@ -110,7 +111,7 @@
                     <div class="pricing-card mb-2">
                         <div class="d-flex justify-content-between">
                             <span>{{ plan.label }}</span>
-                            <span class="fw-bold" style="color:#60a5fa;">{{ plan.price|floatformat:0 }} ج.م</span>
+                            <span class="fw-bold" style="color:#60a5fa;" dir="ltr">{{ plan.price|floatformat:0|intcomma }} ج.م</span>
                         </div>
                     </div>
                     {% endfor %}
@@ -120,7 +121,7 @@
                 <!-- CTA -->
                 <div class="d-grid gap-2">
                     {% if company.company_whatsapp %}
-                    <a href="https://wa.me/{{ company.company_whatsapp|cut:'+' }}?text=أهلاً، أستفسر عن الوحدة {{ unit.unit_number }} في مشروع {{ unit.project.name }}. سعر الوحدة {{ unit.price|floatformat:0 }} ج.م" 
+                    <a href="https://wa.me/{{ company.company_whatsapp|cut:'+' }}?text=أهلاً، أستفسر عن الوحدة {{ unit.unit_number }} في مشروع {{ unit.project.name }}. سعر الوحدة {{ unit.price|floatformat:0|intcomma }} ج.م" 
                        target="_blank" class="btn btn-wa">
                         <i class="bi bi-whatsapp me-2"></i> تواصل عبر واتساب
                     </a>

@@ -19,6 +19,28 @@ from apps.ai_assistant.services.ai_engine import get_gemini_api_key
 logger = logging.getLogger(__name__)
 
 
+RESIDENTIAL_KEYWORDS = ('شقة', 'شقه', 'فيلا', 'توين هاوس', 'تاون هاوس', 'دوبلكس', 'بنتهاوس', 'استوديو', 'شاليه', 'apartment', 'villa', 'twin', 'town', 'penthouse', 'chalet', 'studio', 'duplex')
+COMMERCIAL_KEYWORDS = ('محل', 'تجاري', 'مطعم', 'كافيه', 'commercial', 'shop', 'retail')
+ADMINISTRATIVE_KEYWORDS = ('مكتب', 'إداري', 'اداري', 'office', 'admin')
+MEDICAL_KEYWORDS = ('عيادة', 'طبي', 'عياده', 'medical', 'clinic')
+
+
+def get_unit_category(unit_type: Optional[UnitType]) -> str:
+    """Classifies unit type into residential, commercial, administrative, or medical."""
+    if not unit_type:
+        return 'other'
+    name_str = f"{unit_type.name_ar or ''} {unit_type.name or ''}".lower()
+    if any(k in name_str for k in RESIDENTIAL_KEYWORDS):
+        return 'residential'
+    if any(k in name_str for k in COMMERCIAL_KEYWORDS):
+        return 'commercial'
+    if any(k in name_str for k in ADMINISTRATIVE_KEYWORDS):
+        return 'administrative'
+    if any(k in name_str for k in MEDICAL_KEYWORDS):
+        return 'medical'
+    return 'other'
+
+
 def calculate_lead_unit_match_score(lead: Lead, unit: Unit, client_request: Optional[ClientRequest] = None) -> Dict[str, Any]:
     """
     Calculates detailed match score (0-100%) and reasons between a Lead and a Unit.
@@ -42,72 +64,112 @@ def calculate_lead_unit_match_score(lead: Lead, unit: Unit, client_request: Opti
     pref_bedrooms = getattr(client_request, 'preferred_bedrooms', None) or lead.preferred_bedrooms
     pref_location = getattr(client_request, 'preferred_location', '') or lead.preferred_location
 
+    lead_cat = get_unit_category(pref_unit_type) if pref_unit_type else 'other'
+    unit_cat = get_unit_category(unit.unit_type)
+
+    # 🚫 Strict Category Guardrail: Never match Commercial/Medical to a Residential buyer and vice versa
+    if lead_cat == 'residential' and unit_cat in ('commercial', 'administrative', 'medical'):
+        return {
+            'score': 0,
+            'reasons': [f"نوع الوحدة ({unit.unit_type.name_ar if unit.unit_type else 'غير سكني'}) تجاري/إداري ولا يناسب رغبة العميل السكنية"],
+            'is_high_match': False,
+            'is_incompatible': True
+        }
+    if lead_cat in ('commercial', 'administrative') and unit_cat == 'residential':
+        return {
+            'score': 0,
+            'reasons': [f"نوع الوحدة سكني ولا يناسب رغبة العميل التجارية/الإدارية"],
+            'is_high_match': False,
+            'is_incompatible': True
+        }
+
     unit_price = Decimal(str(unit.price or 0))
     unit_area = Decimal(str(unit.area or 0))
 
-    # 1. Budget Match (35 pts)
+    # 1. 💰 Budget Match (35 pts)
     if budget_min or budget_max:
         b_min = Decimal(str(budget_min or 0))
         b_max = Decimal(str(budget_max or 999999999))
         
         if b_min <= unit_price <= b_max:
             score += 35
-            reasons.append(f"السعر ({unit_price:,.0f} ج.م) يقع تماماً ضمن نطاق ميزانية العميل")
-        elif b_max > 0 and unit_price <= b_max * Decimal('1.10'): # Within +10%
-            score += 25
-            reasons.append(f"السعر قريب جداً من ميزانية العميل (أعلى بنسبة بسيطة أقل من 10%)")
-        elif b_min > 0 and unit_price >= b_min * Decimal('0.85'): # Slightly under budget
-            score += 25
-            reasons.append(f"السعر اقتصادي ومناسب جداً لميزانية العميل")
-        else:
-            reasons.append(f"السعر يختلف عن الميزانية المحددة")
+            reasons.append(f"السعر ({unit_price:,.0f} ج.م) يقع تماماً ضمن ميزانية العميل")
+        elif b_max > 0 and unit_price > b_max:
+            diff_pct = int(((unit_price - b_max) / b_max) * 100)
+            if diff_pct <= 10:
+                score += 20
+                reasons.append(f"السعر ({unit_price:,.0f} ج.م) قريب جداً من الميزانية (أعلى بنسبة بسيطة +{diff_pct}%)")
+            elif diff_pct <= 25:
+                score += 10
+                reasons.append(f"السعر ({unit_price:,.0f} ج.م) أعلى من الميزانية بنسبة (+{diff_pct}%)")
+            else:
+                score += 0
+                reasons.append(f"السعر ({unit_price:,.0f} ج.م) يتجاوز الحد الأقصى للميزانية بشكل ملحوظ (+{diff_pct}%)")
+        elif b_min > 0 and unit_price < b_min:
+            diff_pct = int(((b_min - unit_price) / b_min) * 100)
+            if diff_pct <= 20:
+                score += 25
+                reasons.append(f"السعر اقتصادي ومناسب (-{diff_pct}% عن الحد الأدنى للميزانية)")
+            else:
+                score += 12
+                reasons.append(f"السعر اقتصادي جداً ({unit_price:,.0f} ج.م)")
     else:
-        # Default partial score if budget not set
         score += 20
         reasons.append("لم يحدد العميل ميزانية محددة، السعر مناسب لفئة المشروع")
 
-    # 2. Unit Type Match (25 pts)
+    # 2. 🏠 Unit Type Match (25 pts)
     if pref_unit_type:
         if unit.unit_type_id == pref_unit_type.id:
             score += 25
-            reasons.append(f"نوع الوحدة ({unit.unit_type.name_ar}) مطابق لاختيار العميل")
+            reasons.append(f"نوع الوحدة ({unit.unit_type.name_ar}) مطابق تماماً لاختيار العميل")
+        elif 'فيلا' in (pref_unit_type.name_ar or '') and any(k in (unit.unit_type.name_ar or '') for k in ('توين هاوس', 'تاون هاوس', 'دوبلكس')):
+            score += 17
+            reasons.append(f"بديل سكني راقي ({unit.unit_type.name_ar}) يوفر خصوصية ومساحة مشابهة للفيلا وبسعر مميز")
+        elif lead_cat == unit_cat and unit_cat == 'residential':
+            score += 10
+            reasons.append(f"وحدة سكنية ({unit.unit_type.name_ar}) ضمن الخيارات المتاحة")
         else:
-            reasons.append(f"نوع الوحدة ({unit.unit_type.name_ar}) يختلف عن المفضل ({pref_unit_type.name_ar})")
+            score += 0
+            reasons.append(f"نوع الوحدة ({unit.unit_type.name_ar if unit.unit_type else ''}) يختلف عن المطلوب")
     else:
         score += 15
 
-    # 3. Project / Location Match (20 pts)
+    # 3. 📍 Project / Location Match (20 pts)
     if pref_project and unit.project_id == pref_project.id:
         score += 20
         reasons.append(f"الوحدة تقع في نفس المشروع المطلوب ({unit.project.name})")
     elif pref_location and unit.project and (pref_location.lower() in unit.project.location.lower() or unit.project.location.lower() in pref_location.lower()):
-        score += 18
+        score += 16
         reasons.append(f"الوحدة في نفس المنطقة المطلوبة ({unit.project.location})")
+    elif pref_project and unit.project and (pref_project.location.lower() in unit.project.location.lower() or unit.project.location.lower() in pref_project.location.lower()):
+        score += 14
+        reasons.append(f"الوحدة في نفس نطاق موقع المشروع المطلوب ({unit.project.location})")
     else:
         if not pref_project and not pref_location:
             score += 10
         else:
+            score += 5
             reasons.append(f"المشروع: {unit.project.name} ({unit.project.location})")
 
-    # 4. Area Match (10 pts)
+    # 4. 📐 Area Match (10 pts)
     if pref_area_min or pref_area_max:
         a_min = Decimal(str(pref_area_min or 0))
         a_max = Decimal(str(pref_area_max or 99999))
         if a_min <= unit_area <= a_max:
             score += 10
             reasons.append(f"المساحة ({unit_area:.0f} م²) مطابقة للمساحة المطلوبة")
-        elif (a_min > 0 and unit_area >= a_min * Decimal('0.9')) or (a_max < 99999 and unit_area <= a_max * Decimal('1.1')):
+        elif (a_min > 0 and unit_area >= a_min * Decimal('0.85')) or (a_max < 99999 and unit_area <= a_max * Decimal('1.15')):
             score += 7
             reasons.append(f"المساحة ({unit_area:.0f} م²) قريبة من المطلوب")
     else:
         score += 6
 
-    # 5. Bedrooms Match (10 pts)
+    # 5. 🛏️ Bedrooms Match (10 pts)
     if pref_bedrooms:
         if unit.bedrooms == pref_bedrooms:
             score += 10
             reasons.append(f"عدد الغرف ({unit.bedrooms} غرف) مطابق لاحتياج العميل")
-        elif abs(unit.bedrooms - pref_bedrooms) == 1:
+        elif abs((unit.bedrooms or 0) - pref_bedrooms) == 1:
             score += 5
             reasons.append(f"عدد الغرف ({unit.bedrooms}) قريب من المطلوب ({pref_bedrooms})")
     else:
@@ -124,36 +186,34 @@ def calculate_lead_unit_match_score(lead: Lead, unit: Unit, client_request: Opti
         'score': final_score,
         'reasons': reasons,
         'is_high_match': final_score >= 75,
+        'is_incompatible': False
     }
 
 
-def recommend_units_for_lead(lead: Lead, limit: int = 5) -> List[Dict[str, Any]]:
+def recommend_units_for_lead(lead: Lead, limit: int = 6) -> List[Dict[str, Any]]:
     """
     Returns top recommended available units for a given Lead,
     ordered by match score descending.
     """
-    cache_key = f"ai_rec_lead_units_{lead.id}"
-    cached = cache.get(cache_key)
-    if cached is not None:
-        return cached
-
     # Candidate units (Available only)
     candidate_units = Unit.objects.filter(
         is_active=True,
         status__name__in=['Available', 'متاح', 'available', 'جاهز', 'متاحة']
     ).select_related('project', 'unit_type', 'status')
 
-    # If lead has a preferred project, prioritize it
+    # If lead has a preferred project, prioritize all units from that project
     if lead.preferred_project:
-        primary_units = list(candidate_units.filter(project=lead.preferred_project)[:20])
-        other_units = list(candidate_units.exclude(project=lead.preferred_project)[:40])
+        primary_units = list(candidate_units.filter(project=lead.preferred_project))
+        other_units = list(candidate_units.exclude(project=lead.preferred_project)[:100])
         units_pool = primary_units + other_units
     else:
-        units_pool = list(candidate_units[:60])
+        units_pool = list(candidate_units[:150])
 
     scored_list = []
     for unit in units_pool:
         match_info = calculate_lead_unit_match_score(lead, unit)
+        if match_info.get('is_incompatible') or match_info['score'] < 30:
+            continue
         scored_list.append({
             'unit': unit,
             'score': match_info['score'],
@@ -161,12 +221,10 @@ def recommend_units_for_lead(lead: Lead, limit: int = 5) -> List[Dict[str, Any]]
             'is_high_match': match_info['is_high_match'],
         })
 
-    # Sort by score descending
-    scored_list.sort(key=lambda x: x['score'], reverse=True)
+    # Sort by score descending, then by price
+    scored_list.sort(key=lambda x: (x['score'], -abs(float(x['unit'].price or 0) - float(lead.budget_max or 0))), reverse=True)
     results = scored_list[:limit]
 
-    # Cache for 10 minutes
-    cache.set(cache_key, results, timeout=600)
     return results
 
 
@@ -246,56 +304,52 @@ def generate_ai_whatsapp_pitch(lead: Lead, unit: Unit, client_request: Optional[
         cache.set(cache_key, result, timeout=1800)
         return result
 
-    import requests
-    prompt = f"""
-أنت مستشار عقاري محترف وخبير مبيعات في نظام AQAR CRM.
-المطلوب صياغة رسالة تسويقية وبيعية مخصصة وجذابة جداً باللغة العربية (لهجة بيزنس راقية أو فصحى مبسطة) لإرسالها للعميل عبر WhatsApp لإقناعه بمعاينة هذه الوحدة المناسبة له تماماً.
+    from apps.ai_assistant.services.ai_engine import call_gemini_api_with_retry
 
-بيانات العميل:
-- الاسم: {lead.full_name}
-- الميزانية المحددة: من {lead.budget_min or 'غير محدد'} إلى {lead.budget_max or 'غير محدد'} ج.م
-- نوع الوحدة المفضل: {lead.preferred_unit_type.name_ar if lead.preferred_unit_type else 'غير محدد'}
-- المشروع المفضل: {lead.preferred_project.name if lead.preferred_project else 'غير محدد'}
-- الملاحظات والطلبات: {lead.notes or 'مهتم بالشراء والاستثمار'}
+    # Compact sanitized data
+    lead_type = lead.preferred_unit_type.name_ar if lead.preferred_unit_type else "Any"
+    proj_name = unit.project.name if unit.project else ""
+    proj_loc = unit.project.location if unit.project else ""
 
-بيانات الوحدة المرشحة:
-- المشروع: {unit.project.name} - المنطقة: {unit.project.location}
-- رقم الوحدة: {unit.unit_number}
-- النوع: {unit.unit_type.name_ar}
-- المساحة: {unit.area} م²
-- السعر: {unit.price:,.0f} ج.م
-- عدد الغرف: {unit.bedrooms} - الحمامات: {unit.bathrooms} - الدور: {unit.floor}
-- الإطلالة: {unit.view or 'مفتوحة'}
-- الوصف: {unit.description or 'وحدة متميزة بتشطيب وموقع ممتاز'}
+    prompt = f"""You are a top-performing real estate sales consultant for AQAR CRM.
+Write a personalized, highly persuasive, polite Arabic WhatsApp message to the client proposing this matched unit.
 
-تعليمات الصياغة:
-1. ابدأ بتحية دافئة وراقية باسم العميل.
-2. اذكر أن هذه الوحدة تم اختيارها خصيصاً لتطابق طلبه وميزانيته.
-3. ركز على القيمة والمزايا (المساحة، الموقع، السعر المناسب).
-4. اختتم بسؤال سلس وجذاب لتحديد موعد معاينة (Call to Action).
-5. نسق الرسالة بإيموجي عقاري خفيف وأنيق ومسافات واضحة للقراءة على الواتساب.
-6. أخرج نص الرسالة فقط بدون أي مقدمات أو خاتمات خارجية.
+Client: {lead.full_name} | Preferred: {lead_type} | Budget: {lead.budget_min or 0:,.0f} - {lead.budget_max or 0:,.0f} EGP
+Matched Unit: {unit.unit_number} ({unit.unit_type.name_ar}) in {proj_name} ({proj_loc}) | Area: {unit.area:.0f}m² | Beds: {unit.bedrooms} | Price: {unit.price:,.0f} EGP | View: {unit.view or 'Open'}
+
+RULES (Output MUST be in Arabic Only):
+1. Greet the client warmly by name.
+2. Explain that this unit was handpicked to match their exact preferences and budget.
+3. Highlight key value points (area, project location, price).
+4. End with a polite Call to Action (CTA) to schedule a viewing visit.
+5. Use tasteful real estate emojis (📍, 🏢, 💰, ✨).
+6. Output ONLY the ready-to-send WhatsApp text. No intro/outro commentary.
 """
-    try:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={api_key}"
-        payload = {
-            "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {
-                "temperature": 0.4,
-                "maxOutputTokens": 400
-            }
+
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "temperature": 0.3,
+            "maxOutputTokens": 350
         }
-        res = requests.post(url, json=payload, timeout=5)
-        if res.status_code == 200:
-            ai_data = res.json()
-            generated_text = ai_data["candidates"][0]["content"]["parts"][0]["text"].strip()
-            if generated_text:
-                result = {
-                    'pitch_text': generated_text,
-                    'whatsapp_url': f"https://wa.me/{_format_phone_for_whatsapp(lead.phone)}?text={urllib.parse.quote(generated_text)}"
-                }
-                cache.set(cache_key, result, timeout=1800)
-                return result
+    }
+
+    try:
+        api_res = call_gemini_api_with_retry(
+            payload=payload,
+            api_key=api_key,
+            models=['gemini-3.1-flash-lite', 'gemini-2.5-flash', 'gemini-flash-latest'],
+            timeout=5,
+            max_retries=1
+        )
+        if api_res.get("success") and api_res.get("text"):
+            generated_text = api_res["text"].strip()
+            result = {
+                'pitch_text': generated_text,
+                'whatsapp_url': f"https://wa.me/{_format_phone_for_whatsapp(lead.phone)}?text={urllib.parse.quote(generated_text)}"
+            }
+            cache.set(cache_key, result, timeout=1800)
+            return result
     except Exception as e:
         logger.warning(f"Failed to generate AI pitch via Gemini: {e}")
 

@@ -1,120 +1,50 @@
 """Schema Provider for AI Text-to-SQL Engine.
-Generates an accurate, compact database schema representation of the CRM for LLM context.
+Generates a token-optimized English database schema context for LLM prompt efficiency.
 """
 from django.db import connection
+from django.utils import timezone
 
 
 def get_crm_database_schema_context() -> str:
-    """Returns the CRM schema description with column names, types, and descriptions."""
-    
-    db_engine = connection.vendor  # 'sqlite' or 'postgresql'
-    
-    schema_text = f"""
-### DATABASE ENGINE: {db_engine.upper()} (Current Year: 2026)
+    """Returns concise, token-optimized English CRM schema description for LLM."""
+    db_engine = connection.vendor.upper()  # 'SQLITE' or 'POSTGRESQL'
+    now = timezone.now()
+    cur_date = now.strftime('%Y-%m-%d')
+    cur_month = now.strftime('%Y-%m')
+    cur_year = now.strftime('%Y')
 
-### TABLES & RELATIONSHIPS:
+    return f"""### DB: {db_engine} | Date: {cur_date} | Month: {cur_month} | Year: {cur_year}
 
-1. `leads_lead` (العملاء المحتملين):
-   - `id`: INTEGER PRIMARY KEY
-   - `first_name`: VARCHAR (الاسم الأول)
-   - `last_name`: VARCHAR (اسم العائلة)
-   - `phone`: VARCHAR (رقم الهاتف)
-   - `email`: VARCHAR
-   - `status`: VARCHAR ('new'=جديد, 'contacted'=تم التواصل, 'interested'=مهتم, 'meeting'=اجتماع, 'site_visit'=معاينة, 'negotiation'=تفاوض, 'won'=تم البيع/فوز, 'lost'=خسارة, 'unqualified'=غير مؤهل)
-   - `source`: VARCHAR (مصدر العميل: 'facebook', 'instagram', 'google', 'whatsapp', 'referral', 'campaign', 'direct', 'other')
-   - `priority`: VARCHAR ('low', 'medium', 'high', 'urgent')
-   - `budget`: DECIMAL (الميزانية المتاحة للعميل)
-   - `assigned_to_id`: INTEGER (FOREIGN KEY -> auth_user.id - البائع المسؤول)
-   - `deal_type`: VARCHAR ('primary'=شراء أول, 'resale'=إعادة بيع, 'rent'=إيجار)
-   - `property_type`: VARCHAR ('apartment'=شقة, 'villa'=فيلا, 'duplex'=دوبلكس, 'commercial'=تجاري, 'administrative'=إداري, 'medical'=طبي, 'land'=أرض)
-   - `created_at`: TIMESTAMP (تاريخ الإنشاء)
-   - `updated_at`: TIMESTAMP (تاريخ آخر تعديل)
+### CORE RULES:
+1. Read-only SELECT queries only. No DDL/DML.
+2. Month filter: strftime('%Y-%m', col)='{cur_month}'. Year filter: strftime('%Y', col)='{cur_year}'.
+3. Valid sales: payments_invoice.status IN ('active', 'completed').
+4. Available units: projects_unitstatus.name='Available' OR projects_unitstatus.name_ar='متاح'.
+5. Agent name: COALESCE(auth_user.first_name || ' ' || auth_user.last_name, auth_user.username).
+6. Approximate budget/price queries (e.g. "11M", "11 مليون تقريباً"): DO NOT use equality. Use `ORDER BY ABS(total_amount - X) ASC LIMIT 3`.
+7. Entity IDs for deep-linking: ALWAYS SELECT numeric primary keys with explicit aliases: `l.id AS lead_id, i.id AS invoice_id, p.id AS project_id, u.id AS unit_id` whenever querying leads, contracts, projects, or units.
+8. Always append `LIMIT 50` unless aggregate.
+9. Contracts of a Person / Salesperson / Agent: When asked about contracts of a person (e.g. "عقود ياسمين خالد", "صفقات أحمد محمود"), JOIN leads_lead l ON i.lead_id = l.id LEFT JOIN auth_user u ON l.assigned_to_id = u.id (or u.id = i.created_by_id) and filter WHERE (u.first_name || ' ' || u.last_name LIKE '%name%' OR u.username LIKE '%name%' OR l.full_name LIKE '%name%').
+10. Latest/Last Contract: ORDER BY i.contract_date DESC, i.id DESC LIMIT 1.
+11. Sales ranking & Agent aggregation: When grouping by agent/salesperson, ALWAYS SELECT `COUNT(i.id) AS deals_count, COALESCE(SUM(i.total_amount), 0) AS total_sales`.
+12. Follow-up Context: If previous conversation messages discussed salespersons/agents (e.g. ranking or names), and the user asks 'عقود X' or 'تفاصيل X', identify X as the salesperson from context and match u.first_name/last_name.
+13. Pipeline Bottleneck & Funnel: When asked about stage distribution or bottlenecks: `SELECT ps.name_ar AS stage_name, COUNT(l.id) AS leads_count FROM leads_lead l JOIN pipeline_stage ps ON l.current_stage_id = ps.id WHERE l.is_active=1 GROUP BY ps.id, ps.name_ar ORDER BY ps.id ASC`.
+14. Cashflow & Expected Collections: When asked about upcoming collections, query `payments_installment` with `due_date >= '{cur_date}' AND status IN ('pending', 'partial', 'overdue')`.
+15. Stagnant Inventory & Units: When asked about stagnant/unsold inventory: `WHERE projects_unitstatus.name='Available' OR projects_unitstatus.name_ar='متاح'`.
 
-2. `projects_project` (المشاريع العقارية):
-   - `id`: INTEGER PRIMARY KEY
-   - `name`: VARCHAR (اسم المشروع)
-   - `location`: VARCHAR (الموقع / المنطقة)
-   - `developer_name`: VARCHAR (اسم المطور العقاري)
-   - `status`: VARCHAR ('planned', 'under_construction', 'completed', 'delivered')
-   - `total_units`: INTEGER (إجمالي عدد الوحدات)
-   - `delivery_date`: DATE (تاريخ الاستلام)
-
-3. `projects_unit` (الوحدات العقارية):
-   - `id`: INTEGER PRIMARY KEY
-   - `project_id`: INTEGER (FOREIGN KEY -> projects_project.id)
-   - `unit_number`: VARCHAR (رقم الوحدة)
-   - `unit_type`: VARCHAR ('apartment', 'villa', 'duplex', 'commercial', 'administrative', 'medical', 'chalet', 'studio')
-   - `status`: VARCHAR ('available'=متاحة, 'reserved'=محجوزة, 'sold'=تم بيعها)
-   - `price`: DECIMAL (سعر الوحدة)
-   - `area`: DECIMAL (المساحة بالمتر المربع)
-   - `floor`: VARCHAR (الدور)
-   - `bedrooms`: INTEGER (عدد الغرف)
-   - `bathrooms`: INTEGER (عدد الحمامات)
-
-4. `payments_invoice` (العقود / المبيعات الرسمية):
-   - `id`: INTEGER PRIMARY KEY
-   - `invoice_number`: VARCHAR (رقم العقد/الفاتورة)
-   - `lead_id`: INTEGER (FOREIGN KEY -> leads_lead.id - العميل المشتري)
-   - `unit_id`: INTEGER (FOREIGN KEY -> projects_unit.id - الوحدة المباعة)
-   - `contract_date`: DATE (تاريخ العقد)
-   - `unit_price`: DECIMAL (سعر الوحدة الإجمالي)
-   - `total_amount`: DECIMAL (إجمالي قيمة العقد بعد الرسوم)
-   - `paid_amount`: DECIMAL (إجمالي المبلغ المسدد بالفعل)
-   - `status`: VARCHAR ('active'=ساري, 'completed'=مكتمل ومسدد, 'cancelled'=ملغي)
-   - `created_at`: TIMESTAMP
-
-5. `payments_installment` (أقساط العقود):
-   - `id`: INTEGER PRIMARY KEY
-   - `invoice_id`: INTEGER (FOREIGN KEY -> payments_invoice.id)
-   - `title`: VARCHAR (اسم الدفعة: 'دفعة مقدمة', 'قسط ربع سنوي', إلخ)
-   - `due_date`: DATE (تاريخ استحقاق القسط)
-   - `amount`: DECIMAL (قيمة القسط)
-   - `paid_amount`: DECIMAL (المسدد من القسط)
-   - `status`: VARCHAR ('pending'=قيد الانتظار, 'partial'=سداد جزئي, 'paid'=مسدد بالكامل, 'overdue'=متأخر)
-   - `paid_at`: TIMESTAMP (تاريخ السداد الفعلي)
-
-6. `cheques_cheque` (الشيكات البنكية):
-   - `id`: INTEGER PRIMARY KEY
-   - `invoice_id`: INTEGER (FOREIGN KEY -> payments_invoice.id)
-   - `cheque_number`: VARCHAR (رقم الشيك)
-   - `bank_name`: VARCHAR (اسم البنك)
-   - `amount`: DECIMAL (مبلغ الشيك)
-   - `due_date`: DATE (تاريخ استحقاق الشيك)
-   - `status`: VARCHAR ('under_collection'=تحت التحصيل, 'collected'=تم التحصيل, 'bounced'=مرتد/مرفوض, 'cancelled'=ملغي)
-
-7. `commissions_commission` (عمولات المبيعات والبروكرز):
-   - `id`: INTEGER PRIMARY KEY
-   - `invoice_id`: INTEGER (FOREIGN KEY -> payments_invoice.id)
-   - `agent_id`: INTEGER (FOREIGN KEY -> auth_user.id - بائع الشركة)
-   - `broker_id`: INTEGER (FOREIGN KEY -> brokers_broker.id - البروكر الخارجي)
-   - `commission_amount`: DECIMAL (قيمة العمولة)
-   - `status`: VARCHAR ('pending'=معلقة, 'approved'=معتمدة, 'paid'=مصروفة)
-
-8. `activities_activity` (أنشطة وتواصل البائعين مع العملاء):
-   - `id`: INTEGER PRIMARY KEY
-   - `lead_id`: INTEGER (FOREIGN KEY -> leads_lead.id)
-   - `user_id`: INTEGER (FOREIGN KEY -> auth_user.id - الموظف الذي قام بالنشاط)
-   - `activity_type`: VARCHAR ('call'=مكالمة, 'meeting'=اجتماع, 'site_visit'=معاينة, 'whatsapp'=واتساب, 'email'=بريد, 'note'=ملاحظة)
-   - `status`: VARCHAR ('scheduled'=مجدول, 'completed'=تم إنجازه, 'cancelled'=ملغي)
-   - `scheduled_at`: TIMESTAMP (الموعد المجدول)
-   - `completed_at`: TIMESTAMP (تاريخ الإنجاز)
-   - `notes`: TEXT (ملاحظات النشاط)
-
-9. `auth_user` (فريق العمل والموظفين):
-   - `id`: INTEGER PRIMARY KEY
-   - `username`: VARCHAR
-   - `first_name`: VARCHAR (الاسم الأول)
-   - `last_name`: VARCHAR (اسم العائلة)
-   - `email`: VARCHAR
-   - `is_active`: BOOLEAN (هل الحساب نشط)
-
-### RULES FOR SQL GENERATION:
-1. ONLY return standard, valid SQL queries using `SELECT`.
-2. NEVER use `DROP`, `DELETE`, `UPDATE`, `INSERT`, `ALTER`, `CREATE`, `TRUNCATE`, or any modifying keywords.
-3. For names, use `COALESCE(auth_user.first_name || ' ' || auth_user.last_name, auth_user.username)` or similar concatenation.
-4. When comparing statuses, use the exact lowercase values defined in the schema above.
-5. Always format currencies and large numbers cleanly.
-6. Order results logically (e.g. `ORDER BY total_amount DESC` or `ORDER BY created_at DESC`).
-7. Always append `LIMIT 50` or `LIMIT 100` if the query could return many rows.
-"""
-    return schema_text.strip()
+### TABLES & COLUMNS:
+- projects_unit: id, project_id(FK->projects_project.id), unit_number, unit_type_id(FK->projects_unittype.id), status_id(FK->projects_unitstatus.id), price, area, floor, building, bedrooms, bathrooms, is_active, is_resale
+- projects_unittype: id, name, name_ar ('شقة', 'فيلا', 'دوبلكس', 'تجاري', 'إداري', 'شاليه', 'استوديو')
+- projects_unitstatus: id, name ('Available', 'Reserved', 'Sold'), name_ar ('متاح', 'محجوز', 'تم البيع')
+- projects_project: id, name, location, developer, is_own_project, is_active
+- leads_lead: id, full_name, phone, email, assigned_to_id(FK->auth_user.id), current_stage_id(FK->pipeline_stage.id), source_id(FK->leads_leadsource.id), budget_min, budget_max, preferred_project_id, preferred_unit_type_id, is_active, created_at
+- pipeline_stage: id, name ('new', 'contacted', 'interested', 'meeting', 'site_visit', 'negotiation', 'contract_sent', 'closed_won', 'closed_lost'), name_ar, is_won, is_lost
+- leads_leadsource: id, name ('facebook', 'instagram', 'google', 'whatsapp', 'referral', 'campaign', 'direct', 'broker'), name_ar
+- payments_invoice: id, invoice_number, lead_id(FK->leads_lead.id), unit_id(FK->projects_unit.id), contract_date, unit_price, total_amount, paid_amount, status ('active', 'completed', 'cancelled'), created_by_id(FK->auth_user.id), created_at
+- payments_installment: id, invoice_id(FK->payments_invoice.id), title, due_date, amount, paid_amount, status ('pending', 'partial', 'paid', 'overdue'), paid_at
+- cheques_cheque: id, invoice_id(FK->payments_invoice.id), cheque_number, bank_name, amount, due_date, status ('under_collection', 'collected', 'bounced', 'cancelled')
+- commissions_dealcommission: id, invoice_id(FK->payments_invoice.id), agent_id(FK->auth_user.id), deal_amount, total_commission, status ('pending', 'approved', 'paid')
+- activities_activity: id, lead_id(FK->leads_lead.id), assigned_to_id(FK->auth_user.id), activity_type_id(FK->activities_activitytype.id), title, description, scheduled_at, completed_at, is_completed
+- activities_activitytype: id, name ('call', 'meeting', 'site_visit', 'whatsapp', 'email', 'note'), name_ar
+- auth_user: id, username, first_name, last_name, email, is_active
+""".strip()

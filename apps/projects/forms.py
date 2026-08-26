@@ -297,3 +297,58 @@ class MilestoneProgressUpdateForm(forms.ModelForm):
             'photo': 'صورة حية من الموقع للتوثيق',
         }
 
+
+class ProjectPaymentPlanForm(forms.ModelForm):
+    down_payment_value = CommaDecimalField(
+        required=True,
+        label='قيمة أو نسبة المقدم *',
+        widget=forms.TextInput(attrs={'class': 'form-control numeric-format', 'dir': 'ltr', 'placeholder': 'مثال: 10 أو 500,000'})
+    )
+
+    class Meta:
+        from apps.payments.models import PaymentPlanTemplate
+        model = PaymentPlanTemplate
+        fields = [
+            'name_ar', 'name', 'down_payment_type', 'down_payment_value',
+            'num_installments', 'installment_interval_months',
+            'interest_type', 'interest_rate',
+            'late_penalty_type', 'late_penalty_value', 'late_penalty_grace_days',
+            'is_active'
+        ]
+        widgets = {
+            'name_ar': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'مثال: تقسيط 5 سنوات — 10% مقدم', 'required': True}),
+            'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Optional English name (e.g. 5-Year Plan)'}),
+            'down_payment_type': forms.Select(attrs={'class': 'form-select'}),
+            'num_installments': forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'placeholder': 'عدد الأقساط (مثلاً: 20)'}),
+            'installment_interval_months': forms.Select(
+                choices=[
+                    (1, 'شهري (كل شهر)'),
+                    (3, 'ربع سنوي (كل 3 أشهر)'),
+                    (6, 'نصف سنوي (كل 6 أشهر)'),
+                    (12, 'سنوي (كل سنة)'),
+                ],
+                attrs={'class': 'form-select'}
+            ),
+            'interest_type': forms.Select(attrs={'class': 'form-select'}),
+            'interest_rate': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.1', 'min': '0', 'placeholder': '0'}),
+            'late_penalty_type': forms.Select(attrs={'class': 'form-select'}),
+            'late_penalty_value': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.1', 'min': '0', 'placeholder': '0'}),
+            'late_penalty_grace_days': forms.NumberInput(attrs={'class': 'form-control', 'min': '0', 'placeholder': '7'}),
+            'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+        }
+        labels = {
+            'name_ar': 'اسم خطة السداد (بالعربية) *',
+            'name': 'الاسم بالإنجليزية (اختياري)',
+            'down_payment_type': 'نوع المقدم *',
+            'down_payment_value': 'قيمة أو نسبة المقدم *',
+            'num_installments': 'عدد الأقساط *',
+            'installment_interval_months': 'دورية الأقساط *',
+            'interest_type': 'نوع الفائدة / الزيادة',
+            'interest_rate': 'نسبة الفائدة %',
+            'late_penalty_type': 'نوع غرامة التأخير',
+            'late_penalty_value': 'قيمة غرامة التأخير',
+            'late_penalty_grace_days': 'فترة السماح (بالأيام)',
+            'is_active': 'خطة نشطة ومتاحة للاستخدام',
+        }
+
+

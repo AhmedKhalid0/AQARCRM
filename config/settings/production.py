@@ -2,14 +2,18 @@
 AQAR CRM - Production Settings
 """
 from .base import *  # noqa: F401,F403
-from decouple import config
+from decouple import config, Csv
 
 DEBUG = False
+
+# Hosts & Security Origins
+ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='*', cast=Csv())
+CSRF_TRUSTED_ORIGINS = config('CSRF_TRUSTED_ORIGINS', default='http://localhost,https://*.aqarcrm.com', cast=Csv())
 
 # Database
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.postgresql',
+        'ENGINE': config('DB_ENGINE', default='django.db.backends.postgresql'),
         'NAME': config('DB_NAME', default='aqarcrm'),
         'USER': config('DB_USER', default='aqarcrm'),
         'PASSWORD': config('DB_PASSWORD', default=''),
@@ -36,7 +40,7 @@ CACHES = {
     }
 }
 
-# Security
+# Security Headers & Cookies
 SECURE_BROWSER_XSS_FILTER = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SESSION_COOKIE_SECURE = True
@@ -44,3 +48,27 @@ CSRF_COOKIE_SECURE = True
 X_FRAME_OPTIONS = 'DENY'
 SECURE_HSTS_SECONDS = 31536000
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+
+# Sentry Error Tracking & APM Monitoring
+SENTRY_DSN = config('SENTRY_DSN', default='')
+if SENTRY_DSN:
+    try:
+        import sentry_sdk
+        from sentry_sdk.integrations.django import DjangoIntegration
+        from sentry_sdk.integrations.celery import CeleryIntegration
+        from sentry_sdk.integrations.redis import RedisIntegration
+
+        sentry_sdk.init(
+            dsn=SENTRY_DSN,
+            integrations=[
+                DjangoIntegration(),
+                CeleryIntegration(),
+                RedisIntegration(),
+            ],
+            traces_sample_rate=config('SENTRY_TRACES_SAMPLE_RATE', default=0.1, cast=float),
+            profiles_sample_rate=config('SENTRY_PROFILES_SAMPLE_RATE', default=0.1, cast=float),
+            send_default_pii=False,
+            environment=config('ENVIRONMENT', default='production'),
+        )
+    except ImportError:
+        pass

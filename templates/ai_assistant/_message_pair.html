@@ -1,101 +1,181 @@
 {% load humanize %}
+{% load ai_chat_tags %}
 
-<!-- User Message -->
+<!-- User Message Bubble (ChatGPT Style) -->
 {% if user_msg %}
-<div class="ai-message ai-message-user mb-3 fade-in">
-    <div class="d-flex align-items-start gap-2 flex-row-reverse">
-        <div class="user-avatar-sm rounded-circle bg-primary text-white d-flex align-items-center justify-content-center flex-shrink-0" style="width:34px;height:34px;font-size:0.8rem;font-weight:bold;">
-            {{ user_msg.session.user.first_name|default:user_msg.session.user.username|default:"U"|slice:":1" }}
-        </div>
-        <div class="ai-bubble user-bubble bg-primary text-white p-3 rounded-4 shadow-sm" style="max-width: 85%;">
-            <p class="mb-0 small fw-medium" style="white-space: pre-wrap;">{{ user_msg.content }}</p>
-            <div class="text-start mt-1" style="font-size: 0.65rem; opacity: 0.75;">
-                {{ user_msg.created_at|date:"h:i A" }}
-            </div>
+<div class="chatgpt-message user-turn mb-4 d-flex justify-content-end w-100">
+    <div class="user-message-bubble p-3 rounded-4 shadow-2xs" style="max-width: 80%; background: #f3f4f6; color: #111827;">
+        <div class="small fw-medium text-break" style="white-space: pre-wrap; line-height: 1.6; font-size: 0.93rem;">{{ user_msg.content }}</div>
+        <div class="text-start mt-1 text-muted" style="font-size: 0.65rem; opacity: 0.7;">
+            {{ user_msg.created_at|date:"h:i A" }}
         </div>
     </div>
 </div>
 {% endif %}
 
-<!-- Assistant Message -->
+<!-- Assistant Bot Message (ChatGPT Style) -->
 {% if msg %}
-<div class="ai-message ai-message-bot mb-3 fade-in" id="msg-{{ msg.id }}">
-    <div class="d-flex align-items-start gap-2">
-        <div class="bot-avatar-sm rounded-circle bg-dark text-warning d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm" style="width:34px;height:34px;font-size:1rem;">
-            <i class="bi bi-robot"></i>
-        </div>
+<div class="chatgpt-message bot-turn mb-4 d-flex align-items-start gap-3 w-100" id="msg-{{ msg.id }}">
+    <!-- Bot Avatar Icon -->
+    <div class="chatgpt-avatar rounded-circle bg-dark text-white d-flex align-items-center justify-content-center flex-shrink-0 shadow-2xs" 
+         style="width: 32px; height: 32px; font-size: 0.95rem; margin-top: 2px;">
+        <i class="bi bi-robot"></i>
+    </div>
+    
+    <div class="chatgpt-response-card flex-fill" style="min-width: 0;">
         
-        <div class="ai-bubble bot-bubble bg-white border p-3 rounded-4 shadow-sm flex-fill" style="max-width: 90%;">
-            <!-- Header with time & speed -->
-            <div class="d-flex align-items-center justify-content-between mb-2 border-bottom pb-1">
-                <span class="badge bg-light text-primary border small">
-                    <i class="bi bi-check2-circle me-1"></i> استجابة تحليلية
+        <!-- Header Info (Latency badge + Time) -->
+        <div class="d-flex align-items-center justify-content-between mb-2">
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-2 py-0 rounded-pill" style="font-size: 0.68rem;">
+                    استجابة ذكية
                 </span>
-                <span class="text-muted" style="font-size: 0.7rem;">
-                    <i class="bi bi-stopwatch me-1"></i> {{ msg.execution_time_ms }} ms
-                </span>
+                {% if msg.execution_time_ms %}
+                    {% if msg.execution_time_ms < 60 %}
+                    <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-0 rounded-pill" style="font-size: 0.65rem;">
+                        <i class="bi bi-lightning-charge-fill text-warning me-1"></i> {{ msg.execution_time_ms }} ms (استجابة فورية ⚡)
+                    </span>
+                    {% else %}
+                    <span class="badge bg-light text-muted border px-2 py-0 rounded-pill" style="font-size: 0.65rem;">
+                        <i class="bi bi-lightning-charge-fill text-warning me-1"></i> {{ msg.execution_time_ms }} ms
+                    </span>
+                    {% endif %}
+                {% endif %}
             </div>
+            <span class="text-muted" style="font-size: 0.68rem;">{{ msg.created_at|date:"h:i A" }}</span>
+        </div>
 
-            <!-- Content Summary -->
-            <div class="ai-text-content small text-dark mb-2" style="line-height: 1.6; white-space: pre-wrap;">{{ msg.content|safe }}</div>
+        <!-- Main Formatted Response Text -->
+        <div class="ai-text-content text-dark mb-2" id="msg-text-{{ msg.id }}" style="font-size: 0.92rem; line-height: 1.75; color: #1e293b; word-break: break-word;">{{ msg.content|format_ai_markdown }}</div>
 
-            <!-- Interactive Chart.js Canvas (if available) -->
-            {% if msg.chart_config_json %}
-            <div class="ai-chart-container p-2 my-2 bg-light rounded-3 border" style="position: relative; height: 240px;">
-                <canvas class="ai-chart-canvas" data-chart='{{ msg.chart_config_json|safe|escapejs }}'></canvas>
-            </div>
-            {% endif %}
+        <!-- ⚡ Interactive Staged Action Card (Human-in-the-Loop Confirmation) -->
+        {% if msg.has_pending_action %}
+        {% include 'ai_assistant/_action_card.html' %}
+        {% endif %}
 
-            <!-- Data Table (if available) -->
-            {% if msg.raw_data_json %}
-            <div class="ai-data-table-wrapper my-2 border rounded-3 overflow-hidden">
-                <div class="d-flex align-items-center justify-content-between bg-light px-2 py-1 border-bottom">
-                    <span class="small fw-bold text-dark"><i class="bi bi-table me-1"></i> البيانات المستخرجة ({{ msg.raw_data_json|length }} سجل):</span>
-                    <a href="{% url 'ai_assistant:chat_export_excel' msg.id %}" class="btn btn-xs btn-outline-success rounded-pill px-2 py-0" style="font-size: 0.7rem;" title="تصدير إلى Excel">
-                        <i class="bi bi-file-earmark-excel me-1"></i> Excel
+        <!-- Interactive Chart.js Canvas Widget (if available) -->
+        {% if msg.chart_config_json %}
+        <div class="ai-chart-container p-3 my-3 bg-white rounded-3 border shadow-2xs" style="position: relative; height: 260px;">
+            <canvas class="ai-chart-canvas" data-chart='{{ msg.chart_config_json_str }}'></canvas>
+        </div>
+        {% endif %}
+
+        <!-- Extracted Database Table (if available) -->
+        {% if msg.raw_data_json %}
+        <div class="ai-data-table-wrapper my-3 border rounded-3 overflow-hidden shadow-2xs bg-white">
+            <div class="d-flex align-items-center justify-content-between bg-light px-3 py-2 border-bottom flex-wrap gap-2">
+                <span class="small fw-bold text-dark"><i class="bi bi-table me-1 text-primary"></i> البيانات المستخرجة ({{ msg.raw_data_json|length }} سجل):</span>
+                <div class="d-flex align-items-center gap-1.5">
+                    {% if msg.id %}
+                    <a href="{% url 'ai_assistant:chat_export_pdf' msg.id %}" class="btn btn-sm btn-outline-primary rounded-pill px-2.5 py-0.5 d-inline-flex align-items-center gap-1 shadow-2xs" style="font-size: 0.72rem;" title="تصدير تقرير تنفيذي فاخر PDF">
+                        <i class="bi bi-file-earmark-pdf-fill text-danger"></i> تقرير PDF تنفيذي
                     </a>
+                    <a href="{% url 'ai_assistant:chat_export_excel' msg.id %}" class="btn btn-sm btn-outline-success rounded-pill px-2.5 py-0.5 d-inline-flex align-items-center gap-1 shadow-2xs" style="font-size: 0.72rem;" title="تصدير السجلات إلى Excel">
+                        <i class="bi bi-file-earmark-excel-fill text-success"></i> تصدير Excel
+                    </a>
+                    {% endif %}
                 </div>
-                <div class="table-responsive" style="max-height: 200px; -webkit-overflow-scrolling: touch;">
-                    <table class="table table-sm table-striped table-hover mb-0 text-center" style="font-size: 0.75rem;">
-                        <thead class="table-dark text-white sticky-top">
-                            <tr>
-                                {% for key in msg.raw_data_json.0.keys %}
-                                <th class="p-1 px-2 text-nowrap">{{ key }}</th>
-                                {% endfor %}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for row in msg.raw_data_json %}
-                            <tr>
-                                {% for val in row.values %}
-                                <td class="p-1 px-2 text-nowrap">{{ val|default:"-" }}</td>
-                                {% endfor %}
-                            </tr>
+            </div>
+            <div class="table-responsive" style="max-height: 220px; -webkit-overflow-scrolling: touch;">
+                <table class="table table-sm table-striped table-hover mb-0 text-center align-middle" style="font-size: 0.76rem;">
+                    <thead class="table-dark text-white sticky-top">
+                        <tr>
+                            {% for key in msg.raw_data_json.0.keys %}
+                            <th class="py-2 px-3 text-nowrap fw-bold">{{ key|col_title_ar }}</th>
                             {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            {% endif %}
-
-            <!-- Collapsible Safe SQL Query (Auditing) -->
-            {% if msg.sql_query %}
-            <div class="mt-2">
-                <button class="btn btn-link btn-xs text-muted p-0 text-decoration-none" type="button" data-bs-toggle="collapse" data-bs-target="#sql-{{ msg.id }}">
-                    <i class="bi bi-code-slash me-1"></i> <span style="font-size: 0.7rem;">عرض استعلام الـ SQL المنفذ</span>
-                </button>
-                <div class="collapse mt-1" id="sql-{{ msg.id }}">
-                    <div class="bg-dark text-success p-2 rounded-3 text-start font-monospace" style="font-size: 0.7rem; overflow-x: auto; direction: ltr;">
-                        <code>{{ msg.sql_query }}</code>
-                    </div>
-                </div>
-            </div>
-            {% endif %}
-
-            <div class="text-start mt-2" style="font-size: 0.65rem; color: #94a3b8;">
-                {{ msg.created_at|date:"h:i A" }}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in msg.raw_data_json %}
+                        <tr>
+                            {% for k in msg.raw_data_json.0.keys %}
+                            {% with val=row|get_dict_item:k %}
+                            <td class="py-1 px-3 text-nowrap">{{ val|format_cell:k }}</td>
+                            {% endwith %}
+                            {% endfor %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
             </div>
         </div>
+        {% endif %}
+
+        <!-- One-Click Executive Actions (if available) -->
+        {% if msg.suggested_actions %}
+        <div class="ai-actions-bar d-flex flex-wrap align-items-center gap-2 my-2.5">
+            <span class="small text-muted fw-bold" style="font-size: 0.72rem;"><i class="bi bi-lightning-charge-fill text-warning me-1"></i> إجراءات مقترحة:</span>
+            {% for action in msg.suggested_actions %}
+            <a href="{{ action.url }}" class="btn btn-sm {{ action.btn_class|default:'btn-outline-primary' }} rounded-pill px-2.5 py-0.5 d-inline-flex align-items-center gap-1 shadow-2xs hover-scale" style="font-size: 0.72rem;" target="_blank">
+                <i class="bi {{ action.icon }}"></i> {{ action.label }}
+            </a>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Dynamic Contextual Follow-up Suggestion Chips -->
+        {% if msg.follow_up_suggestions %}
+        <div class="ai-follow-up-container mt-2.5 pt-2 border-top border-light-subtle">
+            <div class="small text-muted fw-bold mb-1.5 d-flex align-items-center gap-1" style="font-size: 0.72rem;">
+                <i class="bi bi-stars text-primary"></i> <span>أسئلة تتابعية مقترحة للتحليل:</span>
+            </div>
+            <div class="d-flex flex-wrap gap-1.5">
+                {% for sug in msg.follow_up_suggestions %}
+                <button type="button" class="btn btn-sm btn-light border text-dark rounded-pill px-2.5 py-1 ai-suggestion-chip shadow-2xs d-inline-flex align-items-center gap-1 hover-lift" 
+                        style="font-size: 0.72rem; transition: all 0.2s ease;"
+                        onclick="submitQuickAiPrompt('{{ sug|escapejs }}')">
+                    <i class="bi bi-arrow-return-left text-primary" style="font-size: 0.65rem;"></i> {{ sug }}
+                </button>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Footer Actions (Copy, PDF Export, SQL Auditing) -->
+        <div class="d-flex align-items-center justify-content-between mt-2 pt-2 border-top border-light-subtle">
+            <div class="d-flex align-items-center gap-3">
+                <button type="button" class="btn btn-link btn-xs text-muted p-0 text-decoration-none hover-primary d-inline-flex align-items-center gap-1"
+                        onclick="copyAiMessage(this, '{{ msg.id }}')"
+                        title="نسخ محتوى الرد">
+                    <i class="bi bi-copy"></i> <span style="font-size: 0.72rem;">نسخ</span>
+                </button>
+
+                {% if msg.id %}
+                <a href="{% url 'ai_assistant:chat_export_pdf' msg.id %}" class="btn btn-link btn-xs text-muted p-0 text-decoration-none hover-primary d-inline-flex align-items-center gap-1"
+                   title="تصدير تقرير تنفيذي PDF">
+                    <i class="bi bi-file-earmark-pdf"></i> <span style="font-size: 0.72rem;">تقرير PDF</span>
+                </a>
+                {% endif %}
+
+                {% if msg.sql_query %}
+                <button class="btn btn-link btn-xs text-muted p-0 text-decoration-none hover-primary d-inline-flex align-items-center gap-1" 
+                        type="button" 
+                        data-bs-toggle="collapse" 
+                        data-bs-target="#sql-{{ msg.id }}"
+                        title="عرض استعلام SQL المنفذ">
+                    <i class="bi bi-code-slash"></i> <span style="font-size: 0.72rem;">استعلام SQL</span>
+                </button>
+                {% endif %}
+            </div>
+
+            <div class="text-muted" style="font-size: 0.68rem;">
+                <i class="bi bi-shield-check text-success me-1"></i> استعلام آمن ومباشر
+            </div>
+        </div>
+
+        <!-- Collapsible SQL Query Box -->
+        {% if msg.sql_query %}
+        <div class="collapse mt-2" id="sql-{{ msg.id }}">
+            <div class="p-2 bg-dark rounded-3 text-light position-relative" style="font-family: monospace; font-size: 0.72rem; line-height: 1.5; direction: ltr; text-align: left;">
+                <div class="d-flex align-items-center justify-content-between text-white-50 border-bottom border-secondary pb-1 mb-1" style="font-size: 0.65rem;">
+                    <span><i class="bi bi-database me-1"></i> Generated SQL:</span>
+                    <span class="badge bg-secondary">Read-Only</span>
+                </div>
+                <code>{{ msg.sql_query }}</code>
+            </div>
+        </div>
+        {% endif %}
+
     </div>
 </div>
 {% endif %}

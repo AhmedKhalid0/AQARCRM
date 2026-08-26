@@ -45,3 +45,31 @@ class MetaWebhookView(View):
         # Process payload asynchronously or via ingestion service
         result = WhatsAppIngestionService.process_webhook_payload(payload)
         return JsonResponse({"status": "EVENT_RECEIVED", "result": result}, status=200)
+
+
+class SendWhatsAppMessageAPIView(View):
+    """إرسال رسالة واتساب للعميل عبر REST API"""
+    def post(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return JsonResponse({'error': 'غير مصرح.'}, status=401)
+        try:
+            data = json.loads(request.body.decode('utf-8'))
+        except Exception:
+            data = request.POST
+
+        phone = data.get('phone')
+        message = data.get('message')
+        lead_id = data.get('lead_id')
+
+        if not phone or not message:
+            return JsonResponse({'error': 'رقم الهاتف ونص الرسالة مطلوبان.'}, status=400)
+
+        from .services import WhatsAppCloudApiService
+        lead = None
+        if lead_id:
+            from apps.leads.models import Lead
+            lead = Lead.objects.filter(pk=lead_id).first()
+
+        res = WhatsAppCloudApiService.send_text_message(recipient_phone=phone, message_text=message, lead=lead)
+        return JsonResponse(res, status=200 if res.get('success') else 400)
+

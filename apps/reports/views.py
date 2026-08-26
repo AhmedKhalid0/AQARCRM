@@ -1,6 +1,7 @@
 """Reports Views — Advanced analytics and reporting."""
 import json
 from datetime import timedelta
+from decimal import Decimal
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Sum, Avg, Q, F, Min, Max
@@ -1047,4 +1048,450 @@ def reports_export_view(request):
     response['Content-Disposition'] = f'attachment; filename="financial_{now().strftime("%Y%m%d")}.xlsx"'
     wb.save(response)
     return response
+
+
+# ─── Cash Flow & Collection Forecast Report ───────────────────────────────────
+
+AR_MONTHS_MAP = {
+    1: 'يناير', 2: 'فبراير', 3: 'مارس', 4: 'أبريل',
+    5: 'مايو', 6: 'يونيو', 7: 'يوليو', 8: 'أغسطس',
+    9: 'سبتمبر', 10: 'أكتوبر', 11: 'نوفمبر', 12: 'ديسمبر'
+}
+
+
+@login_required
+def cash_flow_report_view(request):
+    """تقرير التدفقات النقدية والتنبؤ بالتحصيل المستقبلي."""
+    if not has_role(request.user, 'admin', 'sales_manager', 'accountant'):
+        return render(request, 'reports/unauthorized.html')
+
+    from apps.payments.models import Invoice, Installment, InstallmentPayment
+    from apps.cheques.models import Cheque
+
+    ctx = _base_context(request)
+    today = timezone.now().date()
+    agent_id = ctx['selected_agent']
+    project_filter = ctx['selected_project']
+
+    # Horizon parsing
+    horizon = request.GET.get('horizon')
+    period = request.GET.get('period')
+
+    if horizon == 'custom' or period == 'custom':
+        horizon = 'custom'
+        forecast_start = ctx['date_from'] if ctx['date_from'] else today
+        forecast_end = ctx['date_to'] if ctx['date_to'] else today + timedelta(days=180)
+        horizon_label = f"فترة مخصصة ({forecast_start} إلى {forecast_end})"
+    elif horizon == '1m':
+        horizon_days = 30
+        horizon_label = 'الشهر القادم (30 يوم)'
+    elif horizon == '3m':
+        horizon_days = 90
+        horizon_label = 'الربع القادم (90 يوم)'
+    elif horizon in ['12m', '1y']:
+        horizon = '1y'
+        horizon_days = 365
+        horizon_label = 'سنة كاملة (12 شهر)'
+    elif horizon == '2y':
+        horizon_days = 365 * 2
+        horizon_label = 'سنتين (24 شهر)'
+    elif horizon == '3y':
+        horizon_days = 365 * 3
+        horizon_label = '3 سنوات (36 شهر)'
+    elif horizon == '4y':
+        horizon_days = 365 * 4
+        horizon_label = '4 سنوات (48 شهر)'
+    elif horizon == '5y':
+        horizon_days = 365 * 5
+        horizon_label = '5 سنوات (60 شهر)'
+    elif horizon == '6y':
+        horizon_days = 365 * 6
+        horizon_label = '6 سنوات (72 شهر)'
+    else:  # '6m' default
+        horizon = '6m'
+        horizon_days = 180
+        horizon_label = 'النصف سنة القادم (6 أشهر)'
+
+    if horizon != 'custom':
+        forecast_start = today
+        forecast_end = today + timedelta(days=horizon_days)
+
+    # Base Querysets
+    base_installments = Installment.objects.filter(
+        invoice__status__in=['active', 'completed']
+    ).select_related('invoice', 'invoice__lead', 'invoice__unit', 'invoice__unit__project', 'invoice__lead__assigned_to')
+
+    base_cheques = Cheque.objects.exclude(status__in=['cancelled', 'replaced']).select_related(
+        'invoice', 'invoice__unit', 'invoice__unit__project', 'lead', 'portfolio'
+    )
+
+    base_payments = InstallmentPayment.objects.filter(
+        installment__invoice__status__in=['active', 'completed']
+    ).select_related('installment__invoice')
+
+    if project_filter:
+        base_installments = base_installments.filter(invoice__unit__project_id=project_filter)
+        base_cheques = base_cheques.filter(invoice__unit__project_id=project_filter)
+        base_payments = base_payments.filter(installment__invoice__unit__project_id=project_filter)
+
+    if agent_id:
+        base_installments = base_installments.filter(invoice__lead__assigned_to_id=agent_id)
+        base_cheques = base_cheques.filter(invoice__lead__assigned_to_id=agent_id)
+        base_payments = base_payments.filter(installment__invoice__lead__assigned_to_id=agent_id)
+
+    # ─── 1. KPIs ───
+    # Future Installments in horizon
+    horizon_installments = base_installments.filter(
+        status__in=['pending', 'partial'],
+        due_date__gte=forecast_start,
+        due_date__lte=forecast_end
+    )
+    total_expected_inflow = horizon_installments.aggregate(
+        t=Sum(F('amount') - F('paid_amount'))
+    )['t'] or Decimal('0')
+
+    # Cheques in horizon (In safe or in portfolio)
+    horizon_cheques = base_cheques.filter(
+        status__in=['in_safe', 'in_portfolio'],
+        due_date__gte=forecast_start,
+        due_date__lte=forecast_end
+    )
+    cheques_inflow = horizon_cheques.aggregate(t=Sum('amount'))['t'] or Decimal('0')
+    cheques_count = horizon_cheques.count()
+
+    # Overdue amount
+    overdue_qs = base_installments.filter(
+        status__in=['pending', 'partial', 'overdue'],
+        due_date__lt=today
+    )
+    overdue_amount = overdue_qs.aggregate(t=Sum(F('amount') - F('paid_amount')))['t'] or Decimal('0')
+    overdue_count = overdue_qs.count()
+
+    # Last 30 days collected cash
+    thirty_days_ago = today - timedelta(days=30)
+    collected_l30 = base_payments.filter(
+        payment_date__gte=thirty_days_ago,
+        payment_date__lte=today
+    ).aggregate(t=Sum('amount'))['t'] or Decimal('0')
+
+    # Realization / Efficiency Rate
+    denom = collected_l30 + overdue_amount
+    realization_rate = round((float(collected_l30) / float(denom)) * 100, 1) if denom > 0 else 100.0
+
+    # ─── 2. Month-by-Month Forecast Table & Projections ───
+    # Generate list of months from forecast_start to forecast_end
+    monthly_projections = []
+    curr_month = forecast_start.replace(day=1)
+    end_month = forecast_end.replace(day=1)
+
+    chart_forecast_labels = []
+    chart_forecast_installments = []
+    chart_forecast_cheques = []
+    chart_forecast_totals = []
+
+    while curr_month <= end_month:
+        # Next month start
+        if curr_month.month == 12:
+            next_m = curr_month.replace(year=curr_month.year + 1, month=1)
+        else:
+            next_m = curr_month.replace(month=curr_month.month + 1)
+        month_end = next_m - timedelta(days=1)
+
+        m_inst_qs = base_installments.filter(
+            status__in=['pending', 'partial'],
+            due_date__gte=max(forecast_start, curr_month),
+            due_date__lte=min(forecast_end, month_end)
+        )
+        m_inst_amount = m_inst_qs.aggregate(t=Sum(F('amount') - F('paid_amount')))['t'] or Decimal('0')
+        m_inst_count = m_inst_qs.count()
+
+        m_chq_qs = base_cheques.filter(
+            status__in=['in_safe', 'in_portfolio'],
+            due_date__gte=max(forecast_start, curr_month),
+            due_date__lte=min(forecast_end, month_end)
+        )
+        m_chq_amount = m_chq_qs.aggregate(t=Sum('amount'))['t'] or Decimal('0')
+        m_chq_count = m_chq_qs.count()
+
+        m_total = m_inst_amount
+
+        m_name = f"{AR_MONTHS_MAP.get(curr_month.month, '')} {curr_month.year}"
+        m_code = curr_month.strftime('%Y/%m')
+
+        monthly_projections.append({
+            'month_code': m_code,
+            'month_name': m_name,
+            'installments_count': m_inst_count,
+            'installments_amount': m_inst_amount,
+            'cheques_count': m_chq_count,
+            'cheques_amount': m_chq_amount,
+            'total_projected': m_total,
+            'is_current': (curr_month.year == today.year and curr_month.month == today.month),
+        })
+
+        chart_forecast_labels.append(m_code)
+        chart_forecast_installments.append(float(m_inst_amount))
+        chart_forecast_cheques.append(float(m_chq_amount))
+        chart_forecast_totals.append(float(m_total))
+
+        curr_month = next_m
+
+    # ─── 3. Historical Collections (Past 6 Months) for Trend Chart ───
+    six_months_back = (today.replace(day=1) - timedelta(days=150)).replace(day=1)
+    hist_payments = base_payments.filter(
+        payment_date__gte=six_months_back,
+        payment_date__lte=today
+    ).annotate(month=TruncMonth('payment_date')).values('month').annotate(
+        total=Sum('amount')
+    ).order_by('month')
+
+    hist_labels = []
+    hist_values = []
+    for h in hist_payments:
+        if h['month']:
+            hist_labels.append(h['month'].strftime('%Y/%m'))
+            hist_values.append(float(h['total'] or 0))
+
+    # ─── 4. Project-wise Cash Flow Breakdown ───
+    projects_breakdown = []
+    active_invoices = Invoice.objects.filter(status__in=['active', 'completed'])
+    if project_filter:
+        active_invoices = active_invoices.filter(unit__project_id=project_filter)
+    if agent_id:
+        active_invoices = active_invoices.filter(lead__assigned_to_id=agent_id)
+
+    projects_qs = Project.objects.filter(is_active=True)
+    if project_filter:
+        projects_qs = projects_qs.filter(pk=project_filter)
+
+    for p in projects_qs:
+        p_invoices = active_invoices.filter(unit__project=p)
+        if not p_invoices.exists():
+            continue
+        p_contracts_count = p_invoices.count()
+        p_total_value = p_invoices.aggregate(s=Sum('total_amount'))['s'] or Decimal('0')
+        p_collected = p_invoices.aggregate(s=Sum('paid_amount'))['s'] or Decimal('0')
+
+        p_expected = horizon_installments.filter(invoice__unit__project=p).aggregate(
+            t=Sum(F('amount') - F('paid_amount'))
+        )['t'] or Decimal('0')
+
+        p_overdue = overdue_qs.filter(invoice__unit__project=p).aggregate(
+            t=Sum(F('amount') - F('paid_amount'))
+        )['t'] or Decimal('0')
+
+        share_pct = round((float(p_expected) / float(total_expected_inflow) * 100), 1) if total_expected_inflow > 0 else 0
+
+        projects_breakdown.append({
+            'project': p,
+            'contracts_count': p_contracts_count,
+            'total_value': p_total_value,
+            'collected': p_collected,
+            'expected_horizon': p_expected,
+            'overdue': p_overdue,
+            'share_pct': share_pct,
+        })
+
+    projects_breakdown.sort(key=lambda x: -x['expected_horizon'])
+
+    # ─── 5. Sales Agent Cash Flow Breakdown ───
+    agents_breakdown = []
+    agents_list = UserProfile.objects.filter(
+        is_active=True,
+        role__name__in=['sales_agent', 'sales_manager']
+    ).select_related('user')
+    if agent_id:
+        agents_list = agents_list.filter(user_id=agent_id)
+
+    for ag in agents_list:
+        ag_invoices = active_invoices.filter(lead__assigned_to=ag.user)
+        if not ag_invoices.exists():
+            continue
+        ag_contracts_count = ag_invoices.count()
+        ag_expected = horizon_installments.filter(invoice__lead__assigned_to=ag.user).aggregate(
+            t=Sum(F('amount') - F('paid_amount'))
+        )['t'] or Decimal('0')
+        ag_overdue = overdue_qs.filter(invoice__lead__assigned_to=ag.user).aggregate(
+            t=Sum(F('amount') - F('paid_amount'))
+        )['t'] or Decimal('0')
+
+        agents_breakdown.append({
+            'agent': ag,
+            'contracts_count': ag_contracts_count,
+            'expected_horizon': ag_expected,
+            'overdue': ag_overdue,
+        })
+
+    agents_breakdown.sort(key=lambda x: -x['expected_horizon'])
+
+    # ─── 6. Upcoming Schedules (Cheques & High-Value Installments) ───
+    upcoming_cheques_list = horizon_cheques.order_by('due_date')[:15]
+    upcoming_installments_list = horizon_installments.order_by('due_date')[:25]
+
+    ctx.update({
+        'horizon': horizon,
+        'horizon_label': horizon_label,
+        'forecast_start': forecast_start,
+        'forecast_end': forecast_end,
+        'total_expected_inflow': total_expected_inflow,
+        'cheques_inflow': cheques_inflow,
+        'cheques_count': cheques_count,
+        'overdue_amount': overdue_amount,
+        'overdue_count': overdue_count,
+        'collected_l30': collected_l30,
+        'realization_rate': realization_rate,
+        'monthly_projections': monthly_projections,
+        'projects_breakdown': projects_breakdown,
+        'agents_breakdown': agents_breakdown,
+        'upcoming_cheques_list': upcoming_cheques_list,
+        'upcoming_installments_list': upcoming_installments_list,
+        # Chart JSON Data
+        'chart_forecast_labels': json.dumps(chart_forecast_labels),
+        'chart_forecast_installments': json.dumps(chart_forecast_installments),
+        'chart_forecast_cheques': json.dumps(chart_forecast_cheques),
+        'chart_forecast_totals': json.dumps(chart_forecast_totals),
+        'hist_labels': json.dumps(hist_labels),
+        'hist_values': json.dumps(hist_values),
+        'project_chart_labels': json.dumps([p['project'].name for p in projects_breakdown[:6]]),
+        'project_chart_values': json.dumps([float(p['expected_horizon']) for p in projects_breakdown[:6]]),
+    })
+
+    return render(request, 'reports/cash_flow.html', ctx)
+
+
+@login_required
+def export_cash_flow_report(request):
+    """تصدير تقرير التدفقات النقدية إلى Excel بتفاصيل كاملة."""
+    if not has_role(request.user, 'admin', 'sales_manager', 'accountant'):
+        return HttpResponse(status=403)
+
+    from apps.payments.models import Installment
+    from apps.cheques.models import Cheque
+    import openpyxl
+    from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
+    from django.utils.timezone import now
+
+    today = timezone.now().date()
+    horizon = request.GET.get('horizon', '6m')
+    date_from_str = request.GET.get('date_from')
+    date_to_str = request.GET.get('date_to')
+
+    if horizon == '1m':
+        horizon_days = 30
+    elif horizon == '3m':
+        horizon_days = 90
+    elif horizon == '6m':
+        horizon_days = 180
+    elif horizon in ['12m', '1y']:
+        horizon_days = 365
+    elif horizon == '2y':
+        horizon_days = 365 * 2
+    elif horizon == '3y':
+        horizon_days = 365 * 3
+    elif horizon == '4y':
+        horizon_days = 365 * 4
+    elif horizon == '5y':
+        horizon_days = 365 * 5
+    elif horizon == '6y':
+        horizon_days = 365 * 6
+    elif horizon == 'custom' and date_from_str and date_to_str:
+        try:
+            from datetime import datetime
+            forecast_start = datetime.strptime(date_from_str, '%Y-%m-%d').date()
+            forecast_end = datetime.strptime(date_to_str, '%Y-%m-%d').date()
+        except ValueError:
+            forecast_start = today
+            forecast_end = today + timedelta(days=180)
+    else:
+        horizon_days = 180
+
+    if horizon != 'custom':
+        forecast_start = today
+        forecast_end = today + timedelta(days=horizon_days)
+
+    agent_id = request.GET.get('agent')
+    project_id = request.GET.get('project')
+
+    installments_qs = Installment.objects.filter(
+        invoice__status__in=['active', 'completed'],
+        status__in=['pending', 'partial'],
+        due_date__gte=forecast_start,
+        due_date__lte=forecast_end
+    ).select_related('invoice', 'invoice__lead', 'invoice__unit', 'invoice__unit__project')
+
+    cheques_qs = Cheque.objects.filter(
+        status__in=['in_safe', 'in_portfolio'],
+        due_date__gte=forecast_start,
+        due_date__lte=forecast_end
+    ).select_related('invoice', 'lead', 'portfolio')
+
+    if project_id:
+        installments_qs = installments_qs.filter(invoice__unit__project_id=project_id)
+        cheques_qs = cheques_qs.filter(invoice__unit__project_id=project_id)
+    if agent_id:
+        installments_qs = installments_qs.filter(invoice__lead__assigned_to_id=agent_id)
+        cheques_qs = cheques_qs.filter(invoice__lead__assigned_to_id=agent_id)
+
+    wb = openpyxl.Workbook()
+
+    # Sheet 1: الأقساط المتوقعة
+    ws1 = wb.active
+    ws1.title = 'التدفقات النقدية المتوقعة'
+    ws1.sheet_view.rightToLeft = True
+
+    header_font = Font(name='Cairo', size=11, bold=True, color='FFFFFF')
+    header_fill = PatternFill(start_color='1E293B', end_color='1E293B', fill_type='solid')
+
+    headers1 = ['رقم العقد', 'اسم العميل', 'رقم الهاتف', 'المشروع', 'رقم الوحدة', 'بيان القسط', 'قيمة القسط', 'المدفوع', 'المتبقي المتوقع', 'تاريخ الاستحقاق']
+    ws1.append(headers1)
+    for col_num, _ in enumerate(headers1, 1):
+        cell = ws1.cell(row=1, column=col_num)
+        cell.font = header_font
+        cell.fill = header_fill
+        cell.alignment = Alignment(horizontal='center', vertical='center')
+
+    for inst in installments_qs.order_by('due_date'):
+        ws1.append([
+            inst.invoice.invoice_number,
+            inst.invoice.lead.full_name,
+            inst.invoice.lead.phone,
+            inst.invoice.unit.project.name if inst.invoice.unit else '',
+            inst.invoice.unit.unit_number if inst.invoice.unit else '',
+            inst.label,
+            float(inst.amount),
+            float(inst.paid_amount),
+            float(inst.remaining),
+            inst.due_date.strftime('%Y/%m/%d'),
+        ])
+
+    # Sheet 2: الشيكات تحت التحصيل
+    ws2 = wb.create_sheet('الشيكات تحت التحصيل')
+    ws2.sheet_view.rightToLeft = True
+    headers2 = ['رقم الشيك', 'العميل', 'البنك', 'الساحب', 'المبلغ', 'تاريخ الاستحقاق', 'الحالة', 'رقم الحافظة']
+    ws2.append(headers2)
+    for col_num, _ in enumerate(headers2, 1):
+        cell = ws2.cell(row=1, column=col_num)
+        cell.font = header_font
+        cell.fill = header_fill
+        cell.alignment = Alignment(horizontal='center', vertical='center')
+
+    for chq in cheques_qs.order_by('due_date'):
+        ws2.append([
+            chq.cheque_number,
+            chq.lead.full_name,
+            chq.bank_name,
+            chq.drawer_name,
+            float(chq.amount),
+            chq.due_date.strftime('%Y/%m/%d'),
+            chq.get_status_display(),
+            chq.portfolio.portfolio_number if chq.portfolio else 'خزينة الشركة',
+        ])
+
+    response = HttpResponse(
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    response['Content-Disposition'] = f'attachment; filename="cash_flow_forecast_{now().strftime("%Y%m%d")}.xlsx"'
+    wb.save(response)
+    return response
+
 

@@ -2,6 +2,15 @@
 
 # Production server
 gunicorn==23.0.0
+uvicorn[standard]>=0.34.0
 
 # Production database
 psycopg2==2.9.10
+
+# Error Tracking & Monitoring
+sentry-sdk>=2.0.0
+
+# Cloud Storage & Off-site Backups (Cloudflare R2 / AWS S3)
+boto3>=1.35.0
+
+

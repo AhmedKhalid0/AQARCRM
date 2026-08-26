@@ -31,7 +31,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
 class UserDetailSerializer(serializers.ModelSerializer):
     """Detailed user profile for /auth/me/ endpoint."""
-    user = UserSerializer(source='*', read_only=True)
+    user = UserSerializer(read_only=True)
     role_name = serializers.CharField(source='role.name', read_only=True)
     role_name_ar = serializers.CharField(source='role.name_ar', read_only=True)
     full_name = serializers.CharField(read_only=True)
@@ -42,3 +42,25 @@ class UserDetailSerializer(serializers.ModelSerializer):
         model = UserProfile
         fields = ['id', 'user', 'role_name', 'role_name_ar', 'phone',
                   'avatar', 'full_name', 'is_admin', 'is_manager']
+
+
+class UserSelfProfileUpdateSerializer(serializers.Serializer):
+    """Serializer لتعديل المستخدم لبياناته الشخصية عبر REST API"""
+    first_name = serializers.CharField(required=False, max_length=150)
+    last_name = serializers.CharField(required=False, max_length=150)
+    email = serializers.EmailField(required=False)
+    phone = serializers.CharField(required=False, allow_blank=True, max_length=20)
+    avatar = serializers.ImageField(required=False, allow_null=True)
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    """Serializer لتغيير كلمة المرور عبر REST API"""
+    old_password = serializers.CharField(required=True, write_only=True)
+    new_password = serializers.CharField(required=True, write_only=True, min_length=8)
+    confirm_password = serializers.CharField(required=True, write_only=True)
+
+    def validate(self, data):
+        if data['new_password'] != data['confirm_password']:
+            raise serializers.ValidationError({"confirm_password": "كلمتا المرور غير متطابقتين."})
+        return data
+

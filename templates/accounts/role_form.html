@@ -1,0 +1,435 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ title }} | AQAR CRM{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'settings_dashboard' %}" class="text-decoration-none">الإعدادات</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'role_list' %}" class="text-decoration-none">الأدوار والصلاحيات</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{ title }}</li>
+    </ol>
+</nav>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .module-matrix-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        transition: all 0.2s ease;
+        overflow: hidden;
+    }
+    .module-matrix-card.disabled-module {
+        opacity: 0.55;
+        background: #f8fafc;
+    }
+    .module-header {
+        background: #f8fafc;
+        padding: 14px 20px;
+        border-bottom: 1px solid #e2e8f0;
+    }
+    .preset-btn {
+        font-size: 0.82rem;
+        padding: 6px 14px;
+        border-radius: 20px;
+        font-weight: 700;
+        transition: all 0.15s ease;
+    }
+    .action-checkbox-label {
+        font-size: 0.84rem;
+        cursor: pointer;
+        padding: 6px 10px;
+        border-radius: 8px;
+        transition: background 0.15s ease;
+    }
+    .action-checkbox-label:hover {
+        background: #f1f5f9;
+    }
+    .sticky-actions-bar {
+        position: sticky;
+        bottom: 15px;
+        z-index: 1020;
+        background: rgba(255, 255, 255, 0.92);
+        backdrop-filter: blur(10px);
+        border: 1px solid #cbd5e1;
+        border-radius: 20px;
+        padding: 12px 24px;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0 py-2">
+    <form method="POST" id="rolePermissionsForm">
+        {% csrf_token %}
+
+        <!-- Header -->
+        <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+            <div class="d-flex align-items-center gap-3">
+                <span class="p-2 rounded-3 bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center shadow-sm" style="width:48px;height:48px;">
+                    <i class="bi bi-shield-lock fs-3"></i>
+                </span>
+                <div>
+                    <h1 class="h3 fw-bold mb-1 text-dark">{{ title }}</h1>
+                    <p class="text-muted small mb-0">تحديد الموديولات المتاحة ونطاق رؤية البيانات والعمليات المصرح بها</p>
+                </div>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{% url 'role_list' %}" class="btn btn-outline-secondary rounded-pill px-4 py-2 fw-bold">
+                    إلغاء
+                </a>
+                <button type="submit" class="btn btn-primary rounded-pill px-4 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-check-circle-fill"></i>
+                    <span>حفظ الصلاحيات</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Presets Quick Bar -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4" style="background: linear-gradient(135deg, #1e293b, #0f172a); color: #ffffff;">
+            <div class="card-body p-4">
+                <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
+                    <div>
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            <i class="bi bi-stars text-warning fs-5"></i>
+                            <h5 class="fw-bold mb-0 text-white">قوالب الصلاحيات الجاهزة (1-Click Presets)</h5>
+                        </div>
+                        <p class="small text-white-50 mb-0">اختر قالباً تم إعداده مسبقاً وفق أفضل ممارسات الشركات العقارية أو خصص كل شيء يدوياً:</p>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-light btn-sm preset-btn" onclick="applyPreset('sales_agent')">
+                            🚀 مسؤول مبيعات
+                        </button>
+                        <button type="button" class="btn btn-light btn-sm preset-btn" onclick="applyPreset('sales_manager')">
+                            👔 مدير مبيعات
+                        </button>
+                        <button type="button" class="btn btn-light btn-sm preset-btn" onclick="applyPreset('accountant')">
+                            💰 محاسب مالي
+                        </button>
+                        <button type="button" class="btn btn-light btn-sm preset-btn" onclick="applyPreset('marketing')">
+                            📢 تسويق
+                        </button>
+                        <button type="button" class="btn btn-light btn-sm preset-btn" onclick="applyPreset('broker_manager')">
+                            🤝 بروكرز
+                        </button>
+                        <button type="button" class="btn btn-light btn-sm preset-btn" onclick="applyPreset('auditor')">
+                            🔍 مدقق / جودة
+                        </button>
+                        <button type="button" class="btn btn-outline-danger text-white btn-sm preset-btn border-white" onclick="toggleFullAccess(true)">
+                            👑 وصول كامل
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Role Basic Info Card -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-header bg-white py-3 px-4 border-bottom">
+                <h5 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+                    <i class="bi bi-info-circle-fill text-primary"></i>
+                    بيانات الدور الوظيفي
+                </h5>
+            </div>
+            <div class="card-body p-4">
+                <div class="row g-3">
+                    <div class="col-md-5">
+                        <label class="form-label fw-bold small text-dark">المسمى الوظيفي بالعربية <span class="text-danger">*</span></label>
+                        {{ form.name_ar }}
+                        {% if form.name_ar.errors %}<div class="text-danger small mt-1">{{ form.name_ar.errors.0 }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold small text-dark">الرمز التعريفي بالنظام (Slug/Code) <span class="text-danger">*</span></label>
+                        {{ form.name }}
+                        <div class="form-text small">يُفضل بالإنجليزية بأحرف صغيرة، مثل: `sales_agent` أو `crm_analyst`</div>
+                        {% if form.name.errors %}<div class="text-danger small mt-1">{{ form.name.errors.0 }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-3 d-flex align-items-center pt-3">
+                        <div class="form-check form-switch ps-0 pe-5">
+                            {{ form.is_active }}
+                            <label class="form-check-label fw-bold text-dark me-2" for="{{ form.is_active.id_for_label }}">
+                                تفعيل هذا الدور في النظام
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Full Access Master Switch -->
+        <div class="card border-primary border-2 shadow-sm rounded-4 mb-4 bg-primary-subtle bg-opacity-25">
+            <div class="card-body p-4">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="p-3 rounded-circle bg-primary text-white fs-4">
+                            <i class="bi bi-key-fill"></i>
+                        </div>
+                        <div>
+                            <h5 class="fw-bold mb-1 text-dark">صلاحيات الإدارة العامة والوصول الشامل (Full Access Superadmin)</h5>
+                            <p class="text-muted small mb-0">عند تفعيل هذا الخيار، يتم منح صاحب هذا الدور صلاحيات كاملة غير مقيدة على كافة السجلات والإعدادات والموديولات.</p>
+                        </div>
+                    </div>
+                    <div class="form-check form-switch fs-4">
+                        <input class="form-check-input" type="checkbox" role="switch" id="fullAccessSwitch" name="full_access" onchange="handleFullAccessToggle(this.checked)" {% if role.name == 'admin' or role_permissions.full_access %}checked{% endif %}>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section Title & Quick Select All -->
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <h4 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+                <i class="bi bi-grid-3x3-gap-fill text-primary"></i>
+                مصفوفة الصلاحيات حسب الموديولات
+            </h4>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" onclick="setAllPermissions(true)">
+                    <i class="bi bi-check-all"></i> تحديد جميع الصلاحيات
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="setAllPermissions(false)">
+                    <i class="bi bi-x"></i> إلغاء تحديد الكل
+                </button>
+            </div>
+        </div>
+
+        <!-- Modules Matrix Grid -->
+        <div class="row g-4 mb-5" id="permissionsMatrixContainer">
+            {% for mod in modules_registry %}
+                {% with mod_id=mod.id %}
+                <div class="col-lg-6">
+                    <div class="module-matrix-card h-100 shadow-sm" id="card_module_{{ mod_id }}">
+                        <!-- Module Header -->
+                        <div class="module-header d-flex align-items-center justify-content-between">
+                            <div class="d-flex align-items-center gap-2.5">
+                                <span class="p-2 rounded-3 bg-white text-primary border shadow-xs">
+                                    <i class="bi {{ mod.icon }} fs-5"></i>
+                                </span>
+                                <div>
+                                    <h6 class="fw-bold mb-0 text-dark">{{ mod.name_ar }}</h6>
+                                    <small class="text-muted font-monospace" style="font-size:0.75rem;">{{ mod_id }}</small>
+                                </div>
+                            </div>
+                            <div class="form-check form-switch ps-0 pe-4">
+                                <input class="form-check-input module-enable-switch" type="checkbox" role="switch"
+                                       id="module_{{ mod_id }}_enabled" name="module_{{ mod_id }}_enabled"
+                                       onchange="handleModuleToggle('{{ mod_id }}', this.checked)">
+                                <label class="form-check-label small fw-bold text-dark me-2" for="module_{{ mod_id }}_enabled">
+                                    تفعيل الموديول
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Module Body -->
+                        <div class="p-4" id="body_module_{{ mod_id }}">
+                            <!-- Data Scope Selector -->
+                            <div class="mb-3.5 pb-3 border-bottom">
+                                <label class="form-label fw-bold small text-dark d-flex align-items-center gap-1.5 mb-1.5">
+                                    <i class="bi bi-eye-fill text-secondary"></i>
+                                    نطاق رؤية البيانات (Data Scope):
+                                </label>
+                                <div class="row g-2">
+                                    <div class="col-6">
+                                        <div class="form-check p-2.5 border rounded-3 bg-light">
+                                            <input class="form-check-input scope-radio" type="radio" name="module_{{ mod_id }}_scope" id="scope_{{ mod_id }}_assigned" value="assigned_only" checked>
+                                            <label class="form-check-label small fw-bold text-dark" for="scope_{{ mod_id }}_assigned">
+                                                👤 سجلاته وما أُسند إليه فقط
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div class="col-6">
+                                        <div class="form-check p-2.5 border rounded-3 bg-light">
+                                            <input class="form-check-input scope-radio" type="radio" name="module_{{ mod_id }}_scope" id="scope_{{ mod_id }}_all" value="all">
+                                            <label class="form-check-label small fw-bold text-dark" for="scope_{{ mod_id }}_all">
+                                                🌐 جميع سجلات الشركة
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Granular Actions -->
+                            <div>
+                                <label class="form-label fw-bold small text-muted mb-2">الصلاحيات والعمليات المصرح بها:</label>
+                                <div class="row g-2">
+                                    {% for act in mod.actions %}
+                                    <div class="col-6">
+                                        <label class="action-checkbox-label d-flex align-items-center gap-2 border rounded-3 w-100" for="perm_{{ mod_id }}_{{ act.id }}">
+                                            <input class="form-check-input perm-checkbox perm-checkbox-{{ mod_id }}" type="checkbox"
+                                                   id="perm_{{ mod_id }}_{{ act.id }}" name="perm_{{ mod_id }}_{{ act.id }}">
+                                            <span class="small fw-semibold text-dark">{{ act.name_ar }}</span>
+                                        </label>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endwith %}
+            {% endfor %}
+        </div>
+
+        <!-- Sticky Bottom Save Bar -->
+        <div class="sticky-actions-bar d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center gap-2 text-muted small">
+                <i class="bi bi-shield-check text-success fs-5"></i>
+                <span>يتم تطبيق الصلاحيات فورياً على جميع المستخدمين التابعين لهذا الدور بمجرد الحفظ.</span>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{% url 'role_list' %}" class="btn btn-light rounded-pill px-4 py-2 fw-bold">إلغاء</a>
+                <button type="submit" class="btn btn-primary rounded-pill px-5 py-2 fw-bold shadow">
+                    حفظ وتحديث الصلاحيات
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Embedded JSON Presets & Existing Role Configuration
+    const ROLE_PRESETS = {{ role_presets_json|safe }};
+    const EXISTING_ROLE_PERMS = {{ role_permissions|default:'{}'|safe }};
+
+    function handleFullAccessToggle(isFull) {
+        const matrixContainer = document.getElementById('permissionsMatrixContainer');
+        if (isFull) {
+            matrixContainer.style.opacity = '0.3';
+            matrixContainer.style.pointerEvents = 'none';
+        } else {
+            matrixContainer.style.opacity = '1';
+            matrixContainer.style.pointerEvents = 'auto';
+        }
+    }
+
+    function toggleFullAccess(state) {
+        const sw = document.getElementById('fullAccessSwitch');
+        sw.checked = state;
+        handleFullAccessToggle(state);
+    }
+
+    function handleModuleToggle(modId, isEnabled) {
+        const card = document.getElementById('card_module_' + modId);
+        const checkboxes = document.querySelectorAll('.perm-checkbox-' + modId);
+        const radios = document.querySelectorAll('input[name="module_' + modId + '_scope"]');
+        
+        if (isEnabled) {
+            card.classList.remove('disabled-module');
+            checkboxes.forEach(cb => cb.disabled = false);
+            radios.forEach(r => r.disabled = false);
+        } else {
+            card.classList.add('disabled-module');
+            checkboxes.forEach(cb => {
+                cb.disabled = true;
+                cb.checked = false;
+            });
+            radios.forEach(r => r.disabled = true);
+        }
+    }
+
+    function applyPreset(presetKey) {
+        toggleFullAccess(false);
+        const preset = ROLE_PRESETS[presetKey];
+        if (!preset) return;
+
+        // Auto-fill Arabic name if empty
+        const nameArInput = document.getElementById('id_name_ar');
+        const nameInput = document.getElementById('id_name');
+        if (nameArInput && !nameArInput.value) {
+            nameArInput.value = preset.name_ar;
+        }
+        if (nameInput && !nameInput.value) {
+            nameInput.value = presetKey;
+        }
+
+        const modules = preset.modules || {};
+
+        // Loop all modules in DOM
+        document.querySelectorAll('.module-enable-switch').forEach(sw => {
+            const modId = sw.id.replace('module_', '').replace('_enabled', '');
+            const modConfig = modules[modId];
+
+            if (modConfig && modConfig.enabled) {
+                sw.checked = true;
+                handleModuleToggle(modId, true);
+
+                // Set Scope
+                const scopeVal = modConfig.scope || 'assigned_only';
+                const scopeRadio = document.querySelector(`input[name="module_${modId}_scope"][value="${scopeVal}"]`);
+                if (scopeRadio) scopeRadio.checked = true;
+
+                // Set Granular Permissions
+                document.querySelectorAll(`.perm-checkbox-${modId}`).forEach(cb => {
+                    const actId = cb.id.replace(`perm_${modId}_`, '');
+                    cb.checked = !!modConfig[actId];
+                });
+            } else {
+                sw.checked = false;
+                handleModuleToggle(modId, false);
+            }
+        });
+    }
+
+    function loadExistingPermissions(config) {
+        if (!config) return;
+        if (config.full_access) {
+            toggleFullAccess(true);
+            return;
+        }
+
+        toggleFullAccess(false);
+        const modules = config.modules || {};
+
+        document.querySelectorAll('.module-enable-switch').forEach(sw => {
+            const modId = sw.id.replace('module_', '').replace('_enabled', '');
+            const modConfig = modules[modId];
+
+            if (modConfig && modConfig.enabled) {
+                sw.checked = true;
+                handleModuleToggle(modId, true);
+
+                const scopeVal = modConfig.scope || 'assigned_only';
+                const scopeRadio = document.querySelector(`input[name="module_${modId}_scope"][value="${scopeVal}"]`);
+                if (scopeRadio) scopeRadio.checked = true;
+
+                document.querySelectorAll(`.perm-checkbox-${modId}`).forEach(cb => {
+                    const actId = cb.id.replace(`perm_${modId}_`, '');
+                    cb.checked = !!modConfig[actId];
+                });
+            } else {
+                sw.checked = false;
+                handleModuleToggle(modId, false);
+            }
+        });
+    }
+
+    function setAllPermissions(grantAll) {
+        toggleFullAccess(false);
+        document.querySelectorAll('.module-enable-switch').forEach(sw => {
+            sw.checked = grantAll;
+            const modId = sw.id.replace('module_', '').replace('_enabled', '');
+            handleModuleToggle(modId, grantAll);
+            if (grantAll) {
+                document.querySelectorAll(`.perm-checkbox-${modId}`).forEach(cb => cb.checked = true);
+            }
+        });
+    }
+
+    // Initialize on Page Load
+    document.addEventListener('DOMContentLoaded', function() {
+        if (EXISTING_ROLE_PERMS && (EXISTING_ROLE_PERMS.modules || EXISTING_ROLE_PERMS.full_access)) {
+            loadExistingPermissions(EXISTING_ROLE_PERMS);
+        } else {
+            // Default: initialize as disabled except if preset selected
+            document.querySelectorAll('.module-enable-switch').forEach(sw => {
+                const modId = sw.id.replace('module_', '').replace('_enabled', '');
+                handleModuleToggle(modId, sw.checked);
+            });
+        }
+    });
+</script>
+{% endblock %}

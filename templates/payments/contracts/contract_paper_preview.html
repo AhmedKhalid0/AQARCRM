@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ data.title|default:"عقد بيع وحدة عقارية" }} | {{ data.invoice.invoice_number|default:"معاينة" }}</title>
+    <!-- Google Fonts Cairo & Amiri -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Cairo:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <style>
+        :root {
+            --primary-color: {{ template.primary_color|default:"#1e3a8a" }};
+            --secondary-color: {{ template.secondary_color|default:"#2563eb" }};
+            --font-family: '{{ template.font_family|default:"Cairo" }}', 'Cairo', Tahoma, sans-serif;
+            --base-font-size: {{ template.font_size|default:"12.5px" }};
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-family);
+            font-size: var(--base-font-size);
+            line-height: 1.65;
+            color: #1f2937;
+            background-color: #f3f4f6;
+            padding: {% if is_embed %}0{% else %}20px 0{% endif %};
+            direction: rtl;
+        }
+
+        /* Screen Wrapper */
+        .contract-screen-container {
+            max-width: 880px;
+            margin: 0 auto;
+            background: #ffffff;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            position: relative;
+        }
+
+        /* Print Bar */
+        .no-print-toolbar {
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            background: #1e293b;
+            color: #ffffff;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+
+        .no-print-toolbar .btn-action {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-print { background: #3b82f6; color: #ffffff; }
+        .btn-print:hover { background: #2563eb; }
+        .btn-close-view { background: #475569; color: #ffffff; }
+        .btn-close-view:hover { background: #334155; }
+
+        /* A4 Paper Sheet Styling */
+        .contract-paper {
+            background-color: #ffffff;
+            position: relative;
+            min-height: 1120px;
+            padding: {{ template.margin_top_mm|default:12 }}mm {{ template.margin_right_mm|default:12 }}mm {{ template.margin_bottom_mm|default:12 }}mm {{ template.margin_left_mm|default:12 }}mm;
+        }
+
+        /* Border Styles on Screen */
+        {% if template.border_style == 'classic_double' %}
+        .contract-paper-border {
+            border: 3px double var(--primary-color);
+            outline: 1px solid var(--secondary-color);
+            outline-offset: 4px;
+            padding: 22px;
+            min-height: 100%;
+            position: relative;
+        }
+        {% elif template.border_style == 'modern_single' %}
+        .contract-paper-border {
+            border: 1.5px solid var(--primary-color);
+            padding: 22px;
+            min-height: 100%;
+            position: relative;
+        }
+        {% elif template.border_style == 'islamic_ornament' %}
+        .contract-paper-border {
+            border: 2px solid var(--primary-color);
+            box-shadow: inset 0 0 0 3px #ffffff, inset 0 0 0 5px var(--secondary-color);
+            padding: 24px;
+            min-height: 100%;
+            position: relative;
+        }
+        {% else %}
+        .contract-paper-border {
+            padding: 10px;
+            position: relative;
+        }
+        {% endif %}
+
+        /* Watermark */
+        {% if data.watermark %}
+        .contract-watermark {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-35deg);
+            font-size: 52px;
+            font-weight: 900;
+            color: var(--primary-color);
+            opacity: 0.08;
+            pointer-events: none;
+            white-space: nowrap;
+            z-index: 1;
+            user-select: none;
+        }
+        {% endif %}
+
+        /* Content Layer */
+        .contract-content {
+            position: relative;
+            z-index: 2;
+        }
+
+        /* Header */
+        .contract-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--primary-color);
+            padding-bottom: 10px;
+            margin-bottom: 16px;
+        }
+
+        .contract-header .logo-area {
+            max-width: 160px;
+            text-align: center;
+        }
+
+        .contract-header .logo-area img {
+            max-height: 55px;
+            max-width: 150px;
+            object-fit: contain;
+        }
+
+        .contract-header .header-side {
+            font-size: 11px;
+            color: #4b5563;
+            line-height: 1.5;
+        }
+
+        /* Document Main Title */
+        .contract-doc-title {
+            text-align: center;
+            margin: 12px 0 16px 0;
+            break-after: avoid;
+            page-break-after: avoid;
+        }
+
+        .contract-doc-title h1 {
+            font-size: 19px;
+            font-weight: 800;
+            color: var(--primary-color);
+            display: inline-block;
+            border-bottom: 2px solid var(--secondary-color);
+            padding-bottom: 4px;
+        }
+
+        .contract-doc-title .doc-subtitle {
+            font-size: 11px;
+            color: #6b7280;
+            margin-top: 4px;
+        }
+
+        /* Preamble / Parties */
+        .contract-preamble {
+            background-color: #f8fafc;
+            border-right: 4px solid var(--primary-color);
+            padding: 12px 14px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            text-align: justify;
+            white-space: pre-line;
+            font-size: var(--base-font-size);
+            color: #1e293b;
+            line-height: 1.65;
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        /* Clauses */
+        .contract-clause {
+            margin-bottom: 13px;
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        .clause-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 5px;
+            border-bottom: 1px dashed #cbd5e1;
+            padding-bottom: 3px;
+            break-after: avoid;
+            page-break-after: avoid;
+        }
+
+        .clause-badge {
+            background-color: var(--primary-color);
+            color: #ffffff;
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 3px;
+            white-space: nowrap;
+        }
+
+        .clause-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--primary-color);
+        }
+
+        .clause-body {
+            text-align: justify;
+            white-space: pre-line;
+            font-size: var(--base-font-size);
+            color: #334155;
+            padding-right: 6px;
+            line-height: 1.65;
+        }
+
+        /* Installments Table */
+        .table-contract-installments {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 8px 0;
+            font-size: 11px;
+            break-inside: auto;
+            page-break-inside: auto;
+        }
+
+        .table-contract-installments thead {
+            display: table-header-group;
+        }
+
+        .table-contract-installments tr {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        .table-contract-installments th {
+            background-color: #f1f5f9;
+            color: #0f172a;
+            font-weight: 700;
+            padding: 5px 6px;
+            border: 1px solid #cbd5e1;
+            text-align: right;
+        }
+
+        .table-contract-installments td {
+            padding: 4px 6px;
+            border: 1px solid #e2e8f0;
+            color: #334155;
+        }
+
+        /* Closing Statement */
+        .contract-closing {
+            margin: 18px 0 14px 0;
+            padding: 10px 14px;
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 4px;
+            font-size: var(--base-font-size);
+            text-align: justify;
+            color: #1e293b;
+            font-weight: 600;
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        /* Signature Section */
+        .contract-signatures {
+            margin-top: 22px;
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        .signatures-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
+            text-align: center;
+        }
+
+        .signatures-grid-3 {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 14px;
+            text-align: center;
+        }
+
+        .signature-box {
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 10px 12px;
+            background: #ffffff;
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        .signature-title {
+            font-weight: 700;
+            color: var(--primary-color);
+            margin-bottom: 6px;
+            font-size: 12.5px;
+        }
+
+        .signature-name {
+            font-size: 11.5px;
+            color: #4b5563;
+            margin-bottom: 28px;
+            min-height: 28px;
+        }
+
+        .signature-line {
+            border-top: 1px dashed #94a3b8;
+            padding-top: 4px;
+            font-size: 10.5px;
+            color: #64748b;
+        }
+
+        /* Stamp Box */
+        .stamp-box {
+            border: 2px dashed #94a3b8;
+            border-radius: 6px;
+            height: 75px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #94a3b8;
+            font-size: 11px;
+            font-weight: 600;
+            margin-top: 8px;
+        }
+
+        /* Footer */
+        .contract-footer {
+            margin-top: 20px;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 9.5px;
+            color: #64748b;
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        /* ─────────────────────────────────────────────────────────────
+           Print Media Styles (Multi-page A4 Perfection)
+           ───────────────────────────────────────────────────────────── */
+        @media print {
+            body {
+                background: #ffffff !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                font-size: 11.5px !important;
+                line-height: 1.6 !important;
+            }
+
+            .no-print-toolbar, .btn-print, .no-print {
+                display: none !important;
+            }
+
+            .contract-screen-container {
+                box-shadow: none !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+
+            .contract-paper {
+                min-height: auto !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                background: transparent !important;
+            }
+
+            /* Remove single-block outer border that slices across pages */
+            .contract-paper-border {
+                border: none !important;
+                outline: none !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+            }
+
+            .contract-header {
+                border-bottom: 2px solid var(--primary-color) !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                break-after: avoid;
+                page-break-after: avoid;
+            }
+
+            .table-contract-installments thead {
+                display: table-header-group !important;
+            }
+
+            .table-contract-installments tr {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+            }
+
+            .table-contract-installments th {
+                background-color: #f1f5f9 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            .contract-preamble {
+                background-color: #f8fafc !important;
+                border-right: 4px solid var(--primary-color) !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+            }
+
+            .clause-badge {
+                background-color: var(--primary-color) !important;
+                color: #ffffff !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            .contract-clause {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+                margin-bottom: 11px !important;
+            }
+
+            .clause-header {
+                break-after: avoid !important;
+                page-break-after: avoid !important;
+            }
+
+            .contract-signatures {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+            }
+
+            .signature-box {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+            }
+        }
+
+        @page {
+            size: {{ template.page_size|default:"A4" }} {{ template.page_orientation|default:"portrait" }};
+            margin: {{ template.margin_top_mm|default:12 }}mm {{ template.margin_right_mm|default:12 }}mm {{ template.margin_bottom_mm|default:12 }}mm {{ template.margin_left_mm|default:12 }}mm;
+        }
+    </style>
+</head>
+<body>
+
+    {% if not is_embed and not is_public_client_view %}
+    <!-- Floating Toolbar for Direct View -->
+    <div class="no-print-toolbar">
+        <div class="d-flex align-items-center gap-2">
+            <span style="font-weight:700; font-size:15px;"><i class="bi bi-file-earmark-text me-2"></i> {{ data.title }}</span>
+            {% if is_preview_mode %}
+            <span style="background:#f59e0b; color:#000; font-size:11px; padding:2px 8px; border-radius:4px; font-weight:700;">معاينة تجريبية للقالب</span>
+            {% endif %}
+        </div>
+        <div style="display:flex; gap:10px;">
+            <button onclick="window.print()" class="btn-action btn-print">
+                <i class="bi bi-printer"></i> طباعة فورية (Print A4)
+            </button>
+            {% if data.invoice %}
+            <a href="{% url 'contract_generate' data.invoice.pk %}" class="btn-action btn-close-view">
+                <i class="bi bi-arrow-right"></i> العودة للمحرر
+            </a>
+            {% else %}
+            <a href="{% url 'contract_template_list' %}" class="btn-action btn-close-view">
+                <i class="bi bi-x-lg"></i> إغلاق المعاينة
+            </a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="contract-screen-container">
+        <div class="contract-paper">
+            <div class="contract-paper-border">
+
+                {% if data.watermark %}
+                <!-- Watermark -->
+                <div class="contract-watermark">{{ data.watermark }}</div>
+                {% endif %}
+
+                <div class="contract-content">
+                    {% if template.show_header %}
+                    <!-- Header -->
+                    <div class="contract-header">
+                        <div class="header-side text-end">
+                            <div style="font-weight:800; color:var(--primary-color); font-size:12.5px;">{{ data.placeholders.company_name }}</div>
+                            <div>سجل تجاري: {{ data.placeholders.company_cr }} | بطاقة ضريبية: {{ data.placeholders.company_tax_card }}</div>
+                            <div>{{ data.placeholders.company_address }}</div>
+                        </div>
+
+                        <div class="logo-area">
+                            {% if template.header_logo %}
+                            <img src="{{ template.header_logo.url }}" alt="Logo" style="max-height:55px; max-width:150px; object-fit:contain;">
+                            {% elif data.placeholders.company_logo %}
+                            <img src="{{ data.placeholders.company_logo }}" alt="Logo" style="max-height:55px; max-width:150px; object-fit:contain;">
+                            {% else %}
+                            <div style="font-weight:900; font-size:14px; color:var(--primary-color); letter-spacing:0.5px; border:1.5px solid var(--primary-color); padding:4px 12px; border-radius:4px; white-space:nowrap;">وثيقة بيع معتمدة</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="header-side text-start">
+                            <div style="font-weight:800; color:var(--primary-color); font-size:12.5px;">{{ data.header_left|default:"إدارة العقود والتوثيق" }}</div>
+                            <div>رقم العقد: <strong style="font-family:monospace; font-size:12px;">{{ data.placeholders.contract_number }}</strong></div>
+                            <div>التاريخ: {{ data.placeholders.contract_date }} م</div>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- Main Document Title -->
+                    <div class="contract-doc-title">
+                        <h1>{{ data.title }}</h1>
+                        <div class="doc-subtitle">رقم الوثيقة: {{ data.placeholders.contract_number }} | تحريراً في {{ data.placeholders.contract_date }} م</div>
+                    </div>
+
+                    <!-- Preamble -->
+                    {% if data.preamble %}
+                    <div class="contract-preamble">{{ data.preamble }}</div>
+                    {% endif %}
+
+                    <!-- Clauses -->
+                    <div class="contract-clauses-container">
+                        {% for clause in data.clauses %}
+                        <div class="contract-clause">
+                            <div class="clause-header">
+                                <span class="clause-badge">{{ clause.label }}</span>
+                                <span class="clause-title">{{ clause.title }}</span>
+                            </div>
+                            <div class="clause-body">{{ clause.body|safe }}</div>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <!-- Closing Statement -->
+                    {% if data.closing %}
+                    <div class="contract-closing">{{ data.closing }}</div>
+                    {% endif %}
+
+                    <!-- Signatures Section -->
+                    <div class="contract-signatures">
+                        {% if template.signature_section_type == 'with_witnesses' %}
+                        <div class="signatures-grid-3">
+                            <div class="signature-box">
+                                <div class="signature-title">الطرف الأول (البائع)</div>
+                                <div class="signature-name">عن شركة: {{ data.placeholders.company_name }}<br><small>{{ data.placeholders.company_representative }} ({{ data.placeholders.company_representative_title }})</small></div>
+                                <div class="signature-line">التوقيع / الخاتم</div>
+                            </div>
+                            <div class="signature-box">
+                                <div class="signature-title">الطرف الثاني (المشتري)</div>
+                                <div class="signature-name">{{ data.placeholders.lead_name }}<br><small>الرقم القومي: {{ data.placeholders.lead_national_id }}</small></div>
+                                <div class="signature-line">التوقيع وبصمة الإبهام</div>
+                            </div>
+                            <div class="signature-box">
+                                <div class="signature-title">الشهود والاعتماد</div>
+                                <div class="signature-name">شاهد أول: ......................<br><small>شاهد ثانٍ: ......................</small></div>
+                                <div class="signature-line">توقيع الشهود</div>
+                            </div>
+                        </div>
+                        {% elif template.signature_section_type == 'with_stamp_box' %}
+                        <div class="signatures-grid-3">
+                            <div class="signature-box">
+                                <div class="signature-title">الطرف الأول (البائع)</div>
+                                <div class="signature-name">عن شركة: {{ data.placeholders.company_name }}<br><small>{{ data.placeholders.company_representative }}</small></div>
+                                <div class="signature-line">التوقيع والصفة</div>
+                            </div>
+                            <div class="signature-box">
+                                <div class="signature-title">الطرف الثاني (المشتري)</div>
+                                <div class="signature-name">{{ data.placeholders.lead_name }}<br><small>الرقم القومي: {{ data.placeholders.lead_national_id }}</small></div>
+                                <div class="signature-line">التوقيع وبصمة الإبهام</div>
+                            </div>
+                            <div class="signature-box" style="padding:8px;">
+                                <div class="signature-title">خاتم الشركة الرسمي</div>
+                                <div class="stamp-box">موضع الخاتم المعتمد</div>
+                            </div>
+                        </div>
+                        {% else %}
+                        <!-- Standard Two Party -->
+                        <div class="signatures-grid">
+                            <div class="signature-box">
+                                <div class="signature-title">الطرف الأول (البائع)</div>
+                                <div class="signature-name">عن شركة: {{ data.placeholders.company_name }}<br><small>{{ data.placeholders.company_representative }} ({{ data.placeholders.company_representative_title }})</small></div>
+                                <div class="signature-line">التوقيع والخاتم الرسمي</div>
+                            </div>
+                            <div class="signature-box">
+                                <div class="signature-title">الطرف الثاني (المشتري)</div>
+                                <div class="signature-name">السيد / السيدة: {{ data.placeholders.lead_name }}<br><small>الرقم القومي / جواز السفر: {{ data.placeholders.lead_national_id }}</small></div>
+                                <div class="signature-line">التوقيع وبصمة الإبهام</div>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    {% if template.show_footer %}
+                    <!-- Footer -->
+                    <div class="contract-footer">
+                        <div>{{ data.footer|default:"هذا العقد سند تعاقدي ملزم لكافة أطرافه وفقاً لأحكام القانون المدني." }}</div>
+                        <div style="font-weight:600; color:#94a3b8;">وثيقة بيع رسمية موثقة بالنظام</div>
+                    </div>
+                    {% endif %}
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if request.GET.autoprint == 'true' %}
+    <script>
+        window.addEventListener('load', function() {
+            window.print();
+        });
+    </script>
+    {% endif %}
+
+</body>
+</html>

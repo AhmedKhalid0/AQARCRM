@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ data.title }}</title>
+    <style>
+        @page {
+            size: a4 portrait;
+            margin: 12mm 14mm 12mm 14mm;
+        }
+
+        body {
+            font-family: 'Helvetica', 'Arial', sans-serif;
+            font-size: 10.5px;
+            line-height: 1.55;
+            color: #1f2937;
+            direction: rtl;
+        }
+
+        .header-table {
+            width: 100%;
+            border-bottom: 2px solid {{ template.primary_color|default:"#1e3a8a" }};
+            padding-bottom: 6px;
+            margin-bottom: 12px;
+        }
+
+        .header-title {
+            text-align: center;
+            font-size: 15px;
+            font-weight: bold;
+            color: {{ template.primary_color|default:"#1e3a8a" }};
+            margin-bottom: 10px;
+        }
+
+        .preamble-box {
+            background-color: #f8fafc;
+            border-right: 3px solid {{ template.primary_color|default:"#1e3a8a" }};
+            padding: 8px 10px;
+            margin-bottom: 10px;
+            text-align: justify;
+        }
+
+        .clause-item {
+            margin-bottom: 9px;
+            page-break-inside: avoid;
+        }
+
+        .clause-label {
+            font-weight: bold;
+            color: {{ template.primary_color|default:"#1e3a8a" }};
+            font-size: 10.5px;
+            margin-bottom: 2px;
+        }
+
+        .clause-text {
+            text-align: justify;
+            color: #334155;
+        }
+
+        .closing-box {
+            margin: 10px 0;
+            padding: 7px 10px;
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            font-weight: bold;
+            page-break-inside: avoid;
+        }
+
+        .signature-table {
+            width: 100%;
+            margin-top: 14px;
+            border-collapse: collapse;
+            page-break-inside: avoid;
+        }
+
+        .signature-table td {
+            width: 50%;
+            border: 1px solid #cbd5e1;
+            padding: 8px;
+            text-align: center;
+        }
+
+        .footer-note {
+            text-align: center;
+            font-size: 8.5px;
+            color: #64748b;
+            margin-top: 12px;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 4px;
+            page-break-inside: avoid;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <table class="header-table">
+        <tr>
+            <td style="text-align:right; width:45%;">
+                <div style="font-weight:bold; color:{{ template.primary_color|default:'#1e3a8a' }}; font-size:12px;">{{ data.placeholders.company_name }}</div>
+                <div>سجل تجاري: {{ data.placeholders.company_cr }} | بطاقة ضريبية: {{ data.placeholders.company_tax_card }}</div>
+                <div>{{ data.placeholders.company_address }}</div>
+            </td>
+            <td style="text-align:center; width:20%;">
+                {% if template.header_logo %}
+                <img src="{{ template.header_logo.path }}" alt="Logo" style="max-height:45px;">
+                {% endif %}
+            </td>
+            <td style="text-align:left; width:35%;">
+                <div style="font-weight:bold; color:{{ template.primary_color|default:'#1e3a8a' }}; font-size:11px;">{{ data.header_left|default:"إدارة العقود والتوثيق" }}</div>
+                <div>رقم العقد: <strong>{{ data.placeholders.contract_number }}</strong></div>
+                <div>التاريخ: {{ data.placeholders.contract_date }} م</div>
+            </td>
+        </tr>
+    </table>
+
+    <!-- Main Title -->
+    <div class="header-title">{{ data.title }}</div>
+
+    <!-- Preamble -->
+    {% if data.preamble %}
+    <div class="preamble-box">{{ data.preamble }}</div>
+    {% endif %}
+
+    <!-- Clauses -->
+    {% for clause in data.clauses %}
+    <div class="clause-item">
+        <div class="clause-label">{{ clause.label }}: {{ clause.title }}</div>
+        <div class="clause-text">{{ clause.body|safe }}</div>
+    </div>
+    {% endfor %}
+
+    <!-- Closing -->
+    {% if data.closing %}
+    <div class="closing-box">{{ data.closing }}</div>
+    {% endif %}
+
+    <!-- Signatures Table -->
+    <table class="signature-table">
+        <tr>
+            <td>
+                <div style="font-weight:bold; color:{{ template.primary_color|default:'#1e3a8a' }}; font-size:11px;">الطرف الأول (البائع)</div>
+                <div style="font-size:10px; margin: 4px 0 25px 0;">
+                    عن شركة: {{ data.placeholders.company_name }}<br>
+                    <small>{{ data.placeholders.company_representative }} ({{ data.placeholders.company_representative_title }})</small>
+                </div>
+                <div style="border-top:1px dashed #94a3b8; font-size:9.5px; color:#64748b; padding-top:3px;">التوقيع والخاتم الرسمي</div>
+            </td>
+            <td>
+                <div style="font-weight:bold; color:{{ template.primary_color|default:'#1e3a8a' }}; font-size:11px;">الطرف الثاني (المشتري)</div>
+                <div style="font-size:10px; margin: 4px 0 25px 0;">
+                    السيد / السيدة: {{ data.placeholders.lead_name }}<br>
+                    <small>الرقم القومي / جواز السفر: {{ data.placeholders.lead_national_id }}</small>
+                </div>
+                <div style="border-top:1px dashed #94a3b8; font-size:9.5px; color:#64748b; padding-top:3px;">التوقيع وبصمة الإبهام</div>
+            </td>
+        </tr>
+    </table>
+
+    {% if template.show_footer %}
+    <div class="footer-note">
+        {{ data.footer|default:"هذا العقد سند تعاقدي ملزم لكافة أطرافه وفقاً لأحكام القانون المدني." }}
+    </div>
+    {% endif %}
+
+</body>
+</html>

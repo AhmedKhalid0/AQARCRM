@@ -36,6 +36,9 @@ THIRD_PARTY_APPS = [
     'auditlog',
     'channels',
     'django_extensions',
+    'django_celery_beat',
+    'django_celery_results',
+    'drf_spectacular',
 ]
 
 LOCAL_APPS = [
@@ -58,6 +61,8 @@ LOCAL_APPS = [
     'apps.sms',
     'apps.ai_assistant',
     'apps.voip',
+    'apps.automation',
+    'apps.saas_master',
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -79,6 +84,9 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = 'config.urls'
 
+# Security & Framing
+X_FRAME_OPTIONS = 'SAMEORIGIN'
+
 # Templates
 TEMPLATES = [
     {
@@ -95,6 +103,7 @@ TEMPLATES = [
                 'apps.settings_app.context_processors.system_settings',
                 'apps.notifications.context_processors.unread_notifications',
                 'apps.voip.context_processors.voip_context',
+                'apps.accounts.context_processors.user_permissions_context',
             ],
         },
     },
@@ -160,8 +169,8 @@ LOGOUT_REDIRECT_URL = '/login/'
 # Django REST Framework
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework.authentication.SessionAuthentication',
         'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'rest_framework.authentication.SessionAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
@@ -171,6 +180,7 @@ REST_FRAMEWORK = {
         'rest_framework.filters.SearchFilter',
         'rest_framework.filters.OrderingFilter',
     ],
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 25,
     'DEFAULT_RENDERER_CLASSES': [
@@ -178,6 +188,21 @@ REST_FRAMEWORK = {
         'rest_framework.renderers.BrowsableAPIRenderer',
     ],
 }
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'AQAR CRM API',
+    'DESCRIPTION': 'RESTful API Specification and Documentation for AQAR Real Estate CRM System',
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
+    'SERVE_PERMISSIONS': ['rest_framework.permissions.IsAdminUser'],
+    'SERVE_AUTHENTICATION': [
+        'rest_framework.authentication.SessionAuthentication',
+        'rest_framework.authentication.BasicAuthentication',
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+    ],
+    'COMPONENT_SPLIT_REQUEST': True,
+}
+
 
 # JWT Settings
 SIMPLE_JWT = {
@@ -229,5 +254,29 @@ CSRF_COOKIE_NAME = 'aqarcrm_csrftoken'
 
 # AI Assistant Configuration (Google Gemini)
 GEMINI_API_KEY = config('GEMINI_API_KEY', default='')
-GEMINI_MODEL_NAME = config('GEMINI_MODEL_NAME', default='gemini-1.5-flash')
+GEMINI_MODEL_NAME = config('GEMINI_MODEL_NAME', default='gemini-2.5-flash')
+
+# ─── Celery & Celery Beat Configuration ───────────────────────────────────────
+CELERY_BROKER_URL = config('CELERY_BROKER_URL', default='redis://localhost:6379/0')
+CELERY_RESULT_BACKEND = 'django-db'
+CELERY_CACHE_BACKEND = 'default'
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_ENABLE_UTC = False
+CELERY_TASK_TRACK_STARTED = True
+CELERY_TASK_TIME_LIMIT = 30 * 60  # 30 minutes
+CELERY_BEAT_SCHEDULER = 'django_celery_beat.schedulers:DatabaseScheduler'
+
+# ─── Email Configuration ──────────────────────────────────────────────────────
+EMAIL_BACKEND = config('EMAIL_BACKEND', default='django.core.mail.backends.smtp.EmailBackend')
+EMAIL_HOST = config('EMAIL_HOST', default='smtp.office365.com')
+EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
+EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
+EMAIL_USE_SSL = config('EMAIL_USE_SSL', default=False, cast=bool)
+EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
+EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
+DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='عقاري CRM <noreply@aqarcrm.com>')
+
 

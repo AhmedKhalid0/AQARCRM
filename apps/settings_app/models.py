@@ -2,6 +2,33 @@
 from django.db import models
 
 
+class SubscriptionPlan(models.Model):
+    """باقات الاشتراك لنظام الـ SaaS"""
+    name_ar = models.CharField(max_length=100, verbose_name='اسم الباقة (عربي)')
+    name = models.CharField(max_length=100, blank=True, verbose_name='اسم الباقة (إنجليزي)')
+    code = models.CharField(max_length=50, unique=True, verbose_name='كود الباقة')
+    description = models.TextField(blank=True, verbose_name='وصف ومميزات الباقة')
+    price = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name='السعر الشهري')
+    ai_monthly_token_quota = models.BigIntegerField(default=1000000, verbose_name='كوتا التوكنز الشهرية للذكاء الاصطناعي')
+    max_users = models.PositiveIntegerField(default=10, verbose_name='أقصى عدد مستخدمين (0 = غير محدود)')
+    max_projects = models.PositiveIntegerField(default=0, verbose_name='أقصى عدد مشاريع (0 = غير محدود)')
+    max_leads_monthly = models.PositiveIntegerField(default=0, verbose_name='أقصى عدد عملاء شهرياً (0 = غير محدود)')
+    has_whatsapp = models.BooleanField(default=True, verbose_name='تفعيل رسائل الواتساب')
+    has_meta_leads = models.BooleanField(default=True, verbose_name='تفعيل استيراد إعلانات ميتا')
+    has_ai_assistant = models.BooleanField(default=True, verbose_name='تفعيل المساعد التحليلي الذكي')
+    is_active = models.BooleanField(default=True, verbose_name='نشطة')
+    order = models.PositiveIntegerField(default=0, verbose_name='الترتيب')
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='تاريخ الإنشاء')
+
+    class Meta:
+        verbose_name = 'باقة اشتراك'
+        verbose_name_plural = 'باقات الاشتراك'
+        ordering = ['order', 'price']
+
+    def __str__(self):
+        return f"{self.name_ar} ({self.price} ج.م/شهر)"
+
+
 class SystemSettings(models.Model):
     """إعدادات النظام العامة - سجل واحد فقط"""
     currency_code = models.CharField(max_length=10, default='EGP', verbose_name='رمز العملة')
@@ -13,11 +40,40 @@ class SystemSettings(models.Model):
     company_email = models.EmailField(blank=True, verbose_name='بريد الشركة')
     company_address = models.TextField(blank=True, verbose_name='عنوان الشركة')
     company_website = models.URLField(blank=True, verbose_name='موقع الشركة')
+    company_commercial_register = models.CharField(max_length=100, blank=True, verbose_name='رقم السجل التجاري')
+    company_tax_card = models.CharField(max_length=100, blank=True, verbose_name='رقم البطاقة الضريبية')
+    company_representative = models.CharField(max_length=150, blank=True, verbose_name='الممثل القانوني / المفوض بالتوقيع')
+    company_representative_title = models.CharField(max_length=100, default='رئيس مجلس الإدارة', blank=True, verbose_name='صفة الممثل القانوني')
     default_language = models.CharField(max_length=5, default='ar',
                                         choices=[('ar', 'العربية'), ('en', 'English')],
                                         verbose_name='اللغة الافتراضية')
     items_per_page = models.PositiveIntegerField(default=25, verbose_name='عناصر لكل صفحة')
     notification_enabled = models.BooleanField(default=True, verbose_name='تفعيل الإشعارات')
+
+    # ─── Subscription & Plan Settings ───
+    subscription_plan = models.ForeignKey(
+        SubscriptionPlan,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='companies_subscribed',
+        verbose_name='باقة الاشتراك الحالية'
+    )
+    SUBSCRIPTION_STATUSES = [
+        ('active', 'نشط (Active)'),
+        ('trial', 'فترة تجريبية (Trial)'),
+        ('past_due', 'متأخر السداد (Past Due)'),
+        ('suspended', 'موقوف مؤقتاً (Suspended)'),
+        ('cancelled', 'ملغي (Cancelled)'),
+    ]
+    subscription_status = models.CharField(
+        max_length=20,
+        choices=SUBSCRIPTION_STATUSES,
+        default='active',
+        verbose_name='حالة الاشتراك'
+    )
+    subscription_start_date = models.DateField(null=True, blank=True, verbose_name='تاريخ بداية الاشتراك')
+    subscription_end_date = models.DateField(null=True, blank=True, verbose_name='تاريخ انتهاء الاشتراك / التجديد')
     
     # ─── Lead Distribution Settings ───
     DISTRIBUTION_STRATEGIES = [
@@ -113,10 +169,34 @@ class SystemSettings(models.Model):
         verbose_name='رسالة تأكيد سداد قسط (SMS)'
     )
 
-    # ─── AI Assistant Governance & Safety Settings ───
+    # ─── AI Assistant Governance & Quota Settings ───
     ai_assistant_enabled = models.BooleanField(
         default=True,
         verbose_name='تفعيل المساعد التحليلي الذكي (AI Assistant)'
+    )
+    ai_monthly_token_quota = models.BigIntegerField(
+        default=1000000,
+        verbose_name='الحد الشهري لتوكنز الذكاء الاصطناعي',
+        help_text='0 تعني غير محدود (أو الاعتماد على المفتاح الخاص)'
+    )
+    ai_tokens_used_this_month = models.BigIntegerField(
+        default=0,
+        verbose_name='التوكنز المستهلكة هذا الشهر'
+    )
+    ai_extra_tokens_balance = models.BigIntegerField(
+        default=0,
+        verbose_name='رصيد التوكنز الإضافية المشتراة'
+    )
+    ai_last_reset_date = models.DateField(
+        null=True,
+        blank=True,
+        verbose_name='تاريخ آخر تصفير شهري'
+    )
+    custom_gemini_api_key = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name='مفتاح Gemini API خاص بالشركة (BYOK)',
+        help_text='اختياري: إذا وُضع، يتم استخدام مفتاح الشركة مباشرة وإلغاء قيود الكوتا'
     )
     ai_daily_limit_per_user = models.PositiveIntegerField(
         default=50,
@@ -132,6 +212,107 @@ class SystemSettings(models.Model):
         default='admin,sales_manager,general_manager',
         verbose_name='الأدوار المسموح لها باستخدام الذكاء الاصطناعي',
         help_text='قائمة الأدوار مفصولة بفواصل، مثل: admin,sales_manager,general_manager'
+    )
+
+    @property
+    def is_custom_ai_key_active(self):
+        """التحقق مما إذا كانت الشركة تستخدم مفتاح Gemini خاصاً بها"""
+        return bool(self.custom_gemini_api_key and self.custom_gemini_api_key.strip())
+
+    @property
+    def total_ai_token_limit(self):
+        """إجمالي رصيد التوكنز المتاح (الكوتا الشهرية + الرصيد الإضافي)"""
+        return self.ai_monthly_token_quota + self.ai_extra_tokens_balance
+
+    @property
+    def ai_tokens_remaining(self):
+        """التوكنز المتبقية في رصيد الشهر الحالي"""
+        if self.is_custom_ai_key_active:
+            return 999999999
+        remaining = self.total_ai_token_limit - self.ai_tokens_used_this_month
+        return max(0, remaining)
+
+    @property
+    def ai_quota_usage_percent(self):
+        """نسبة استهلاك التوكنز المئوية"""
+        if self.is_custom_ai_key_active:
+            return 0
+        total = self.total_ai_token_limit
+        if total <= 0:
+            return 100 if self.ai_tokens_used_this_month > 0 else 0
+        pct = (self.ai_tokens_used_this_month / total) * 100
+        return min(100, round(pct, 1))
+
+    @property
+    def is_ai_quota_exceeded(self):
+        """هل تم تجاوز كوتا الذكاء الاصطناعي للشهر الحالي؟"""
+        if self.is_custom_ai_key_active:
+            return False
+        if self.total_ai_token_limit <= 0:
+            return False
+        return self.ai_tokens_used_this_month >= self.total_ai_token_limit
+
+    # ─── Celery & Automation Governance Settings ───
+    # 1. Activities & Visit Reminders
+    auto_activity_reminder_client_enabled = models.BooleanField(
+        default=False,
+        verbose_name='إرسال رسالة تذكير تلقائية للعميل بميعاد الزيارة (WhatsApp/SMS)',
+        help_text='إذا تم تعطيلها، لن يتم إرسال أي رسالة للعميل وتقتصر التنبيهات على الموظف فقط أو الإرسال اليدوي'
+    )
+    auto_activity_reminder_agent_enabled = models.BooleanField(
+        default=True,
+        verbose_name='تنبيه مسؤول المبيعات داخلياً بميعاد الزيارة / الموعد القادم'
+    )
+    activity_reminder_minutes_before = models.PositiveIntegerField(
+        default=30,
+        verbose_name='وقت التذكير المسبق بالموعد (بالدقائق)',
+        help_text='مثلاً 30 دقيقة قبل موعد النشاط أو الزيارة'
+    )
+
+    # 2. Installments & Payments Automations
+    auto_installment_reminder_client_enabled = models.BooleanField(
+        default=False,
+        verbose_name='إرسال تذكير تلقائي للعميل قبل ميعاد استحقاق القسط'
+    )
+    installment_reminder_days_before = models.PositiveIntegerField(
+        default=3,
+        verbose_name='إرسال تذكير القسط قبل موعده بـ (أيام)'
+    )
+    auto_overdue_installment_enabled = models.BooleanField(
+        default=True,
+        verbose_name='تحويل الأقساط المستحقة المتأخرة إلى متأخرة (Overdue) آلياً'
+    )
+
+    # 3. Cheques Automations
+    auto_cheque_maturity_alert_enabled = models.BooleanField(
+        default=True,
+        verbose_name='تنبيه الخزينة والمحاسبين بالشيكات المقتربة من موعد الصرف'
+    )
+    cheque_alert_days_before = models.PositiveIntegerField(
+        default=3,
+        verbose_name='تنبيه الشيكات قبل تاريخ استحقاقها بـ (أيام)'
+    )
+
+    # 4. Stale Leads Automations
+    auto_stale_lead_alert_enabled = models.BooleanField(
+        default=True,
+        verbose_name='فحص وتنبيه العملاء الراكدين (Stale Leads) آلياً'
+    )
+
+    # 5. Client Requests Matching Engine
+    auto_match_client_requests_enabled = models.BooleanField(
+        default=True,
+        verbose_name='مطابقة طلبات العملاء المعلقة مع الوحدات الجديدة المتاحة تلقائياً'
+    )
+
+    # 6. Notifications Cleanup
+    auto_notification_cleanup_enabled = models.BooleanField(
+        default=True,
+        verbose_name='تنظيف وأرشفة الإشعارات المقروءة القديمة أسبوعياً'
+    )
+    notification_cleanup_days = models.PositiveIntegerField(
+        default=60,
+        verbose_name='حذف الإشعارات المقروءة الأقدم من (أيام)'
     )
 
     class Meta:

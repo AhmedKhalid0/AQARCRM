@@ -7,10 +7,31 @@ from apps.projects.models import Unit
 def get_unit_suggestions(lead, limit=5):
     """
     Get unit suggestions based on lead budget, preferences, monthly income,
-    and interests. Results are scored and ranked by match quality.
+    and interests. Results are scored and ranked by AI Smart Match quality.
     """
     if not lead:
         return []
+
+    try:
+        from apps.ai_assistant.services.recommendation_engine import recommend_units_for_lead
+        ai_recs = recommend_units_for_lead(lead, limit=limit * 2)
+        if ai_recs:
+            units = []
+            for r in ai_recs:
+                u = r['unit']
+                if lead.budget_max and u.price and u.price > lead.budget_max:
+                    continue
+                if lead.budget_min and u.price and u.price < lead.budget_min:
+                    continue
+                u.ai_score = r['score']
+                u.ai_reasons = r['reasons']
+                units.append(u)
+                if len(units) >= limit:
+                    break
+            if units:
+                return units
+    except Exception:
+        pass
 
     units = Unit.objects.filter(
         is_active=True,
@@ -21,9 +42,9 @@ def get_unit_suggestions(lead, limit=5):
 
     # Budget range filter
     if lead.budget_max:
-        filters &= Q(price__lte=lead.budget_max)
+        filters &= Q(price__lte=lead.budget_max * Decimal('1.15'))
     if lead.budget_min:
-        filters &= Q(price__gte=lead.budget_min)
+        filters &= Q(price__gte=lead.budget_min * Decimal('0.80'))
 
     if filters:
         units = units.filter(filters)

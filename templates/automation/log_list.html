@@ -1,0 +1,166 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}سجل عمليات وتاريخ الأتمتة | {{ sys_company_name|default:"AQAR CRM" }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3" dir="rtl">
+    
+    <!-- Header -->
+    <div class="row g-3 mb-4 d-flex flex-wrap justify-content-between align-items-center">
+        <div class="col-12 col-md-auto">
+            <div class="d-flex align-items-center gap-3">
+                <a href="{% url 'automation:rule_list' %}" class="btn btn-sm btn-light border rounded-circle p-2" title="رجوع للقواعد">
+                    <i class="bi bi-arrow-right fs-5"></i>
+                </a>
+                <div>
+                    <h4 class="mb-1 fw-bold text-dark">سجل عمليات الأتمتة والتنفيذ (Execution Logs)</h4>
+                    <p class="text-muted small mb-0">متابعة دقيقة لكل التنبيهات والرسائل التي تم إرسالها عبر القنوات المختلفة</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-md-auto">
+            <a href="{% url 'automation:rule_list' %}" class="btn btn-primary rounded-pill px-4 shadow-sm">
+                <i class="bi bi-sliders me-1"></i> إدارة القواعد
+            </a>
+        </div>
+    </div>
+
+    <!-- Filters Card -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-3">
+            <form method="GET" class="row g-2 align-items-center">
+                <div class="col-12 col-md-4">
+                    <select name="rule_id" class="form-select rounded-3">
+                        <option value="">-- جميع القواعد --</option>
+                        {% for r in rules %}
+                        <option value="{{ r.id }}" {% if selected_rule == r.id|stringformat:"i" %}selected{% endif %}>{{ r.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 col-md-3">
+                    <select name="status" class="form-select rounded-3">
+                        <option value="">-- جميع الحالات --</option>
+                        <option value="success" {% if selected_status == 'success' %}selected{% endif %}>ناجح بالكامل</option>
+                        <option value="partial" {% if selected_status == 'partial' %}selected{% endif %}>ناجح جزئياً</option>
+                        <option value="failed" {% if selected_status == 'failed' %}selected{% endif %}>فشل الإرسال</option>
+                        <option value="skipped" {% if selected_status == 'skipped' %}selected{% endif %}>تم التخطي</option>
+                    </select>
+                </div>
+                <div class="col-12 col-md-auto d-flex gap-2">
+                    <button type="submit" class="btn btn-secondary rounded-pill px-3">
+                        <i class="bi bi-filter me-1"></i> تصفية
+                    </button>
+                    {% if selected_rule or selected_status %}
+                    <a href="{% url 'automation:log_list' %}" class="btn btn-light border rounded-pill px-3">إلغاء التصفية</a>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Logs Table Card -->
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-header bg-white border-bottom-0 pt-4 pb-3 px-4 d-flex align-items-center justify-content-between">
+            <h5 class="fw-bold mb-0 text-dark">
+                <i class="bi bi-clock-history text-secondary me-2"></i> سجل العمليات الأحدث ({{ total_count }})
+            </h5>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="py-3 px-4">تاريخ ووقت التنفيذ</th>
+                        <th class="py-3">القاعدة والحدث</th>
+                        <th class="py-3">السجل المعني</th>
+                        <th class="py-3">القنوات المستخدمة</th>
+                        <th class="py-3">الحالة</th>
+                        <th class="py-3 px-4 text-center">التفاصيل</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if logs %}
+                        {% for l in logs %}
+                        <tr>
+                            <td class="px-4">
+                                <div class="fw-bold text-dark">{{ l.created_at|date:"Y/m/d" }}</div>
+                                <div class="text-muted small">{{ l.created_at|date:"h:i A" }} ({{ l.created_at|timesince }})</div>
+                            </td>
+                            <td>
+                                <div class="fw-bold text-dark">{{ l.rule.name }}</div>
+                                <span class="badge bg-light text-muted border small">{{ l.trigger_event }}</span>
+                            </td>
+                            <td>
+                                <div class="text-dark small fw-medium">{{ l.target_object_repr|default:"-" }}</div>
+                            </td>
+                            <td>
+                                <span class="badge bg-secondary bg-opacity-10 text-dark border px-2 py-1 rounded-pill small">
+                                    {{ l.channels_used }}
+                                </span>
+                            </td>
+                            <td>
+                                {% if l.status == 'success' %}
+                                    <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1 rounded-pill"><i class="bi bi-check-circle-fill me-1"></i> ناجح</span>
+                                {% elif l.status == 'partial' %}
+                                    <span class="badge bg-warning bg-opacity-10 text-dark border px-2 py-1 rounded-pill"><i class="bi bi-exclamation-circle-fill text-warning me-1"></i> جزئي</span>
+                                {% elif l.status == 'skipped' %}
+                                    <span class="badge bg-secondary bg-opacity-10 text-secondary border px-2 py-1 rounded-pill"><i class="bi bi-slash-circle me-1"></i> تم التخطي</span>
+                                {% else %}
+                                    <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-2 py-1 rounded-pill"><i class="bi bi-x-circle-fill me-1"></i> فشل</span>
+                                {% endif %}
+                            </td>
+                            <td class="px-4 text-center">
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1" data-bs-toggle="modal" data-bs-target="#logModal-{{ l.id }}">
+                                    <i class="bi bi-eye me-1"></i> عرض
+                                </button>
+
+                                <!-- Details Modal -->
+                                <div class="modal fade" id="logModal-{{ l.id }}" tabindex="-1" aria-hidden="true" dir="rtl">
+                                    <div class="modal-dialog modal-dialog-centered modal-lg">
+                                        <div class="modal-content border-0 rounded-4 shadow">
+                                            <div class="modal-header bg-light border-bottom-0 rounded-top-4 p-4 text-start">
+                                                <h5 class="modal-title fw-bold text-dark"><i class="bi bi-info-circle text-primary me-2"></i> تفاصيل عملية الأتمتة #{{ l.id }}</h5>
+                                                <button type="button" class="btn-close ms-0 me-auto" data-bs-dismiss="modal" aria-label="Close"></button>
+                                            </div>
+                                            <div class="modal-body p-4 text-start">
+                                                <div class="mb-3">
+                                                    <div class="fw-bold small text-muted">القاعدة:</div>
+                                                    <div class="fw-bold text-dark fs-6">{{ l.rule.name }}</div>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <div class="fw-bold small text-muted">المستلمون:</div>
+                                                    <div class="p-2 bg-light rounded-3 small text-break">{{ l.recipients_summary }}</div>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <div class="fw-bold small text-muted">الرسالة المرسلة:</div>
+                                                    <div class="p-3 bg-light rounded-3 text-dark small" style="white-space: pre-wrap;">{{ l.rendered_message }}</div>
+                                                </div>
+                                                <div class="mb-0">
+                                                    <div class="fw-bold small text-muted">تفاصيل التنفيذ والاستجابة:</div>
+                                                    <div class="p-2 bg-light rounded-3 text-muted small" style="white-space: pre-wrap;">{{ l.details|default:"تم التنفيذ بنجاح." }}</div>
+                                                </div>
+                                            </div>
+                                            <div class="modal-footer border-top-0 pt-0 p-4">
+                                                <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">إغلاق</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-muted">
+                                <i class="bi bi-clock-history fs-2 d-block mb-2 opacity-50"></i>
+                                لا توجد سجلات أتمتة مسجلة بعد.
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

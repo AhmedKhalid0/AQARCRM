@@ -9,11 +9,39 @@ from django.utils.timezone import now
 import openpyxl
 
 from .models import AIChatSession, AIChatMessage
-from .services.ai_engine import AIAssistantEngine
+from .services.ai_engine import AIAssistantEngine, serialize_db_rows
 
 
 from .services.rate_limiter import check_ai_rate_limits
 from .services.sql_guardrail import check_prompt_injection
+from .services.quota_service import AIQuotaService
+
+
+@login_required
+def ai_chat_page_view(request):
+    """Renders the dedicated standalone AI chat workspace page."""
+    is_allowed, auth_error = check_ai_rate_limits(request.user)
+    quota_status = AIQuotaService.get_quota_status()
+
+    session, _ = AIChatSession.objects.get_or_create(
+        user=request.user,
+        is_active=True,
+        defaults={'title': f'محادثة تحليلات - {now().strftime("%Y/%m/%d")}'}
+    )
+    messages = session.messages.all().order_by('created_at')
+
+    context = {
+        'session': session,
+        'messages': messages,
+        'is_allowed': is_allowed,
+        'auth_error': auth_error,
+        'quota_status': quota_status,
+    }
+
+    if request.headers.get('HX-Request'):
+        return render(request, 'ai_assistant/_chat_drawer_content.html', context)
+
+    return render(request, 'ai_assistant/chat_page.html', context)
 
 
 @login_required
@@ -21,6 +49,7 @@ def ai_chat_drawer_view(request):
     """Renders the AI chat drawer with active conversation and quick prompt chips."""
     # Check authorization
     is_allowed, auth_error = check_ai_rate_limits(request.user)
+    quota_status = AIQuotaService.get_quota_status()
 
     session, _ = AIChatSession.objects.get_or_create(
         user=request.user,
@@ -43,6 +72,7 @@ def ai_chat_drawer_view(request):
         'quick_prompts': quick_prompts,
         'is_allowed': is_allowed,
         'auth_error': auth_error,
+        'quota_status': quota_status,
     }
     
     if request.headers.get('HX-Request'):
@@ -61,10 +91,23 @@ def ai_chat_send_message_view(request):
     if not question:
         return HttpResponse('<div class="alert alert-warning p-2 small m-2">يرجى كتابة سؤال أو اختيار أحد الاقتراحات السريعة.</div>')
 
+    # Resolve active session safely (prevent ValueError and MultipleObjectsReturned)
+    session = None
+    if session_id and str(session_id).isdigit():
+        session = AIChatSession.objects.filter(id=int(session_id), user=request.user).first()
+
+    if not session:
+        session = AIChatSession.objects.filter(user=request.user, is_active=True).first()
+        if not session:
+            session = AIChatSession.objects.create(
+                user=request.user,
+                is_active=True,
+                title=question[:50] or f'محادثة - {now().strftime("%Y/%m/%d")}'
+            )
+
     # 1. Rate Limit & Governance Check
     is_allowed, rate_error = check_ai_rate_limits(request.user)
     if not is_allowed:
-        session, _ = AIChatSession.objects.get_or_create(user=request.user, is_active=True)
         user_msg = AIChatMessage.objects.create(session=session, sender='user', content=question)
         bot_msg = AIChatMessage.objects.create(
             session=session,
@@ -77,7 +120,6 @@ def ai_chat_send_message_view(request):
     # 2. Prompt Injection & Length Guardrail
     is_safe_prompt, injection_error = check_prompt_injection(question)
     if not is_safe_prompt:
-        session, _ = AIChatSession.objects.get_or_create(user=request.user, is_active=True)
         user_msg = AIChatMessage.objects.create(session=session, sender='user', content=question)
         bot_msg = AIChatMessage.objects.create(
             session=session,
@@ -87,14 +129,12 @@ def ai_chat_send_message_view(request):
         )
         return render(request, 'ai_assistant/_message_pair.html', {'user_msg': user_msg, 'msg': bot_msg, 'session': session})
 
-    if session_id:
-        session = get_object_or_404(AIChatSession, id=session_id, user=request.user)
-    else:
-        session, _ = AIChatSession.objects.get_or_create(
-            user=request.user,
-            is_active=True,
-            defaults={'title': question[:50]}
-        )
+    # Extract previous session conversation history (strictly last 4 relevant messages)
+    history = []
+    for m in session.messages.order_by('-created_at')[:4][::-1]:
+        txt = (m.content or '').strip()
+        if len(txt) >= 3 and txt not in ('مرحبا', 'أهلا', 'شكرا', 'السلام عليكم'):
+            history.append({"sender": m.sender, "content": txt[:600]})
 
     # 3. Save user message
     user_msg = AIChatMessage.objects.create(
@@ -104,8 +144,20 @@ def ai_chat_send_message_view(request):
     )
 
     # 4. Process via AI Engine
-    engine = AIAssistantEngine()
-    ai_result = engine.process_user_query(question)
+    try:
+        engine = AIAssistantEngine()
+        ai_result = engine.process_user_query(question, history=history, user=request.user)
+    except Exception as err:
+        ai_result = {
+            "success": False,
+            "content": f"⚠️ **عذراً، حدث خطأ أثناء معالجة السؤال:**\n`{str(err)}`\n\nيرجى إعادة المحاولة أو التحقق من مفتاح الـ API.",
+            "sql_query": None,
+            "raw_data": None,
+            "chart_config": None,
+            "pending_action": None,
+            "execution_time_ms": 0,
+            "is_error": True,
+        }
 
     # 5. Save assistant message
     assistant_msg = AIChatMessage.objects.create(
@@ -113,8 +165,9 @@ def ai_chat_send_message_view(request):
         sender='assistant',
         content=ai_result.get('content', ''),
         sql_query=ai_result.get('sql_query'),
-        raw_data_json=ai_result.get('raw_data'),
+        raw_data_json=serialize_db_rows(ai_result.get('raw_data')),
         chart_config_json=ai_result.get('chart_config'),
+        pending_action_json=ai_result.get('pending_action'),
         execution_time_ms=ai_result.get('execution_time_ms', 0),
         is_error=ai_result.get('is_error', False),
     )
@@ -131,7 +184,9 @@ def ai_chat_send_message_view(request):
     }
 
     if request.headers.get('HX-Request'):
-        return render(request, 'ai_assistant/_message_pair.html', context)
+        response = render(request, 'ai_assistant/_message_pair.html', context)
+        response['HX-Trigger'] = 'sessionUpdated'
+        return response
     
     return JsonResponse({
         'success': ai_result.get('success', False),
@@ -151,7 +206,7 @@ def ai_chat_clear_view(request):
         session.title = f'محادثة تحليلات - {now().strftime("%Y/%m/%d")}'
         session.save()
 
-    return render(request, 'ai_assistant/_empty_state.html', {
+    response = render(request, 'ai_assistant/_empty_state.html', {
         'session': session,
         'quick_prompts': [
             {"icon": "bi-trophy-fill", "color": "text-warning", "category": "المبيعات", "text": "من هو البائع الأكثر إغلاقاً للصفقات هذا الشهر وإجمالي مبيعاته؟"},
@@ -161,12 +216,103 @@ def ai_chat_clear_view(request):
             {"icon": "bi-bank", "color": "text-info", "category": "الشيكات", "text": "اعرض لي الشيكات تحت التحصيل المستحقة وتواريخها"},
         ]
     })
+    response['HX-Trigger'] = 'sessionUpdated'
+    return response
+
+
+@login_required
+def ai_sessions_list_view(request):
+    """Returns the list of user's past chat sessions for the history drawer."""
+    sessions = AIChatSession.objects.filter(user=request.user).order_by('-updated_at')
+    active_session = sessions.filter(is_active=True).first()
+    return render(request, 'ai_assistant/_sessions_list.html', {
+        'sessions': sessions,
+        'active_session': active_session,
+    })
+
+
+@login_required
+@require_POST
+def ai_session_new_view(request):
+    """Creates a new active chat session and loads empty state."""
+    AIChatSession.objects.filter(user=request.user, is_active=True).update(is_active=False)
+    new_session = AIChatSession.objects.create(
+        user=request.user,
+        is_active=True,
+        title=f'محادثة جديدة - {now().strftime("%I:%M %p")}'
+    )
+    context = {
+        'session': new_session,
+        'messages': [],
+        'quick_prompts': [
+            {"icon": "bi-trophy-fill", "color": "text-warning", "category": "المبيعات", "text": "من هو البائع الأكثر إغلاقاً للصفقات هذا الشهر وإجمالي مبيعاته؟"},
+            {"icon": "bi-exclamation-triangle-fill", "color": "text-danger", "category": "المتأخرات", "text": "ما هو إجمالي الأقساط المتأخرة المستحقة حتى اليوم وتوزيعها؟"},
+            {"icon": "bi-buildings-fill", "color": "text-primary", "category": "المخزون", "text": "كم عدد الوحدات المتاحة للبيع حالياً وتوزيعها حسب نوع الوحدة؟"},
+            {"icon": "bi-cash-coin", "color": "text-success", "category": "السيولة", "text": "ما هو إجمالي المبالغ المحصلة في عقود البيع مقارنة بالإجمالي؟"},
+            {"icon": "bi-bank", "color": "text-info", "category": "الشيكات", "text": "اعرض لي الشيكات تحت التحصيل المستحقة وتواريخها"},
+        ]
+    }
+    response = render(request, 'ai_assistant/_chat_drawer_content.html', context)
+    response['HX-Trigger'] = 'sessionUpdated'
+    return response
+
+
+@login_required
+def ai_session_switch_view(request, session_id):
+    """Switches active session and loads its messages."""
+    session = get_object_or_404(AIChatSession, id=session_id, user=request.user)
+    AIChatSession.objects.filter(user=request.user).update(is_active=False)
+    session.is_active = True
+    session.save(update_fields=['is_active'])
+
+    messages = session.messages.all().order_by('created_at')
+    context = {
+        'session': session,
+        'messages': messages,
+        'quick_prompts': [
+            {"icon": "bi-trophy-fill", "color": "text-warning", "category": "المبيعات", "text": "من هو البائع الأكثر إغلاقاً للصفقات هذا الشهر وإجمالي مبيعاته؟"},
+            {"icon": "bi-exclamation-triangle-fill", "color": "text-danger", "category": "المتأخرات", "text": "ما هو إجمالي الأقساط المتأخرة المستحقة حتى اليوم وتوزيعها؟"},
+            {"icon": "bi-buildings-fill", "color": "text-primary", "category": "المخزون", "text": "كم عدد الوحدات المتاحة للبيع حالياً وتوزيعها حسب نوع الوحدة؟"},
+            {"icon": "bi-cash-coin", "color": "text-success", "category": "السيولة", "text": "ما هو إجمالي المبالغ المحصلة في عقود البيع مقارنة بالإجمالي؟"},
+            {"icon": "bi-bank", "color": "text-info", "category": "الشيكات", "text": "اعرض لي الشيكات تحت التحصيل المستحقة وتواريخها"},
+        ]
+    }
+    response = render(request, 'ai_assistant/_chat_drawer_content.html', context)
+    response['HX-Trigger'] = 'sessionUpdated'
+    return response
+
+
+@login_required
+@require_POST
+def ai_session_delete_view(request, session_id):
+    """Deletes a chat session."""
+    session = get_object_or_404(AIChatSession, id=session_id, user=request.user)
+    was_active = session.is_active
+    session.delete()
+
+    if was_active:
+        remaining = AIChatSession.objects.filter(user=request.user).order_by('-updated_at').first()
+        if remaining:
+            remaining.is_active = True
+            remaining.save(update_fields=['is_active'])
+        else:
+            AIChatSession.objects.create(user=request.user, is_active=True, title='محادثة جديدة')
+
+    sessions = AIChatSession.objects.filter(user=request.user).order_by('-updated_at')
+    active_session = sessions.filter(is_active=True).first()
+    return render(request, 'ai_assistant/_sessions_list.html', {
+        'sessions': sessions,
+        'active_session': active_session,
+    })
+
+
+from apps.ai_assistant.services.data_formatter import get_column_arabic_title, format_table_cell_value
 
 
 @login_required
 @require_GET
 def ai_chat_export_excel_view(request, message_id):
-    """Exports raw query results from an AI message to an Excel file."""
+    """Exports raw query results from an AI message to an Excel file with Arabic column headers."""
     msg = get_object_or_404(AIChatMessage, id=message_id, session__user=request.user)
     raw_data = msg.raw_data_json
 
@@ -175,29 +321,44 @@ def ai_chat_export_excel_view(request, message_id):
 
     wb = openpyxl.Workbook()
     ws = wb.active
-    ws.title = "CRM Analytics Data"
+    ws.title = "تحليلات عقاري الذكية"
     ws.sheet_view.rightToLeft = True
 
-    # Headers
-    headers = list(raw_data[0].keys())
-    ws.append(headers)
+    # Raw keys & Translated Arabic Headers
+    raw_keys = list(raw_data[0].keys())
+    arabic_headers = [get_column_arabic_title(k) for k in raw_keys]
+    ws.append(arabic_headers)
 
     # Style Header Row
-    for col_idx in range(1, len(headers) + 1):
+    header_fill = openpyxl.styles.PatternFill(start_color="1E293B", end_color="1E293B", fill_type="solid")
+    header_font = openpyxl.styles.Font(name="Cairo", size=11, bold=True, color="FFFFFF")
+    center_align = openpyxl.styles.Alignment(horizontal="center", vertical="center", wrap_text=True)
+
+    for col_idx in range(1, len(arabic_headers) + 1):
         cell = ws.cell(row=1, column=col_idx)
-        cell.font = openpyxl.styles.Font(bold=True, color="FFFFFF")
-        cell.fill = openpyxl.styles.PatternFill(start_color="1E40AF", end_color="1E40AF", fill_type="solid")
-        cell.alignment = openpyxl.styles.Alignment(horizontal="center", vertical="center")
+        cell.font = header_font
+        cell.fill = header_fill
+        cell.alignment = center_align
 
     # Data Rows
+    row_font = openpyxl.styles.Font(name="Cairo", size=10)
     for row_dict in raw_data:
-        ws.append([str(v) if v is not None else "" for v in row_dict.values()])
+        row_vals = []
+        for k in raw_keys:
+            val = row_dict.get(k)
+            row_vals.append(val if val is not None else "")
+        ws.append(row_vals)
 
-    # Adjust Column Widths
+    # Style Data Cells & Adjust Column Widths
+    for row in ws.iter_rows(min_row=2, max_row=ws.max_row):
+        for cell in row:
+            cell.font = row_font
+            cell.alignment = center_align
+
     for col in ws.columns:
         max_len = max(len(str(cell.value or '')) for cell in col)
         col_letter = openpyxl.utils.get_column_letter(col[0].column)
-        ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
+        ws.column_dimensions[col_letter].width = max(max_len + 6, 16)
 
     output = io.BytesIO()
     wb.save(output)
@@ -208,6 +369,23 @@ def ai_chat_export_excel_view(request, message_id):
         output.getvalue(),
         content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     )
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
+
+
+@login_required
+def ai_chat_export_pdf_view(request, message_id):
+    """Generates and downloads an executive branded AI PDF report."""
+    from .services.pdf_report_service import generate_ai_executive_pdf
+
+    message = get_object_or_404(AIChatMessage, id=message_id, session__user=request.user)
+    pdf_bytes = generate_ai_executive_pdf(message, user=request.user, request=request)
+
+    if not pdf_bytes:
+        return HttpResponse("تعذر إنشاء تقرير الـ PDF. يرجى المحاولة لاحقاً.", status=500)
+
+    filename = f"aqar_ai_executive_report_{message.id}_{now().strftime('%Y%m%d_%H%M')}.pdf"
+    response = HttpResponse(pdf_bytes, content_type='application/pdf')
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
     return response
 
@@ -270,4 +448,38 @@ def ai_generate_pitch_view(request):
         })
         
     return JsonResponse(pitch_data)
+
+
+@login_required
+@require_POST
+def ai_chat_confirm_action_view(request, message_id):
+    """Confirms and executes an AI-staged pending action (Human-in-the-Loop)."""
+    message = get_object_or_404(AIChatMessage, id=message_id)
+    from .services.action_service import execute_confirmed_ai_action
+    exec_res = execute_confirmed_ai_action(message, request.user)
+    
+    if not exec_res.get("success"):
+        err_msg = exec_res.get("error", "تعذر تنفيذ الإجراء.")
+        return HttpResponse(
+            f'<div class="alert alert-danger p-2.5 small mb-0 rounded-3 shadow-2xs d-flex align-items-center gap-2">'
+            f'<i class="bi bi-exclamation-triangle-fill text-danger fs-5"></i> <span>{err_msg}</span></div>',
+            status=400
+        )
+
+    return render(request, 'ai_assistant/_action_card.html', {'msg': message})
+
+
+@login_required
+@require_POST
+def ai_chat_cancel_action_view(request, message_id):
+    """Cancels an AI-staged pending action."""
+    message = get_object_or_404(AIChatMessage, id=message_id)
+    if message.has_pending_action:
+        data = dict(message.pending_action_json)
+        data['status'] = 'cancelled'
+        message.pending_action_json = data
+        message.save(update_fields=['pending_action_json'])
+        
+    return render(request, 'ai_assistant/_action_card.html', {'msg': message})
+
 
