@@ -228,7 +228,7 @@
                                 <small class="text-muted">{{ emp.user.username|default:'بدون حساب دخول' }}</small>
                             </td>
                             <td>
-                                <span class="badge {% if emp.role == 'broker_admin' %}bg-primary{% else %}bg-secondary{% endif %} bg-opacity-15 {% if emp.role == 'broker_admin' %}text-primary{% else %}text-secondary{% endif %} rounded-pill px-2 py-1">
+                                <span class="badge {% if emp.role == 'broker_admin' %}bg-primary{% else %}bg-secondary{% endif %} text-white rounded-pill px-3 py-1 fw-bold shadow-sm">
                                     {{ emp.get_role_display }}
                                 </span>
                             </td>
