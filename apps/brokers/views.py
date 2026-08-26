@@ -401,7 +401,7 @@ def broker_unit_holds_list_view(request):
 def broker_unit_hold_action_view(request, pk):
     """إجراء على حجز الوحدة (إلغاء، أو تحويل لعقد)"""
     hold = get_object_or_404(BrokerUnitHold, pk=pk)
-    action = request.POST.get('action')
+    action = request.POST.get('action', 'release')
 
     if action == 'release':
         hold.release_hold(reason='rejected_by_crm')

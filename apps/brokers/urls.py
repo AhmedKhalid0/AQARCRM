@@ -20,6 +20,7 @@ urlpatterns = [
     # ─── CRM Unit Holds ───
     path('holds/', views.broker_unit_holds_list_view, name='broker_unit_holds_list'),
     path('holds/<int:pk>/action/', views.broker_unit_hold_action_view, name='broker_unit_hold_action'),
+    path('holds/<int:pk>/release/', views.broker_unit_hold_action_view, name='broker_unit_hold_release'),
 
     # ─── Dedicated Broker Partner Portal ───
     path('portal/login/', views.broker_portal_login_view, name='broker_portal_login'),
