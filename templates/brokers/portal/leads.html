@@ -1,0 +1,159 @@
+{% extends 'brokers/portal/base_portal.html' %}
+{% load humanize %}
+
+{% block title %}العملاء المسجلون{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+    <div class="col-12">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h4 class="fw-bold text-dark mb-0"><i class="bi bi-people-fill text-primary me-2"></i>العملاء المسجلون</h4>
+                <p class="text-muted small mb-0">سجل كافة العملاء المحالين من طرفكم ومتابعة مراحلهم البيعية الحالية في النظام</p>
+            </div>
+            <button type="button" class="btn btn-primary rounded-pill px-4 fw-bold" data-bs-toggle="modal" data-bs-target="#newLeadModal">
+                <i class="bi bi-person-plus-fill me-1"></i> تسجيل عميل جديد
+            </button>
+        </div>
+
+        <!-- Search Bar -->
+        <div class="portal-card p-3 mb-4">
+            <form method="GET" class="row g-2">
+                <div class="col-md-10">
+                    <input type="text" name="search" class="form-control rounded-3" value="{{ search }}" placeholder="ابحث باسم العميل أو رقم الهاتف...">
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-dark w-100 rounded-3 fw-bold">
+                        <i class="bi bi-search me-1"></i> بحث
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="portal-card p-4">
+            {% if leads %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr class="small text-muted">
+                            <th>اسم العميل</th>
+                            <th>رقم الهاتف</th>
+                            {% if employee.is_broker_admin %}
+                            <th>الموظف المسجل</th>
+                            {% endif %}
+                            <th>المشروع المهتم به</th>
+                            <th>المرحلة البيعية</th>
+                            <th>تاريخ التسجيل</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for lead in leads %}
+                        <tr>
+                            <td>
+                                <strong class="text-dark d-block">{{ lead.full_name }}</strong>
+                                <small class="text-muted">{{ lead.email|default:'' }}</small>
+                            </td>
+                            <td>
+                                <span class="fw-bold text-dark">{{ lead.phone }}</span>
+                            </td>
+                            {% if employee.is_broker_admin %}
+                            <td>
+                                <span class="badge bg-light text-dark border">{{ lead.broker_employee.full_name|default:'الشركة مباشرة' }}</span>
+                            </td>
+                            {% endif %}
+                            <td>
+                                {% if lead.preferred_project %}
+                                <span><i class="bi bi-building me-1 text-muted"></i>{{ lead.preferred_project.name }}</span>
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="badge rounded-pill px-3 py-1" style="background-color: {{ lead.current_stage.color|default:'#64748b' }}; color: #ffffff;">
+                                    {{ lead.current_stage.name_ar|default:lead.current_stage.name }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="small text-muted">{{ lead.created_at|date:'Y/m/d' }}</span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-5 text-muted">
+                <i class="bi bi-people fs-1 d-block mb-3"></i>
+                <h5 class="fw-bold text-dark">لا يوجد عملاء مسجلون</h5>
+                <p class="mb-3">قم بتسجيل عميل جديد لحفظ أسبقية التعامل وحساب عمولاتكم فور إتمام التعاقد.</p>
+                <button type="button" class="btn btn-primary rounded-pill px-4" data-bs-toggle="modal" data-bs-target="#newLeadModal">
+                    <i class="bi bi-person-plus-fill me-1"></i> تسجيل عميل جديد الآن
+                </button>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- New Lead Modal -->
+<div class="modal fade" id="newLeadModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow-lg">
+            <div class="modal-header bg-dark text-white rounded-top-4 py-3">
+                <h5 class="modal-title fw-bold">
+                    <i class="bi bi-person-plus-fill text-primary me-2"></i>تسجيل عميل جديد
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" action="{% url 'broker_portal_lead_create' %}">
+                {% csrf_token %}
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small text-dark">اسم العميل بالكامل <span class="text-danger">*</span></label>
+                        <input type="text" name="full_name" class="form-control rounded-3" placeholder="أدخل اسم العميل ثلاثي" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small text-dark">رقم الهاتف <span class="text-danger">*</span></label>
+                        <input type="text" name="phone" class="form-control rounded-3" placeholder="01xxxxxxxxx" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small text-dark">البريد الإلكتروني (اختياري)</label>
+                        <input type="email" name="email" class="form-control rounded-3" placeholder="client@example.com">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small text-dark">المشروع المهتم به (اختياري)</label>
+                        <select name="project_id" class="form-select rounded-3">
+                            <option value="">اختر المشروع...</option>
+                            {% for prj in broker.allowed_projects.all %}
+                            <option value="{{ prj.id }}">{{ prj.name }}</option>
+                            {% empty %}
+                            {% for prj in projects %}
+                            <option value="{{ prj.id }}">{{ prj.name }}</option>
+                            {% endfor %}
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small text-dark">ملاحظات واهتمامات العميل</label>
+                        <textarea name="notes" class="form-control rounded-3" rows="3" placeholder="ميزانية العميل، نوع الوحدة المطلوبة، التوقيت المناسب للتواصل..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light rounded-bottom-4 py-2">
+                    <button type="button" class="btn btn-secondary rounded-pill px-3" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold">
+                        <i class="bi bi-check-circle me-1"></i> تسجيل وحفظ العميل
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

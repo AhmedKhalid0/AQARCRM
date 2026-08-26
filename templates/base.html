@@ -222,13 +222,17 @@
                 <i class="bi bi-diagram-3 me-1" style="font-size:0.75rem;"></i>
                 <span>شركات البروكرز</span>
             </div>
-            <a href="{% url 'broker_list' %}" class="sidebar__link {% if '/brokers/' in request.path and 'commissions' not in request.path %}active{% endif %}">
+            <a href="{% url 'broker_list' %}" class="sidebar__link {% if '/brokers/' in request.path and 'commissions' not in request.path and 'holds' not in request.path and 'portal' not in request.path %}active{% endif %}">
                 <i class="bi bi-building-fill-gear text-success"></i>
                 <span>دليل شركات البروكرز</span>
             </a>
+            <a href="{% url 'broker_unit_holds_list' %}" class="sidebar__link {% if '/brokers/holds' in request.path %}active{% endif %}">
+                <i class="bi bi-clock-history text-danger"></i>
+                <span>حجوزات وتجميد الوحدات</span>
+            </a>
             <a href="{% url 'broker_commission_list' %}" class="sidebar__link {% if '/brokers/commissions' in request.path %}active{% endif %}">
-                <i class="bi bi-receipt-cutoff text-warning"></i>
-                <span>عمولات البروكرز</span>
+                <i class="bi bi-wallet2 text-warning"></i>
+                <span>العمولات المنفصلة</span>
             </a>
             {% endif %}
             {% endif %}

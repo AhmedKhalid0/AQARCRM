@@ -244,8 +244,8 @@
 
                             <!-- Commission Rate & Policy -->
                             <td>
-                                <span class="badge bg-success-subtle text-success px-3 py-1 rounded-pill fw-bold d-inline-block mb-1">
-                                    {{ b.default_commission_rate }}%
+                                <span class="badge bg-success-subtle text-success px-2 py-1 rounded-pill fw-bold d-inline-block mb-1">
+                                    شركة: {{ b.default_company_commission_rate }}% | موظف: {{ b.default_employee_commission_rate }}%
                                 </span>
                                 <div class="small text-muted" style="font-size: 0.75rem;">
                                     <i class="bi bi-tag me-1"></i>{{ b.effective_policy_display_ar }}
@@ -257,10 +257,10 @@
                                 <div class="fw-bold text-primary" dir="ltr">{{ b.total_sales_volume|floatformat:0|intcomma }} <small class="text-muted">ج.م</small></div>
                             </td>
 
-                            <!-- Deals & Leads -->
+                            <!-- Deals & Employees -->
                             <td>
                                 <div class="fw-bold text-dark">{{ b.deals_count }} صفقات</div>
-                                <small class="text-muted">من أصل {{ b.total_leads_count }} عميل</small>
+                                <small class="text-muted">{{ b.employees.count }} موظفين • {{ b.total_leads_count }} عملاء</small>
                             </td>
 
                             <!-- Public Portal Link -->

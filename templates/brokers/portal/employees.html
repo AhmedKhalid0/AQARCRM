@@ -1,0 +1,177 @@
+{% extends 'brokers/portal/base_portal.html' %}
+{% load humanize %}
+
+{% block title %}إدارة فريق العمل والموظفين{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+    <div class="col-12">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h4 class="fw-bold text-dark mb-0"><i class="bi bi-person-gear text-primary me-2"></i>إدارة فريق العمل والموظفين</h4>
+                <p class="text-muted small mb-0">إضافة وتعديل بيانات مسؤولي المبيعات التابعين لـ {{ broker.name }} وإدارة صلاحيات دخولهم</p>
+            </div>
+            <button type="button" class="btn btn-primary rounded-pill px-4 fw-bold" data-bs-toggle="modal" data-bs-target="#newEmployeeModal">
+                <i class="bi bi-person-plus-fill me-1"></i> إضافة موظف جديد
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="portal-card p-4">
+            {% if employees %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr class="small text-muted">
+                            <th>اسم الموظف</th>
+                            <th>حساب الدخول</th>
+                            <th>الدور / الصلاحية</th>
+                            <th>الهاتف والبريد</th>
+                            <th>نسبة العمولة</th>
+                            <th>العملاء والصفقات</th>
+                            <th>إجمالي المبيعات</th>
+                            <th>الحالة</th>
+                            <th>الإجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for emp in employees %}
+                        <tr>
+                            <td>
+                                <strong class="text-dark d-block">{{ emp.full_name }}</strong>
+                                {% if emp.national_id %}
+                                <small class="text-muted">الرقم القومي: {{ emp.national_id }}</small>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if emp.user %}
+                                <span class="badge bg-light text-dark border"><i class="bi bi-person-badge me-1"></i>{{ emp.user.username }}</span>
+                                {% else %}
+                                <span class="text-muted small">بدون حساب</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="badge {% if emp.role == 'broker_admin' %}bg-primary{% else %}bg-secondary{% endif %} bg-opacity-15 {% if emp.role == 'broker_admin' %}text-primary{% else %}text-secondary{% endif %} rounded-pill px-2 py-1">
+                                    {{ emp.get_role_display }}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="small fw-bold">{{ emp.phone }}</div>
+                                <small class="text-muted">{{ emp.email|default:'-' }}</small>
+                            </td>
+                            <td>
+                                <span class="badge bg-success bg-opacity-10 text-success fw-bold">{{ emp.effective_agent_rate }}%</span>
+                            </td>
+                            <td>
+                                <span class="badge bg-light text-dark border me-1">{{ emp.total_leads_count }} عميل</span>
+                                <span class="badge bg-success bg-opacity-25 text-success">{{ emp.deals_count }} صفقات</span>
+                            </td>
+                            <td>
+                                <strong class="text-dark">{{ emp.total_sales_volume|intcomma }} ج.م</strong>
+                            </td>
+                            <td>
+                                {% if emp.is_active %}
+                                <span class="badge bg-success rounded-pill">نشط</span>
+                                {% else %}
+                                <span class="badge bg-danger rounded-pill">معطل</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <a href="{% url 'broker_portal_employee_edit' emp.pk %}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                                    <i class="bi bi-pencil-square me-1"></i> تعديل
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-5 text-muted">
+                <i class="bi bi-person-slash fs-1 d-block mb-3"></i>
+                <h5 class="fw-bold text-dark">لا يوجد موظفون مسجلون بعد</h5>
+                <p class="mb-3">أضف موظفي ومسؤولي المبيعات ليتمكنوا من الدخول وحجز الوحدات وتسجيل العملاء.</p>
+                <button type="button" class="btn btn-primary rounded-pill px-4" data-bs-toggle="modal" data-bs-target="#newEmployeeModal">
+                    <i class="bi bi-person-plus-fill me-1"></i> إضافة موظف جديد
+                </button>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- New Employee Modal -->
+<div class="modal fade" id="newEmployeeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content rounded-4 border-0 shadow-lg">
+            <div class="modal-header bg-dark text-white rounded-top-4 py-3">
+                <h5 class="modal-title fw-bold">
+                    <i class="bi bi-person-plus-fill text-primary me-2"></i>إضافة موظف / مسؤول مبيعات جديد
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" action="{% url 'broker_portal_employees' %}">
+                {% csrf_token %}
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-dark">اسم الموظف الكامل <span class="text-danger">*</span></label>
+                            {{ form.full_name }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-dark">رقم الهاتف <span class="text-danger">*</span></label>
+                            {{ form.phone }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-dark">البريد الإلكتروني</label>
+                            {{ form.email }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-dark">الرقم القومي (للصرف المالي)</label>
+                            {{ form.national_id }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-dark">نوع الحساب / الصلاحية</label>
+                            {{ form.role }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-dark">نسبة عمولة مخصصة % (اختياري)</label>
+                            {{ form.custom_agent_rate }}
+                            <small class="text-muted" style="font-size:0.75rem;">الافتراضي للشركة هو {{ broker.default_employee_commission_rate }}%</small>
+                        </div>
+
+                        <div class="col-12"><hr class="my-1"></div>
+                        <div class="col-12">
+                            <h6 class="fw-bold text-primary mb-2"><i class="bi bi-shield-lock me-1"></i>بيانات تسجيل الدخول للبوابة</h6>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-dark">اسم المستخدم للدخول</label>
+                            {{ form.username }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-dark">كلمة المرور</label>
+                            {{ form.password }}
+                        </div>
+
+                        <div class="col-12">
+                            <div class="form-check mt-2">
+                                {{ form.is_active }}
+                                <label class="form-check-label fw-bold small text-dark" for="{{ form.is_active.id_for_label }}">تفعيل الحساب والسماح بتسجيل الدخول</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light rounded-bottom-4 py-2">
+                    <button type="button" class="btn btn-secondary rounded-pill px-3" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold">
+                        <i class="bi bi-check-circle me-1"></i> حفظ وتفعيل الموظف
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

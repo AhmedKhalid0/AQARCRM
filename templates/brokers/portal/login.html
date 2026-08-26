@@ -1,0 +1,111 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تسجيل الدخول | بوابة شركاء البروكرز</title>
+    
+    <!-- Google Fonts: Cairo -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    
+    <!-- Bootstrap 5 RTL & Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #064e3b 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .login-card {
+            background: rgba(255, 255, 255, 0.98);
+            border-radius: 24px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 440px;
+            overflow: hidden;
+        }
+        .form-control {
+            border-radius: 12px;
+            padding: 12px 16px;
+            font-size: 0.95rem;
+            border: 1px solid #cbd5e1;
+        }
+        .form-control:focus {
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+            border-color: #10b981;
+        }
+        .btn-login {
+            background: #10b981;
+            color: #ffffff;
+            font-weight: 700;
+            border-radius: 12px;
+            padding: 12px;
+            font-size: 1rem;
+            border: none;
+            transition: all 0.2s ease;
+        }
+        .btn-login:hover {
+            background: #059669;
+            color: #ffffff;
+            transform: translateY(-1px);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="login-card p-4 p-md-5">
+        <div class="text-center mb-4">
+            <div class="d-inline-flex align-items-center justify-content-center bg-dark text-success p-3 rounded-4 shadow-sm mb-3" style="width:64px; height:64px;">
+                <i class="bi bi-diagram-3-fill fs-2"></i>
+            </div>
+            <h4 class="fw-bold text-dark mb-1">بوابة شركاء البروكرز</h4>
+            <p class="text-muted small">تسجيل دخول مسؤولي ومندوبي شركات البروكرز المعتمدة</p>
+        </div>
+
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} py-2 px-3 small rounded-3 border-0 mb-3" role="alert">
+                    <i class="bi bi-info-circle me-1"></i> {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <form method="POST" action="{% url 'broker_portal_login' %}">
+            {% csrf_token %}
+            <div class="mb-3">
+                <label class="form-label fw-bold small text-dark">اسم المستخدم</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0 rounded-start-3"><i class="bi bi-person text-muted"></i></span>
+                    <input type="text" name="username" class="form-control border-start-0 rounded-end-3" placeholder="أدخل اسم المستخدم" required autofocus>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label fw-bold small text-dark">كلمة المرور</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0 rounded-start-3"><i class="bi bi-lock text-muted"></i></span>
+                    <input type="password" name="password" class="form-control border-start-0 rounded-end-3" placeholder="••••••••" required>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-login w-100 shadow-sm mb-3">
+                <i class="bi bi-box-arrow-in-left me-1"></i> تسجيل الدخول للبوابة
+            </button>
+
+            <div class="text-center">
+                <small class="text-muted">هل تواجه مشكلة في الدخول؟ يرجى مراجعة إدارة المبيعات والشركاء.</small>
+            </div>
+        </form>
+    </div>
+
+</body>
+</html>

@@ -1,0 +1,141 @@
+{% extends 'brokers/portal/base_portal.html' %}
+{% load humanize %}
+
+{% block title %}كشف حساب العمولات{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+    <div class="col-12">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h4 class="fw-bold text-dark mb-0"><i class="bi bi-wallet2 text-success me-2"></i>كشف حساب العمولات المالية</h4>
+                <p class="text-muted small mb-0">متابعة العمولات المستحقة والمعتمدة والمصروفة وسندات الدفع</p>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <div class="portal-card px-3 py-2 bg-success bg-opacity-10 border-success">
+                    <span class="text-muted small d-block">إجمالي العمولات المستحقة/المصروفة:</span>
+                    <strong class="text-success fs-5">{{ total_earned|intcomma }} ج.م</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="portal-card p-4">
+            {% if commissions %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr class="small text-muted">
+                            <th>رقم العقد</th>
+                            <th>العميل والوحدة</th>
+                            <th>قيمة الصفقة</th>
+                            {% if is_admin %}
+                            <th>عمولة الشركة ({{ broker.default_company_commission_rate }}%)</th>
+                            <th>حالة الشركة</th>
+                            <th>عمولة الموظف</th>
+                            <th>حالة الموظف</th>
+                            <th>إجمالي العمولة</th>
+                            {% else %}
+                            <th>نسبة عمولتك</th>
+                            <th>مبلغ عمولتك</th>
+                            <th>حالة الصرف</th>
+                            <th>تاريخ / سند الصرف</th>
+                            {% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for comm in commissions %}
+                        <tr>
+                            <td>
+                                <strong class="text-primary d-block">#{{ comm.invoice.invoice_number }}</strong>
+                                <small class="text-muted">{{ comm.created_at|date:'Y/m/d' }}</small>
+                            </td>
+                            <td>
+                                <div class="fw-bold text-dark">{{ comm.invoice.lead.full_name }}</div>
+                                {% if comm.invoice.unit %}
+                                <small class="text-muted">وحدة {{ comm.invoice.unit.unit_number }} ({{ comm.invoice.unit.project.name }})</small>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <strong class="text-dark">{{ comm.deal_amount|intcomma }} ج.م</strong>
+                            </td>
+
+                            {% if is_admin %}
+                            <td>
+                                <strong class="text-success">{{ comm.company_commission_amount|intcomma }} ج.م</strong>
+                                <small class="text-muted d-block">{{ comm.company_commission_rate }}%</small>
+                            </td>
+                            <td>
+                                {% if comm.company_status == 'paid' %}
+                                <span class="badge bg-success rounded-pill">تم الصرف</span>
+                                <small class="text-muted d-block" style="font-size:0.7rem;">سند: {{ comm.company_payment_reference }}</small>
+                                {% elif comm.company_status == 'approved' %}
+                                <span class="badge bg-info text-dark rounded-pill">معتمدة للصرف</span>
+                                {% else %}
+                                <span class="badge bg-warning text-dark rounded-pill">قيد المراجعة</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <strong class="text-primary">{{ comm.employee_commission_amount|intcomma }} ج.م</strong>
+                                <small class="text-muted d-block">{{ comm.broker_employee.full_name|default:'-' }} ({{ comm.employee_commission_rate }}%)</small>
+                            </td>
+                            <td>
+                                {% if comm.employee_status == 'paid' %}
+                                <span class="badge bg-success rounded-pill">تم الصرف</span>
+                                {% elif comm.employee_status == 'approved' %}
+                                <span class="badge bg-info text-dark rounded-pill">معتمدة</span>
+                                {% else %}
+                                <span class="badge bg-warning text-dark rounded-pill">قيد المراجعة</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <strong class="text-dark fs-6">{{ comm.total_commission_amount|intcomma }} ج.م</strong>
+                            </td>
+
+                            {% else %}
+                            <!-- Broker Agent Personal View -->
+                            <td>
+                                <span class="badge bg-light text-dark border">{{ comm.employee_commission_rate }}%</span>
+                            </td>
+                            <td>
+                                <strong class="text-success fs-6">{{ comm.employee_commission_amount|intcomma }} ج.م</strong>
+                            </td>
+                            <td>
+                                {% if comm.employee_status == 'paid' %}
+                                <span class="badge bg-success rounded-pill px-3 py-1"><i class="bi bi-check2-circle me-1"></i>تم الصرف بنجاح</span>
+                                {% elif comm.employee_status == 'approved' %}
+                                <span class="badge bg-info text-dark rounded-pill px-3 py-1"><i class="bi bi-patch-check me-1"></i>معتمدة وجاهزة للصرف</span>
+                                {% else %}
+                                <span class="badge bg-warning text-dark rounded-pill px-3 py-1"><i class="bi bi-hourglass-split me-1"></i>قيد المراجعة</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if comm.employee_paid_at %}
+                                <span class="small">{{ comm.employee_paid_at|date:'Y/m/d' }}</span>
+                                {% if comm.employee_payment_reference %}
+                                <small class="text-muted d-block">سند: {{ comm.employee_payment_reference }}</small>
+                                {% endif %}
+                                {% else %}
+                                <span class="text-muted small">-</span>
+                                {% endif %}
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-5 text-muted">
+                <i class="bi bi-wallet fs-1 d-block mb-3"></i>
+                <h5 class="fw-bold text-dark">لا توجد عمولات مسجلة بعد</h5>
+                <p class="mb-0">يتم تسجيل العمولات تلقائياً فور توثيق عقد البيع في النظام.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

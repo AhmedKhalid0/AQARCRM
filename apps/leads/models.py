@@ -35,6 +35,8 @@ class Lead(models.Model):
                                verbose_name='المصدر')
     broker = models.ForeignKey('brokers.BrokerCompany', on_delete=models.SET_NULL, null=True, blank=True,
                                related_name='leads', verbose_name='شركة البروكر')
+    broker_employee = models.ForeignKey('brokers.BrokerEmployee', on_delete=models.SET_NULL, null=True, blank=True,
+                                        related_name='referred_leads', verbose_name='موظف البروكر')
     budget_min = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True,
                                     verbose_name='الحد الأدنى للميزانية')
     budget_max = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True,

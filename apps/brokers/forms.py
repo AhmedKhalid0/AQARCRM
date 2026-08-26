@@ -1,5 +1,10 @@
+from decimal import Decimal
 from django import forms
-from .models import BrokerCompany, BrokerCommission, BROKER_COMPANY_POLICY_CHOICES
+from django.contrib.auth.models import User
+from .models import (
+    BrokerCompany, BrokerEmployee, BrokerCommission, BrokerUnitHold,
+    BROKER_COMPANY_POLICY_CHOICES, BROKER_EMPLOYEE_ROLE_CHOICES
+)
 from apps.projects.models import Project, UnitType
 
 FC = {'class': 'form-control rounded-3'}
@@ -15,13 +20,22 @@ class BrokerCompanyForm(forms.ModelForm):
         widget=forms.Select(attrs=FCS),
         label='سياسة استحقاق العمولة'
     )
+    allowed_projects = forms.ModelMultipleChoiceField(
+        queryset=Project.objects.filter(is_active=True).order_by('name'),
+        required=False,
+        widget=forms.SelectMultiple(attrs={**FC, 'size': '5'}),
+        label='المشاريع المصرح بها (اترك فارغاً لإتاحة كافة المشاريع)'
+    )
 
     class Meta:
         model = BrokerCompany
         fields = [
             'name', 'contact_person', 'phone', 'whatsapp', 'email',
             'commercial_registration', 'default_commission_rate',
-            'commission_policy', 'is_active', 'notes'
+            'default_company_commission_rate', 'default_employee_commission_rate',
+            'commission_policy', 'allowed_projects', 'can_hold_units',
+            'default_hold_duration_hours', 'max_active_holds_per_agent',
+            'is_active', 'notes'
         ]
         widgets = {
             'name': forms.TextInput(attrs={**FC, 'placeholder': 'اسم شركة البروكر أو المسوق'}),
@@ -30,9 +44,106 @@ class BrokerCompanyForm(forms.ModelForm):
             'whatsapp': forms.TextInput(attrs={**FC, 'placeholder': 'رقم الواتساب'}),
             'email': forms.EmailInput(attrs={**FC, 'placeholder': 'name@company.com'}),
             'commercial_registration': forms.TextInput(attrs={**FC, 'placeholder': 'رقم السجل التجاري أو البطاقة الضريبية'}),
-            'default_commission_rate': forms.NumberInput(attrs={**FC, 'step': '0.01', 'placeholder': '2.50'}),
-            'is_active': forms.CheckboxInput(attrs=CHK),
+            'default_company_commission_rate': forms.NumberInput(attrs={**FC, 'step': '0.01', 'placeholder': '2.00'}),
+            'default_employee_commission_rate': forms.NumberInput(attrs={**FC, 'step': '0.01', 'placeholder': '0.50'}),
+            'default_hold_duration_hours': forms.NumberInput(attrs={**FC, 'placeholder': '48'}),
+            'max_active_holds_per_agent': forms.NumberInput(attrs={**FC, 'placeholder': '3'}),
+            'can_hold_units': forms.CheckboxInput(attrs=CHK),
+            'is_active': forms.CheckboxInput(attrs={**CHK, 'checked': 'checked'}),
             'notes': forms.Textarea(attrs={**FC, 'rows': 3, 'placeholder': 'ملاحظات وشروط الاتفاق...'}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field_name in [
+            'default_commission_rate', 'default_company_commission_rate',
+            'default_employee_commission_rate', 'default_hold_duration_hours',
+            'max_active_holds_per_agent', 'whatsapp', 'email', 'commercial_registration', 'notes'
+        ]:
+            if field_name in self.fields:
+                self.fields[field_name].required = False
+
+
+class BrokerEmployeeForm(forms.ModelForm):
+    """استمارة إنشاء أو تعديل موظف بشركة البروكر مع إدارة حساب الدخول"""
+    username = forms.CharField(
+        max_length=150,
+        required=False,
+        label='اسم المستخدم للدخول للبوابة',
+        widget=forms.TextInput(attrs={**FC, 'placeholder': 'اسم المستخدم (User Login)'})
+    )
+    password = forms.CharField(
+        max_length=128,
+        required=False,
+        label='كلمة المرور',
+        widget=forms.PasswordInput(attrs={**FC, 'placeholder': 'كلمة المرور (اتركه فارغاً لعدم التغيير)'})
+    )
+
+    class Meta:
+        model = BrokerEmployee
+        fields = [
+            'full_name', 'phone', 'email', 'national_id',
+            'role', 'custom_agent_rate', 'is_active', 'notes'
+        ]
+        widgets = {
+            'full_name': forms.TextInput(attrs={**FC, 'placeholder': 'اسم الموظف الكامل'}),
+            'phone': forms.TextInput(attrs={**FC, 'placeholder': 'رقم الهاتف'}),
+            'email': forms.EmailInput(attrs={**FC, 'placeholder': 'agent@broker.com'}),
+            'national_id': forms.TextInput(attrs={**FC, 'placeholder': 'الرقم القومي (للصرف المالي)'}),
+            'role': forms.Select(attrs=FCS),
+            'custom_agent_rate': forms.NumberInput(attrs={**FC, 'step': '0.01', 'placeholder': 'اتركه فارغاً لاعتماد نسبة الشركة'}),
+            'is_active': forms.CheckboxInput(attrs=CHK),
+            'notes': forms.Textarea(attrs={**FC, 'rows': 2, 'placeholder': 'ملاحظات عن الموظف...'}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance and self.instance.pk and self.instance.user:
+            self.fields['username'].initial = self.instance.user.username
+
+    def save(self, broker, commit=True):
+        employee = super().save(commit=False)
+        employee.broker = broker
+
+        username = self.cleaned_data.get('username', '').strip()
+        password = self.cleaned_data.get('password', '').strip()
+        email = self.cleaned_data.get('email', '').strip()
+
+        if username:
+            if employee.user:
+                user = employee.user
+                user.username = username
+                if email:
+                    user.email = email
+                if password:
+                    user.set_password(password)
+                user.save()
+            else:
+                user = User.objects.filter(username=username).first()
+                if not user:
+                    user = User.objects.create_user(
+                        username=username,
+                        email=email,
+                        password=password or 'broker123456',
+                        first_name=employee.full_name
+                    )
+                employee.user = user
+
+        if commit:
+            employee.save()
+        return employee
+
+
+class BrokerUnitHoldForm(forms.ModelForm):
+    """استمارة تجميد وحجز وحدة مؤقتاً لعميل"""
+    class Meta:
+        model = BrokerUnitHold
+        fields = ['client_name', 'client_phone', 'client_national_id', 'notes']
+        widgets = {
+            'client_name': forms.TextInput(attrs={**FC, 'placeholder': 'اسم العميل بالكامل'}),
+            'client_phone': forms.TextInput(attrs={**FC, 'placeholder': '01xxxxxxxxx'}),
+            'client_national_id': forms.TextInput(attrs={**FC, 'placeholder': 'الرقم القومي (اختياري)'}),
+            'notes': forms.Textarea(attrs={**FC, 'rows': 3, 'placeholder': 'تفاصيل وملاحظات الحجز...'}),
         }
 
 
@@ -55,6 +166,10 @@ class BrokerReferralLeadForm(forms.Form):
         label='البريد الإلكتروني للعميل',
         widget=forms.EmailInput(attrs={**FC, 'placeholder': 'اختياري'})
     )
+    project_id = forms.IntegerField(
+        required=False,
+        widget=forms.HiddenInput()
+    )
     unit_id = forms.IntegerField(
         required=False,
         widget=forms.HiddenInput()
@@ -67,12 +182,27 @@ class BrokerReferralLeadForm(forms.Form):
 
 
 class BrokerCommissionPayForm(forms.Form):
+    """استمارة صرف العمولات المنفصلة (شركة / موظف)"""
+    PAY_TARGET_CHOICES = [
+        ('company', 'صرف عمولة شركة البروكر فقط'),
+        ('employee', 'صرف عمولة موظف البروكر فقط'),
+        ('both', 'صرف كلاً من عمولة الشركة والموظف معاً'),
+    ]
+    pay_target = forms.ChoiceField(
+        choices=PAY_TARGET_CHOICES,
+        initial='company',
+        required=False,
+        widget=forms.Select(attrs=FCS),
+        label='الجهة المراد صرف عمولتها'
+    )
     payment_reference = forms.CharField(
         max_length=100,
         required=True,
+        label='رقم السند / الشيك / إيصال الصرف',
         widget=forms.TextInput(attrs={**FC, 'placeholder': 'رقم الشيك أو الحوالة أو سند الصرف'})
     )
     notes = forms.CharField(
         required=False,
+        label='ملاحظات إضافية',
         widget=forms.Textarea(attrs={**FC, 'rows': 2, 'placeholder': 'ملاحظات الصرف...'})
     )

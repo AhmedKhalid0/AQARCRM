@@ -1,0 +1,163 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}إدارة تجميد وحجوزات الوحدات (البروكرز) | AQAR CRM{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard' %}" class="text-decoration-none">لوحة التحكم</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'broker_list' %}" class="text-decoration-none">شركات البروكرز</a></li>
+        <li class="breadcrumb-item active" aria-current="page">تجميد وحجوزات الوحدات</li>
+    </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0 py-2">
+    <!-- Header -->
+    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+        <div class="d-flex align-items-center gap-3">
+            <span class="p-2 rounded-3 bg-warning-subtle text-warning d-inline-flex align-items-center justify-content-center shadow-sm" style="width:48px;height:48px;">
+                <i class="bi bi-clock-history fs-3"></i>
+            </span>
+            <div>
+                <h1 class="h3 fw-bold mb-1 text-dark">متابعة وإدارة تجميد وحجوزات الوحدات (البروكرز)</h1>
+                <p class="text-muted small mb-0">متابعة الوحدات المحجوزة مؤقتاً عبر الوسطاء، مع عداد انتهاء الصلاحية وإمكانية التحويل المباشر لعقد بيع</p>
+            </div>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'broker_commission_list' %}" class="btn btn-outline-success rounded-pill px-3 py-2 fw-semibold">
+                <i class="bi bi-wallet2 me-1"></i>سجل العمولات
+            </a>
+            <a href="{% url 'broker_list' %}" class="btn btn-light border rounded-pill px-3 py-2 fw-semibold text-secondary">
+                <i class="bi bi-buildings me-1"></i>دليل البروكرز
+            </a>
+        </div>
+    </div>
+
+    <!-- Messages -->
+    {% if messages %}
+    {% for msg in messages %}
+    <div class="alert alert-{{ msg.tags }} alert-dismissible fade show rounded-4 shadow-sm mb-4" role="alert">
+        <i class="bi bi-info-circle-fill me-2"></i>{{ msg }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    <!-- Filter Bar -->
+    <div class="card border-0 rounded-4 shadow-sm p-3 mb-4">
+        <form method="GET" class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label small fw-bold text-muted mb-1">حالة الحجز والتجميد</label>
+                <select name="status" class="form-select rounded-3">
+                    <option value="active" {% if status_filter == 'active' %}selected{% endif %}>الحجوزات النشطة فقط (Active Holds)</option>
+                    <option value="converted_to_contract" {% if status_filter == 'converted_to_contract' %}selected{% endif %}>تم تحويلها لصفقات وعقود بيع</option>
+                    <option value="expired" {% if status_filter == 'expired' %}selected{% endif %}>منتهية الصلاحية (Expired)</option>
+                    <option value="cancelled_by_broker" {% if status_filter == 'cancelled_by_broker' %}selected{% endif %}>ملغاة من البروكر</option>
+                    <option value="" {% if not status_filter %}selected{% endif %}>كافة الحالات</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary rounded-3 w-100 fw-bold">
+                    <i class="bi bi-filter me-1"></i> تصفية
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Table -->
+    <div class="card border-0 rounded-4 shadow-sm overflow-hidden">
+        <div class="card-body p-0">
+            {% if holds %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr class="small text-muted">
+                            <th>الوحدة والمشروع</th>
+                            <th>شركة البروكر</th>
+                            <th>الموظف الحاجز</th>
+                            <th>العميل</th>
+                            <th>تاريخ الحجز</th>
+                            <th>الوقت المتبقي</th>
+                            <th>الحالة</th>
+                            <th class="text-center">الإجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for hold in holds %}
+                        <tr>
+                            <td>
+                                <strong class="text-dark d-block">وحدة {{ hold.unit.unit_number }}</strong>
+                                <small class="text-muted"><i class="bi bi-building me-1"></i>{{ hold.unit.project.name }}</small>
+                            </td>
+                            <td>
+                                <a href="{% url 'broker_detail' hold.broker.pk %}" class="fw-bold text-dark text-decoration-none">
+                                    {{ hold.broker.name }}
+                                </a>
+                            </td>
+                            <td>
+                                <span class="badge bg-light text-dark border">{{ hold.broker_employee.full_name }}</span>
+                            </td>
+                            <td>
+                                <div class="fw-bold text-dark">{{ hold.client_name }}</div>
+                                <small class="text-muted">{{ hold.client_phone }}</small>
+                            </td>
+                            <td>
+                                <span class="small">{{ hold.hold_start|date:'Y/m/d H:i' }}</span>
+                            </td>
+                            <td>
+                                {% if hold.is_active %}
+                                <span class="badge bg-warning bg-opacity-25 text-dark rounded-pill px-3 py-1 fw-bold">
+                                    <i class="bi bi-hourglass-split me-1 text-warning"></i>{{ hold.remaining_time_display }}
+                                </span>
+                                {% else %}
+                                <span class="text-muted small">-</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="badge {% if hold.is_active %}bg-warning text-dark{% elif hold.status == 'converted_to_contract' %}bg-success{% else %}bg-secondary{% endif %} rounded-pill px-2 py-1">
+                                    {{ hold.get_status_display }}
+                                </span>
+                            </td>
+                            <td class="text-center">
+                                {% if hold.is_active %}
+                                <div class="btn-group">
+                                    <!-- Convert to contract -->
+                                    <form method="POST" action="{% url 'broker_unit_hold_action' hold.pk %}" class="d-inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="convert">
+                                        <button type="submit" class="btn btn-sm btn-success rounded-start-pill px-3" title="تحويل لعقد بيع">
+                                            <i class="bi bi-file-earmark-check me-1"></i> توثيق عقد
+                                        </button>
+                                    </form>
+
+                                    <!-- Release hold -->
+                                    <form method="POST" action="{% url 'broker_unit_hold_action' hold.pk %}" class="d-inline" onsubmit="return confirm('هل أنت متأكد من إلغاء تجميد هذه الوحدة وإعادتها للمخزون المتاح؟');">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="release">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger rounded-end-pill px-3" title="إلغاء الحجز">
+                                            <i class="bi bi-x-circle me-1"></i> تحرير الوحدة
+                                        </button>
+                                    </form>
+                                </div>
+                                {% else %}
+                                <span class="text-muted small">-</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-5 text-muted">
+                <i class="bi bi-clock-slash fs-1 d-block mb-3"></i>
+                <h5 class="fw-bold text-dark">لا توجد حجوزات مطابقة للبحث</h5>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

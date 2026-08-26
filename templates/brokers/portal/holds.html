@@ -1,0 +1,114 @@
+{% extends 'brokers/portal/base_portal.html' %}
+{% load humanize %}
+
+{% block title %}تجميد وحجز الوحدات{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+    <div class="col-12">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h4 class="fw-bold text-dark mb-0"><i class="bi bi-clock-history text-warning me-2"></i>سجل تجميد وحجز الوحدات</h4>
+                <p class="text-muted small mb-0">متابعة الوحدات المحجوزة مؤقتاً لصالح عملائكم والوقت المتبقي لانتهاء فترة الصلاحية</p>
+            </div>
+            <a href="{% url 'broker_portal_inventory' %}" class="btn btn-success rounded-pill px-3 fw-bold">
+                <i class="bi bi-plus-circle me-1"></i> حجز وحدة جديدة
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="portal-card p-4">
+            {% if holds %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr class="small text-muted">
+                            <th>الوحدة والمشروع</th>
+                            <th>العميل</th>
+                            {% if employee.is_broker_admin %}
+                            <th>الموظف الحاجز</th>
+                            {% endif %}
+                            <th>تاريخ الحجز</th>
+                            <th>انتهاء الصلاحية</th>
+                            <th>الوقت المتبقي</th>
+                            <th>الحالة</th>
+                            <th>الإجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for hold in holds %}
+                        <tr>
+                            <td>
+                                <strong class="text-dark d-block">وحدة {{ hold.unit.unit_number }}</strong>
+                                <small class="text-muted"><i class="bi bi-building me-1"></i>{{ hold.unit.project.name }}</small>
+                            </td>
+                            <td>
+                                <div class="fw-bold text-dark">{{ hold.client_name }}</div>
+                                <small class="text-muted">{{ hold.client_phone }}</small>
+                            </td>
+                            {% if employee.is_broker_admin %}
+                            <td>
+                                <span class="badge bg-light text-dark border">{{ hold.broker_employee.full_name }}</span>
+                            </td>
+                            {% endif %}
+                            <td>
+                                <span class="small">{{ hold.hold_start|date:'Y/m/d' }}</span>
+                                <small class="text-muted d-block">{{ hold.hold_start|time:'H:i' }}</small>
+                            </td>
+                            <td>
+                                <span class="small">{{ hold.hold_expires_at|date:'Y/m/d' }}</span>
+                                <small class="text-muted d-block">{{ hold.hold_expires_at|time:'H:i' }}</small>
+                            </td>
+                            <td>
+                                {% if hold.is_active %}
+                                <span class="badge bg-warning bg-opacity-20 text-dark rounded-pill px-3 py-1 fw-bold">
+                                    <i class="bi bi-hourglass-split text-warning me-1"></i>{{ hold.remaining_time_display }}
+                                </span>
+                                {% else %}
+                                <span class="text-muted small">-</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if hold.status == 'active' and hold.is_active %}
+                                <span class="badge bg-warning text-dark rounded-pill px-2 py-1">نشط ومجمد</span>
+                                {% elif hold.status == 'converted_to_contract' %}
+                                <span class="badge bg-success rounded-pill px-2 py-1">تم التعاقد والبيع</span>
+                                {% elif hold.status == 'expired' %}
+                                <span class="badge bg-secondary rounded-pill px-2 py-1">منتهي الصلاحية</span>
+                                {% elif hold.status == 'cancelled_by_broker' %}
+                                <span class="badge bg-danger bg-opacity-25 text-danger rounded-pill px-2 py-1">ملغي من طرفكم</span>
+                                {% else %}
+                                <span class="badge bg-dark rounded-pill px-2 py-1">{{ hold.get_status_display }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if hold.is_active %}
+                                <form method="POST" action="{% url 'broker_portal_hold_release' hold.pk %}" onsubmit="return confirm('هل تريد بالتأكيد إلغاء حجز هذه الوحدة وإعادتها للمخزون المتاح؟');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3 py-1">
+                                        <i class="bi bi-x-circle me-1"></i> إلغاء الحجز
+                                    </button>
+                                </form>
+                                {% else %}
+                                <span class="text-muted small">-</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-5 text-muted">
+                <i class="bi bi-clock-slash fs-1 d-block mb-3"></i>
+                <h5 class="fw-bold text-dark">لا توجد حجوزات سابقة</h5>
+                <p class="mb-0">يمكنك حجز أي وحدة متاحة لعميلك مباشرة من شاشة المخزون.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

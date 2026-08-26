@@ -1,0 +1,255 @@
+{% extends 'brokers/portal/base_portal.html' %}
+{% load humanize %}
+
+{% block title %}لوحة التحكم{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+    <!-- Welcome Header -->
+    <div class="col-12">
+        <div class="portal-card p-4 bg-dark text-white position-relative overflow-hidden" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 70%, #064e3b 100%);">
+            <div class="row align-items-center">
+                <div class="col-lg-8">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <span class="badge bg-success bg-opacity-25 text-success rounded-pill px-3 py-1 fw-bold">
+                            <i class="bi bi-shield-check me-1"></i> شريك رسمي معتمد
+                        </span>
+                        <span class="badge bg-light bg-opacity-10 text-white rounded-pill px-3 py-1">
+                            {{ employee.get_role_display }}
+                        </span>
+                    </div>
+                    <h3 class="fw-bold mb-1">أهلاً بك، {{ employee.full_name }}</h3>
+                    <p class="text-white-50 small mb-0">لوحة المتابعة الحية للوحدات المتاحة، الحجوزات المؤقتة، تسجيل العملاء والعمولات المستحقة.</p>
+                </div>
+                <div class="col-lg-4 text-lg-end mt-3 mt-lg-0">
+                    <a href="{% url 'broker_portal_inventory' %}" class="btn btn-success rounded-pill px-4 py-2 fw-bold shadow-sm">
+                        <i class="bi bi-plus-circle me-1"></i> استعراض المخزون وحجز وحدة
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="col-md-6 col-xl-3">
+        <div class="portal-card p-3 d-flex align-items-center gap-3">
+            <div class="stat-icon-box bg-success bg-opacity-10 text-success">
+                <i class="bi bi-wallet2"></i>
+            </div>
+            <div>
+                <div class="text-muted small">العمولات المستحقة</div>
+                <h4 class="fw-bold mb-0 text-dark">{{ earned_commissions|intcomma }} <small class="fs-6 text-muted">ج.م</small></h4>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-xl-3">
+        <div class="portal-card p-3 d-flex align-items-center gap-3">
+            <div class="stat-icon-box bg-primary bg-opacity-10 text-primary">
+                <i class="bi bi-currency-dollar"></i>
+            </div>
+            <div>
+                <div class="text-muted small">إجمالي المبيعات المحققة</div>
+                <h4 class="fw-bold mb-0 text-dark">{{ total_sales|intcomma }} <small class="fs-6 text-muted">ج.م</small></h4>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-xl-3">
+        <div class="portal-card p-3 d-flex align-items-center gap-3">
+            <div class="stat-icon-box bg-warning bg-opacity-10 text-warning">
+                <i class="bi bi-clock-history"></i>
+            </div>
+            <div>
+                <div class="text-muted small">الوحدات المجمدة حالياً</div>
+                <h4 class="fw-bold mb-0 text-dark">{{ active_holds_count }} <small class="fs-6 text-muted">وحدة</small></h4>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-xl-3">
+        <div class="portal-card p-3 d-flex align-items-center gap-3">
+            <div class="stat-icon-box bg-info bg-opacity-10 text-info">
+                <i class="bi bi-people-fill"></i>
+            </div>
+            <div>
+                <div class="text-muted small">إجمالي العملاء المحالين</div>
+                <h4 class="fw-bold mb-0 text-dark">{{ leads_count }} <small class="fs-6 text-muted">عميل</small></h4>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Active Unit Holds Column -->
+    <div class="col-lg-6">
+        <div class="portal-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-clock-fill text-warning me-2"></i>الحجوزات والتجميدات النشطة</h5>
+                <a href="{% url 'broker_portal_holds' %}" class="small text-decoration-none text-success fw-bold">عرض الكل</a>
+            </div>
+
+            {% if active_holds %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr class="small text-muted">
+                                <th>الوحدة</th>
+                                <th>العميل</th>
+                                <th>الوقت المتبقي</th>
+                                <th>الإجراء</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for hold in active_holds %}
+                            <tr>
+                                <td>
+                                    <strong class="d-block text-dark">وحدة {{ hold.unit.unit_number }}</strong>
+                                    <small class="text-muted">{{ hold.unit.project.name }}</small>
+                                </td>
+                                <td>
+                                    <div class="fw-bold">{{ hold.client_name }}</div>
+                                    <small class="text-muted">{{ hold.client_phone }}</small>
+                                </td>
+                                <td>
+                                    <span class="badge bg-warning bg-opacity-15 text-dark rounded-pill px-2 py-1">
+                                        <i class="bi bi-hourglass-split me-1"></i>{{ hold.remaining_time_display }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <form method="POST" action="{% url 'broker_portal_hold_release' hold.pk %}" onsubmit="return confirm('هل أنت متأكد من إلغاء الحجز المؤقت؟');">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-2 py-1" title="إلغاء الحجز">
+                                            <i class="bi bi-x-circle"></i> إلغاء
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="text-center py-4 text-muted">
+                    <i class="bi bi-check2-circle fs-1 text-success d-block mb-2"></i>
+                    <p class="mb-0">لا توجد وحدات مجمدة حالياً. يمكنك تجميد أي وحدة متاحة لعميلك مباشرة من شاشة المخزون.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Recent Deals & Sales Column -->
+    <div class="col-lg-6">
+        <div class="portal-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-receipt-cutoff text-success me-2"></i>الصفقات والعقود المغلقة</h5>
+                <a href="{% url 'broker_portal_commissions' %}" class="small text-decoration-none text-success fw-bold">كشف العمولات</a>
+            </div>
+
+            {% if recent_deals %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr class="small text-muted">
+                                <th>رقم العقد</th>
+                                <th>العميل</th>
+                                <th>الوحدة</th>
+                                <th>قيمة العقد</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for deal in recent_deals %}
+                            <tr>
+                                <td>
+                                    <strong class="text-primary">#{{ deal.invoice_number }}</strong>
+                                    <small class="text-muted d-block">{{ deal.created_at|date:'Y/m/d' }}</small>
+                                </td>
+                                <td>
+                                    <div class="fw-bold">{{ deal.lead.full_name }}</div>
+                                    {% if deal.lead.broker_employee %}
+                                    <small class="text-muted">الموظف: {{ deal.lead.broker_employee.full_name }}</small>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if deal.unit %}
+                                    <span>{{ deal.unit.unit_number }} ({{ deal.unit.project.name }})</span>
+                                    {% else %}
+                                    <span class="text-muted">-</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <strong class="text-success">{{ deal.total_amount|intcomma }} ج.م</strong>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="text-center py-4 text-muted">
+                    <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                    <p class="mb-0">لم تسجل صفقات حتى الآن. سيتم إدراج العقود والعمولات تلقائياً بمجرد إتمام التعاقد.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% if is_admin and employees_list %}
+<!-- Staff Overview Section (For Broker Admin) -->
+<div class="row g-4 mt-1">
+    <div class="col-12">
+        <div class="portal-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-person-lines-fill text-primary me-2"></i>فريق العمل ومسؤولو المبيعات ({{ employees_list.count }})</h5>
+                <a href="{% url 'broker_portal_employees' %}" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                    <i class="bi bi-person-plus me-1"></i> إدارة الموظفين
+                </a>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr class="small text-muted">
+                            <th>الموظف</th>
+                            <th>الصلاحية</th>
+                            <th>الهاتف</th>
+                            <th>العملاء المحالون</th>
+                            <th>الصفقات الناجحة</th>
+                            <th>إجمالي المبيعات</th>
+                            <th>حالة الحساب</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for emp in employees_list %}
+                        <tr>
+                            <td>
+                                <div class="fw-bold text-dark">{{ emp.full_name }}</div>
+                                <small class="text-muted">{{ emp.user.username|default:'بدون حساب دخول' }}</small>
+                            </td>
+                            <td>
+                                <span class="badge {% if emp.role == 'broker_admin' %}bg-primary{% else %}bg-secondary{% endif %} bg-opacity-15 {% if emp.role == 'broker_admin' %}text-primary{% else %}text-secondary{% endif %} rounded-pill px-2 py-1">
+                                    {{ emp.get_role_display }}
+                                </span>
+                            </td>
+                            <td>{{ emp.phone }}</td>
+                            <td><span class="badge bg-light text-dark">{{ emp.total_leads_count }}</span></td>
+                            <td><span class="badge bg-success bg-opacity-25 text-success">{{ emp.deals_count }}</span></td>
+                            <td><strong class="text-dark">{{ emp.total_sales_volume|intcomma }} ج.م</strong></td>
+                            <td>
+                                {% if emp.is_active %}
+                                <span class="badge bg-success rounded-pill">نشط</span>
+                                {% else %}
+                                <span class="badge bg-danger rounded-pill">معطل</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

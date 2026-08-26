@@ -18,26 +18,32 @@
     <!-- Header -->
     <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
         <div class="d-flex align-items-center gap-3">
-            <span class="p-2 rounded-3 bg-success-subtle text-success d-inline-flex align-items-center justify-content-center shadow-sm" style="width:48px;height:48px;">
-                <i class="bi bi-building fs-3"></i>
+            <span class="p-2 rounded-3 bg-success-subtle text-success d-inline-flex align-items-center justify-content-center shadow-sm" style="width:52px;height:52px;">
+                <i class="bi bi-buildings fs-2"></i>
             </span>
             <div>
-                <h1 class="h3 fw-bold mb-1 text-dark">{{ broker.name }}</h1>
-                <p class="text-muted small mb-0">مسؤول التواصل: <strong>{{ broker.contact_person }}</strong> • الهاتف: <span dir="ltr">{{ broker.phone }}</span></p>
+                <div class="d-flex align-items-center gap-2">
+                    <h1 class="h3 fw-bold mb-0 text-dark">{{ broker.name }}</h1>
+                    {% if broker.is_active %}
+                    <span class="badge bg-success-subtle text-success rounded-pill px-2 py-1">نشط ومفعل</span>
+                    {% else %}
+                    <span class="badge bg-danger-subtle text-danger rounded-pill px-2 py-1">معطل</span>
+                    {% endif %}
+                </div>
+                <p class="text-muted small mb-0 mt-1">مسؤول التواصل: <strong>{{ broker.contact_person }}</strong> • الهاتف: <span dir="ltr">{{ broker.phone }}</span> • الموظفون: <strong>{{ broker.employees.count }}</strong></p>
             </div>
         </div>
         <div class="d-flex gap-2 flex-wrap">
-            <button type="button" class="btn btn-outline-primary rounded-pill px-3 py-2 fw-bold d-inline-flex align-items-center gap-1"
-                    onclick="copyPortalUrl('{{ request.scheme }}://{{ request.get_host }}{% url 'broker_public_portal' broker.access_token %}')">
-                <i class="bi bi-link-45deg fs-5"></i>
-                <span>نسخ رابط بوابة الوحدات الحية</span>
-            </button>
-            <a href="{% url 'broker_public_portal' broker.access_token %}" target="_blank" class="btn btn-light border rounded-pill px-3 py-2 fw-bold text-secondary">
-                <i class="bi bi-box-arrow-up-right me-1"></i>فتح البوابة
+            <a href="{% url 'broker_portal_login' %}" target="_blank" class="btn btn-outline-success rounded-pill px-3 py-2 fw-bold d-inline-flex align-items-center gap-1 shadow-sm">
+                <i class="bi bi-box-arrow-up-left"></i>
+                <span>بوابة دخول الشريك</span>
             </a>
-            <a href="{% url 'broker_edit' broker.pk %}" class="btn btn-primary rounded-pill px-4 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-2">
-                <i class="bi bi-pencil-fill"></i>
-                <span>تعديل البيانات</span>
+            <button type="button" class="btn btn-primary rounded-pill px-3 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#addEmployeeModal">
+                <i class="bi bi-person-plus-fill"></i>
+                <span>إضافة موظف</span>
+            </button>
+            <a href="{% url 'broker_edit' broker.pk %}" class="btn btn-light border rounded-pill px-3 py-2 fw-bold text-secondary">
+                <i class="bi bi-pencil-fill me-1"></i>تعديل الشركة
             </a>
         </div>
     </div>
@@ -69,72 +75,126 @@
         <div class="col-6 col-md-3">
             <div class="card border-0 rounded-4 shadow-sm p-3" style="border-right: 4px solid #8b5cf6 !important;">
                 <div class="text-muted small fw-bold mb-1">إجمالي العمولات المستحقة</div>
-                <div class="fs-4 fw-bold" style="color:#7c3aed;" dir="ltr">{{ broker.total_earned_commissions|floatformat:0|intcomma }} <small class="fs-6 fw-normal">ج.م</small></div>
+                <div class="fs-4 fw-bold text-purple" dir="ltr">{{ broker.total_earned_commissions|floatformat:0|intcomma }} <small class="fs-6 fw-normal">ج.م</small></div>
             </div>
         </div>
         <div class="col-6 col-md-3">
             <div class="card border-0 rounded-4 shadow-sm p-3" style="border-right: 4px solid #f59e0b !important;">
-                <div class="text-muted small fw-bold mb-1">العمولة والسياسة</div>
-                <div class="d-flex align-items-center justify-content-between">
-                    <span class="fs-4 fw-bold text-warning">{{ broker.default_commission_rate }}%</span>
-                    <span class="badge bg-warning bg-opacity-10 text-dark rounded-pill px-2 py-1 small" style="font-size:0.75rem;">
-                        {{ broker.effective_policy_display_ar }}
-                    </span>
-                </div>
+                <div class="text-muted small fw-bold mb-1">فريق العمل والموظفون</div>
+                <div class="fs-4 fw-bold text-warning">{{ broker.employees.count }} <small class="fs-6 text-muted fw-normal">موظف</small></div>
             </div>
         </div>
     </div>
 
-    <!-- Tabs Container -->
-    <div class="card border-0 rounded-4 shadow-sm overflow-hidden mb-4">
-        <div class="card-header bg-white p-0 border-bottom">
-            <ul class="nav nav-tabs border-0 px-3 pt-2" id="brokerTabs" role="tablist">
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link active fw-bold py-3 px-4 border-0 border-bottom border-primary border-3" id="leads-tab" data-bs-toggle="tab" data-bs-target="#leads-pane" type="button" role="tab">
-                        <i class="bi bi-people me-1 text-primary"></i>العملاء المحالين ({{ leads.count }})
-                    </button>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link fw-bold py-3 px-4 border-0" id="invoices-tab" data-bs-toggle="tab" data-bs-target="#invoices-pane" type="button" role="tab">
-                        <i class="bi bi-file-earmark-text me-1 text-success"></i>العقود والصفقات ({{ invoices.count }})
-                    </button>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link fw-bold py-3 px-4 border-0" id="commissions-tab" data-bs-toggle="tab" data-bs-target="#commissions-pane" type="button" role="tab">
-                        <i class="bi bi-receipt me-1 text-warning"></i>سجل العمولات ({{ commissions.count }})
-                    </button>
-                </li>
-            </ul>
-        </div>
+    <!-- Navigation Tabs -->
+    <ul class="nav nav-pills mb-4 gap-2 bg-light p-2 rounded-4 border" id="brokerTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active rounded-pill fw-bold" id="employees-tab" data-bs-toggle="pill" data-bs-target="#employees" type="button" role="tab">
+                <i class="bi bi-people-fill me-1"></i> فريق العمل والموظفون ({{ employees.count }})
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link rounded-pill fw-bold" id="commissions-tab" data-bs-toggle="pill" data-bs-target="#commissions" type="button" role="tab">
+                <i class="bi bi-wallet2 me-1"></i> العمولات المنفصلة ({{ commissions.count }})
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link rounded-pill fw-bold" id="holds-tab" data-bs-toggle="pill" data-bs-target="#holds" type="button" role="tab">
+                <i class="bi bi-clock-history me-1"></i> تجميد وحجز الوحدات ({{ unit_holds.count }})
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link rounded-pill fw-bold" id="leads-tab" data-bs-toggle="pill" data-bs-target="#leads" type="button" role="tab">
+                <i class="bi bi-person-lines-fill me-1"></i> العملاء المحالون ({{ leads.count }})
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link rounded-pill fw-bold" id="invoices-tab" data-bs-toggle="pill" data-bs-target="#invoices" type="button" role="tab">
+                <i class="bi bi-receipt me-1"></i> العقود والصفقات ({{ invoices.count }})
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link rounded-pill fw-bold" id="policy-tab" data-bs-toggle="pill" data-bs-target="#policy" type="button" role="tab">
+                <i class="bi bi-gear-wide-connected me-1"></i> السياسات والمشاريع المصرح بها
+            </button>
+        </li>
+    </ul>
 
-        <div class="card-body p-0">
-            <div class="tab-content" id="brokerTabsContent">
-                <!-- Tab 1: Leads -->
-                <div class="tab-pane fade show active" id="leads-pane" role="tabpanel">
-                    {% if leads %}
+    <!-- Tab Contents -->
+    <div class="tab-content" id="brokerTabContent">
+        
+        <!-- ─── 1. Employees Tab ─── -->
+        <div class="tab-pane fade show active" id="employees" role="tabpanel">
+            <div class="card border-0 rounded-4 shadow-sm overflow-hidden">
+                <div class="card-header bg-white py-3 px-4 d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-people me-2 text-primary"></i>موظفو ومندوبو المبيعات التابعين لـ {{ broker.name }}</h5>
+                    <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#addEmployeeModal">
+                        <i class="bi bi-person-plus-fill me-1"></i> إضافة موظف جديد
+                    </button>
+                </div>
+                <div class="card-body p-0">
+                    {% if employees %}
                     <div class="table-responsive">
-                        <table class="table align-middle mb-0">
-                            <thead class="bg-light">
-                                <tr>
-                                    <th class="ps-4">اسم العميل</th>
-                                    <th>الهاتف</th>
-                                    <th>المرحلة الحالية</th>
-                                    <th>مسؤول المتابعة</th>
-                                    <th>تاريخ الإحالة</th>
-                                    <th class="text-end pe-4">الإجراء</th>
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr class="small text-muted">
+                                    <th>اسم الموظف</th>
+                                    <th>حساب الدخول للبوابة</th>
+                                    <th>الصلاحية</th>
+                                    <th>الهاتف والبريد</th>
+                                    <th>نسبة عمولة الموظف</th>
+                                    <th>العملاء والصفقات</th>
+                                    <th>إجمالي المبيعات</th>
+                                    <th>حالة الحساب</th>
+                                    <th>الإجراءات</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {% for l in leads %}
+                                {% for emp in employees %}
                                 <tr>
-                                    <td class="ps-4">
-                                        <div class="fw-bold text-dark">{{ l.full_name }}</div>
+                                    <td>
+                                        <strong class="text-dark d-block">{{ emp.full_name }}</strong>
+                                        {% if emp.national_id %}
+                                        <small class="text-muted">الرقم القومي: {{ emp.national_id }}</small>
+                                        {% endif %}
                                     </td>
-                                    <td><span dir="ltr" class="fw-semibold">{{ l.phone }}</span></td>
-                                    <td>{% if l.assigned_to %}{{ l.assigned_to.get_full_name|default:l.assigned_to.username }}{% else %}غير معين{% endif %}</td>
-                                    <td>{{ l.created_at|date:"Y/m/d H:i" }}</td>
-                                    <td class="text-end pe-4">
-                                        <a href="{% url 'lead_detail' l.pk %}" class="btn btn-sm btn-light border rounded-pill px-3">ملف العميل</a>
+                                    <td>
+                                        {% if emp.user %}
+                                        <span class="badge bg-light text-dark border"><i class="bi bi-person-badge me-1"></i>{{ emp.user.username }}</span>
+                                        {% else %}
+                                        <span class="text-muted small">بدون حساب</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <span class="badge {% if emp.role == 'broker_admin' %}bg-primary{% else %}bg-secondary{% endif %} bg-opacity-15 {% if emp.role == 'broker_admin' %}text-primary{% else %}text-secondary{% endif %} rounded-pill px-2 py-1">
+                                            {{ emp.get_role_display }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="small fw-bold">{{ emp.phone }}</div>
+                                        <small class="text-muted">{{ emp.email|default:'-' }}</small>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-success bg-opacity-10 text-success fw-bold">{{ emp.effective_agent_rate }}%</span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-light text-dark border me-1">{{ emp.total_leads_count }} عميل</span>
+                                        <span class="badge bg-success bg-opacity-25 text-success">{{ emp.deals_count }} صفقات</span>
+                                    </td>
+                                    <td>
+                                        <strong class="text-dark">{{ emp.total_sales_volume|floatformat:0|intcomma }} ج.م</strong>
+                                    </td>
+                                    <td>
+                                        {% if emp.is_active %}
+                                        <span class="badge bg-success rounded-pill">نشط</span>
+                                        {% else %}
+                                        <span class="badge bg-danger rounded-pill">معطل</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <a href="{% url 'broker_employee_edit' emp.pk %}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                                            <i class="bi bi-pencil-square"></i>
+                                        </a>
                                     </td>
                                 </tr>
                                 {% endfor %}
@@ -142,100 +202,406 @@
                         </table>
                     </div>
                     {% else %}
-                    <div class="p-5 text-center text-muted">لا يوجد عملاء محالين من هذه الشركة بعد</div>
+                    <div class="text-center py-5 text-muted">
+                        <i class="bi bi-person-slash fs-1 d-block mb-3"></i>
+                        <h6 class="fw-bold text-dark">لا يوجد موظفون مسجلون تحت هذه الشركة حتى الآن</h6>
+                        <p class="small mb-3">يمكنك إضافة موظفي الشركة لتمكينهم من تسجيل الدخول وحجز الوحدات وتسجيل العملاء.</p>
+                        <button type="button" class="btn btn-primary rounded-pill px-4" data-bs-toggle="modal" data-bs-target="#addEmployeeModal">
+                            <i class="bi bi-person-plus-fill me-1"></i> إضافة موظف الآن
+                        </button>
+                    </div>
                     {% endif %}
                 </div>
+            </div>
+        </div>
 
-                <!-- Tab 2: Invoices -->
-                <div class="tab-pane fade" id="invoices-pane" role="tabpanel">
+        <!-- ─── 2. Split Commissions Tab ─── -->
+        <div class="tab-pane fade" id="commissions" role="tabpanel">
+            <div class="card border-0 rounded-4 shadow-sm overflow-hidden">
+                <div class="card-header bg-white py-3 px-4 d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-wallet2 me-2 text-success"></i>سجل العمولات المنفصلة (الشركة والموظف)</h5>
+                    <a href="{% url 'broker_commission_list' %}?broker={{ broker.pk }}" class="btn btn-sm btn-outline-success rounded-pill px-3">
+                        <i class="bi bi-box-arrow-up-right me-1"></i> فتح سجل العمولات العام
+                    </a>
+                </div>
+                <div class="card-body p-0">
+                    {% if commissions %}
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr class="small text-muted">
+                                    <th>رقم العقد</th>
+                                    <th>العميل والوحدة</th>
+                                    <th>قيمة الصفقة</th>
+                                    <th>حصة الشركة ({{ broker.default_company_commission_rate }}%)</th>
+                                    <th>حالة الشركة</th>
+                                    <th>حصة الموظف</th>
+                                    <th>حالة الموظف</th>
+                                    <th>الإجمالي</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for comm in commissions %}
+                                <tr>
+                                    <td>
+                                        <a href="{% url 'invoice_detail' comm.invoice.pk %}" class="fw-bold text-primary text-decoration-none">
+                                            #{{ comm.invoice.invoice_number }}
+                                        </a>
+                                        <small class="text-muted d-block">{{ comm.created_at|date:'Y/m/d' }}</small>
+                                    </td>
+                                    <td>
+                                        <div class="fw-bold">{{ comm.invoice.lead.full_name }}</div>
+                                        {% if comm.invoice.unit %}
+                                        <small class="text-muted">وحدة {{ comm.invoice.unit.unit_number }} ({{ comm.invoice.unit.project.name }})</small>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <strong class="text-dark">{{ comm.deal_amount|floatformat:0|intcomma }} ج.م</strong>
+                                    </td>
+                                    <td>
+                                        <strong class="text-success">{{ comm.company_commission_amount|floatformat:0|intcomma }} ج.م</strong>
+                                        <small class="text-muted d-block">{{ comm.company_commission_rate }}%</small>
+                                    </td>
+                                    <td>
+                                        {% if comm.company_status == 'paid' %}
+                                        <span class="badge bg-success rounded-pill">تم الصرف</span>
+                                        <small class="text-muted d-block">{{ comm.company_payment_reference }}</small>
+                                        {% elif comm.company_status == 'approved' %}
+                                        <span class="badge bg-info text-dark rounded-pill">معتمدة</span>
+                                        {% else %}
+                                        <span class="badge bg-warning text-dark rounded-pill">قيد المراجعة</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <strong class="text-primary">{{ comm.employee_commission_amount|floatformat:0|intcomma }} ج.م</strong>
+                                        <small class="text-muted d-block">{{ comm.broker_employee.full_name|default:'-' }} ({{ comm.employee_commission_rate }}%)</small>
+                                    </td>
+                                    <td>
+                                        {% if comm.employee_status == 'paid' %}
+                                        <span class="badge bg-success rounded-pill">تم الصرف</span>
+                                        {% elif comm.employee_status == 'approved' %}
+                                        <span class="badge bg-info text-dark rounded-pill">معتمدة</span>
+                                        {% else %}
+                                        <span class="badge bg-warning text-dark rounded-pill">قيد المراجعة</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <strong class="text-dark fs-6">{{ comm.total_commission_amount|floatformat:0|intcomma }} ج.م</strong>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-5 text-muted">
+                        <i class="bi bi-wallet fs-1 d-block mb-3"></i>
+                        <h6 class="fw-bold text-dark">لا توجد عمولات مسجلة لهذه الشركة حتى الآن</h6>
+                        <p class="small mb-0">تُحتسب العمولات تلقائياً فور توثيق عقد بيع للعملاء المحالين من الشركة.</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- ─── 3. Unit Holds Tab ─── -->
+        <div class="tab-pane fade" id="holds" role="tabpanel">
+            <div class="card border-0 rounded-4 shadow-sm overflow-hidden">
+                <div class="card-header bg-white py-3 px-4">
+                    <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-clock-history me-2 text-warning"></i>سجل حجوزات وتجميد الوحدات</h5>
+                </div>
+                <div class="card-body p-0">
+                    {% if unit_holds %}
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr class="small text-muted">
+                                    <th>الوحدة والمشروع</th>
+                                    <th>العميل</th>
+                                    <th>الموظف الحاجز</th>
+                                    <th>تاريخ الحجز</th>
+                                    <th>انتهاء الصلاحية</th>
+                                    <th>الوقت المتبقي</th>
+                                    <th>الحالة</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for hold in unit_holds %}
+                                <tr>
+                                    <td>
+                                        <strong class="text-dark d-block">وحدة {{ hold.unit.unit_number }}</strong>
+                                        <small class="text-muted">{{ hold.unit.project.name }}</small>
+                                    </td>
+                                    <td>
+                                        <div class="fw-bold">{{ hold.client_name }}</div>
+                                        <small class="text-muted">{{ hold.client_phone }}</small>
+                                    </td>
+                                    <td>{{ hold.broker_employee.full_name }}</td>
+                                    <td>{{ hold.hold_start|date:'Y/m/d H:i' }}</td>
+                                    <td>{{ hold.hold_expires_at|date:'Y/m/d H:i' }}</td>
+                                    <td>
+                                        {% if hold.is_active %}
+                                        <span class="badge bg-warning bg-opacity-25 text-dark rounded-pill px-2 py-1 fw-bold">
+                                            {{ hold.remaining_time_display }}
+                                        </span>
+                                        {% else %}
+                                        <span class="text-muted small">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <span class="badge {% if hold.is_active %}bg-warning text-dark{% elif hold.status == 'converted_to_contract' %}bg-success{% else %}bg-secondary{% endif %} rounded-pill px-2 py-1">
+                                            {{ hold.get_status_display }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-5 text-muted">
+                        <i class="bi bi-clock-slash fs-1 d-block mb-3"></i>
+                        <h6 class="fw-bold text-dark">لا توجد سجلات تجميد وحدات سابقة</h6>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- ─── 4. Leads Tab ─── -->
+        <div class="tab-pane fade" id="leads" role="tabpanel">
+            <div class="card border-0 rounded-4 shadow-sm overflow-hidden">
+                <div class="card-header bg-white py-3 px-4">
+                    <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-person-lines-fill me-2 text-primary"></i>العملاء المحالون عبر {{ broker.name }}</h5>
+                </div>
+                <div class="card-body p-0">
+                    {% if leads %}
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr class="small text-muted">
+                                    <th>اسم العميل</th>
+                                    <th>الهاتف</th>
+                                    <th>موظف البروكر</th>
+                                    <th>البائع المسؤول (CRM)</th>
+                                    <th>المرحلة الحالية</th>
+                                    <th>تاريخ التسجيل</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for lead in leads %}
+                                <tr>
+                                    <td>
+                                        <a href="{% url 'lead_detail' lead.pk %}" class="fw-bold text-dark text-decoration-none">
+                                            {{ lead.full_name }}
+                                        </a>
+                                    </td>
+                                    <td><span dir="ltr">{{ lead.phone }}</span></td>
+                                    <td><span class="badge bg-light text-dark border">{{ lead.broker_employee.full_name|default:'الشركة مباشرة' }}</span></td>
+                                    <td>{{ lead.assigned_to.get_full_name|default:lead.assigned_to.username|default:'-' }}</td>
+                                    <td>
+                                        <span class="badge rounded-pill px-2 py-1" style="background-color: {{ lead.current_stage.color|default:'#64748b' }}; color: #fff;">
+                                            {{ lead.current_stage.name_ar|default:lead.current_stage.name }}
+                                        </span>
+                                    </td>
+                                    <td><small class="text-muted">{{ lead.created_at|date:'Y/m/d' }}</small></td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-5 text-muted">
+                        <i class="bi bi-people fs-1 d-block mb-3"></i>
+                        <h6 class="fw-bold text-dark">لا يوجد عملاء محالون مسجلون بعد</h6>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- ─── 5. Deals/Invoices Tab ─── -->
+        <div class="tab-pane fade" id="invoices" role="tabpanel">
+            <div class="card border-0 rounded-4 shadow-sm overflow-hidden">
+                <div class="card-header bg-white py-3 px-4">
+                    <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-receipt me-2 text-success"></i>العقود والصفقات المغلقة</h5>
+                </div>
+                <div class="card-body p-0">
                     {% if invoices %}
                     <div class="table-responsive">
-                        <table class="table align-middle mb-0">
-                            <thead class="bg-light">
-                                <tr>
-                                    <th class="ps-4">رقم العقد</th>
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr class="small text-muted">
+                                    <th>رقم العقد</th>
                                     <th>العميل</th>
+                                    <th>موظف البروكر</th>
                                     <th>الوحدة والمشروع</th>
                                     <th>قيمة العقد</th>
-                                    <th>المبلغ المحصل</th>
                                     <th>الحالة</th>
-                                    <th class="text-end pe-4">الإجراء</th>
+                                    <th>تاريخ التعاقد</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {% for inv in invoices %}
                                 <tr>
-                                    <td class="ps-4">
+                                    <td>
                                         <a href="{% url 'invoice_detail' inv.pk %}" class="fw-bold text-primary text-decoration-none">
                                             #{{ inv.invoice_number }}
                                         </a>
                                     </td>
                                     <td>{{ inv.lead.full_name }}</td>
-                                    <td>{{ inv.unit.unit_number }} ({{ inv.unit.project.name }})</td>
-                                    <td><span dir="ltr" class="fw-bold">{{ inv.total_amount|floatformat:0|intcomma }} ج.م</span></td>
-                                    <td><span dir="ltr" class="text-success fw-bold">{{ inv.paid_amount|floatformat:0|intcomma }} ج.م</span></td>
-                                    <td><span class="badge bg-success-subtle text-success px-3 py-1 rounded-pill">{{ inv.get_status_display }}</span></td>
-                                    <td class="text-end pe-4">
-                                        <a href="{% url 'invoice_detail' inv.pk %}" class="btn btn-sm btn-light border rounded-pill px-3">عرض العقد</a>
-                                    </td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                    {% else %}
-                    <div class="p-5 text-center text-muted">لا توجد عقود مبيعات مغلقة لهذه الشركة بعد</div>
-                    {% endif %}
-                </div>
-
-                <!-- Tab 3: Commissions -->
-                <div class="tab-pane fade" id="commissions-pane" role="tabpanel">
-                    {% if commissions %}
-                    <div class="table-responsive">
-                        <table class="table align-middle mb-0">
-                            <thead class="bg-light">
-                                <tr>
-                                    <th class="ps-4">رقم العقد</th>
-                                    <th>قيمة الصفقة</th>
-                                    <th>نسبة العمولة</th>
-                                    <th>مبلغ العمولة</th>
-                                    <th class="text-center">الحالة</th>
-                                    <th>تاريخ ورقم الصرف</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for c in commissions %}
-                                <tr>
-                                    <td class="ps-4">#{{ c.invoice.invoice_number }}</td>
-                                    <td><span dir="ltr" class="fw-bold">{{ c.deal_amount|floatformat:0|intcomma }} ج.م</span></td>
-                                    <td><span class="badge bg-light text-dark border">{{ c.commission_rate }}%</span></td>
-                                    <td><span dir="ltr" class="fw-bold text-success">{{ c.commission_amount|floatformat:0|intcomma }} ج.م</span></td>
-                                    <td class="text-center">
-                                        {% if c.status == 'pending' %}
-                                        <span class="badge bg-warning-subtle text-warning px-3 py-1 rounded-pill">قيد المراجعة</span>
-                                        {% elif c.status == 'approved' %}
-                                        <span class="badge bg-primary-subtle text-primary px-3 py-1 rounded-pill">معتمدة</span>
-                                        {% elif c.status == 'paid' %}
-                                        <span class="badge bg-success-subtle text-success px-3 py-1 rounded-pill">تم الصرف</span>
-                                        {% endif %}
-                                    </td>
+                                    <td>{{ inv.lead.broker_employee.full_name|default:'الشركة مباشرة' }}</td>
                                     <td>
-                                        {% if c.payment_reference %}
-                                        <span dir="ltr">#{{ c.payment_reference }}</span> ({{ c.paid_at|date:"Y/m/d" }})
+                                        {% if inv.unit %}
+                                        <span>{{ inv.unit.unit_number }} ({{ inv.unit.project.name }})</span>
                                         {% else %}
-                                        <span class="text-muted">—</span>
+                                        <span class="text-muted">-</span>
                                         {% endif %}
                                     </td>
+                                    <td><strong class="text-success">{{ inv.total_amount|floatformat:0|intcomma }} ج.م</strong></td>
+                                    <td><span class="badge bg-success rounded-pill">{{ inv.get_status_display }}</span></td>
+                                    <td><small class="text-muted">{{ inv.created_at|date:'Y/m/d' }}</small></td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
                         </table>
                     </div>
                     {% else %}
-                    <div class="p-5 text-center text-muted">لا توجد سجلات عمولات مسجلة بعد</div>
+                    <div class="text-center py-5 text-muted">
+                        <i class="bi bi-receipt fs-1 d-block mb-3"></i>
+                        <h6 class="fw-bold text-dark">لا توجد عقود مغلقة مسجلة بعد</h6>
+                    </div>
                     {% endif %}
                 </div>
             </div>
+        </div>
+
+        <!-- ─── 6. Policy & Allowed Projects Tab ─── -->
+        <div class="tab-pane fade" id="policy" role="tabpanel">
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <div class="card border-0 rounded-4 shadow-sm p-4 h-100">
+                        <h5 class="fw-bold text-dark mb-3"><i class="bi bi-sliders me-2 text-primary"></i>سياسات العمولات والحجز</h5>
+                        <ul class="list-group list-group-flush">
+                            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                <span class="text-muted">نسبة عمولة الشركة الافتراضية:</span>
+                                <strong class="text-success fs-6">{{ broker.default_company_commission_rate }}%</strong>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                <span class="text-muted">نسبة عمولة الموظف الافتراضية:</span>
+                                <strong class="text-primary fs-6">{{ broker.default_employee_commission_rate }}%</strong>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                <span class="text-muted">سياسة استحقاق العمولة:</span>
+                                <span class="badge bg-light text-dark border">{{ broker.effective_policy_display_ar }}</span>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                <span class="text-muted">صلاحية تجميد/حجز الوحدات:</span>
+                                {% if broker.can_hold_units %}
+                                <span class="badge bg-success-subtle text-success">مفعلة ({{ broker.default_hold_duration_hours }} ساعة)</span>
+                                {% else %}
+                                <span class="badge bg-danger-subtle text-danger">معطلة</span>
+                                {% endif %}
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                <span class="text-muted">الحد الأقصى للتجميد المتزامن:</span>
+                                <strong class="text-dark">{{ broker.max_active_holds_per_agent }} وحدات لكل موظف</strong>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="card border-0 rounded-4 shadow-sm p-4 h-100">
+                        <h5 class="fw-bold text-dark mb-3"><i class="bi bi-buildings me-2 text-success"></i>المشاريع المصرح ببيعها وتسويقها</h5>
+                        {% if broker.allowed_projects.exists %}
+                        <div class="d-flex flex-wrap gap-2">
+                            {% for prj in broker.allowed_projects.all %}
+                            <span class="badge bg-success bg-opacity-10 text-success p-2 rounded-3 fs-6">
+                                <i class="bi bi-building me-1"></i>{{ prj.name }}
+                            </span>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <div class="alert alert-info py-2 px-3 small rounded-3 mb-0">
+                            <i class="bi bi-info-circle me-1"></i> مصرح للشركة بتسويق وبيع <strong>كافة المشاريع النشطة</strong> في النظام.
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Add Employee to Broker -->
+<div class="modal fade" id="addEmployeeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content rounded-4 border-0 shadow-lg">
+            <div class="modal-header bg-dark text-white rounded-top-4 py-3">
+                <h5 class="modal-title fw-bold">
+                    <i class="bi bi-person-plus-fill text-primary me-2"></i>إضافة موظف تابع لـ {{ broker.name }}
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" action="{% url 'broker_employee_create' broker.pk %}">
+                {% csrf_token %}
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-dark">اسم الموظف الكامل <span class="text-danger">*</span></label>
+                            {{ employee_form.full_name }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-dark">رقم الهاتف <span class="text-danger">*</span></label>
+                            {{ employee_form.phone }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-dark">البريد الإلكتروني</label>
+                            {{ employee_form.email }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-dark">الرقم القومي (للصرف المالي)</label>
+                            {{ employee_form.national_id }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-dark">نوع الحساب / الصلاحية</label>
+                            {{ employee_form.role }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-dark">نسبة عمولة مخصصة % (اختياري)</label>
+                            {{ employee_form.custom_agent_rate }}
+                            <small class="text-muted" style="font-size:0.75rem;">الافتراضي للشركة هو {{ broker.default_employee_commission_rate }}%</small>
+                        </div>
+
+                        <div class="col-12"><hr class="my-1"></div>
+                        <div class="col-12">
+                            <h6 class="fw-bold text-primary mb-2"><i class="bi bi-shield-lock me-1"></i>بيانات تسجيل الدخول للبوابة المخصصة</h6>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-dark">اسم المستخدم للدخول</label>
+                            {{ employee_form.username }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-dark">كلمة المرور</label>
+                            {{ employee_form.password }}
+                        </div>
+
+                        <div class="col-12">
+                            <div class="form-check mt-2">
+                                {{ employee_form.is_active }}
+                                <label class="form-check-label fw-bold small text-dark" for="{{ employee_form.is_active.id_for_label }}">الحساب نشط ويسمح له بتسجيل الدخول</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light rounded-bottom-4 py-2">
+                    <button type="button" class="btn btn-secondary rounded-pill px-3" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold">
+                        <i class="bi bi-check-circle me-1"></i> حفظ وتفعيل الموظف
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
@@ -243,9 +609,7 @@
 <script>
 function copyPortalUrl(url) {
     navigator.clipboard.writeText(url).then(function() {
-        alert('تم نسخ رابط البوابة الحية الخاص بهذه الشركة بنجاح:\n' + url);
-    }).catch(function(err) {
-        prompt('انسخ الرابط:', url);
+        alert('تم نسخ رابط البوابة بنجاح!');
     });
 }
 </script>

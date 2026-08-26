@@ -1,0 +1,79 @@
+{% extends 'brokers/portal/base_portal.html' %}
+
+{% block title %}تعديل بيانات الموظف{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="portal-card p-4 p-md-5">
+            <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
+                <div>
+                    <h4 class="fw-bold text-dark mb-1"><i class="bi bi-pencil-square text-primary me-2"></i>تعديل بيانات: {{ target_employee.full_name }}</h4>
+                    <p class="text-muted small mb-0">تعديل بيانات الحساب والعمولات وصلاحيات الدخول</p>
+                </div>
+                <a href="{% url 'broker_portal_employees' %}" class="btn btn-outline-secondary rounded-pill px-3">
+                    <i class="bi bi-arrow-right me-1"></i> رجوع
+                </a>
+            </div>
+
+            <form method="POST">
+                {% csrf_token %}
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small text-dark">اسم الموظف الكامل <span class="text-danger">*</span></label>
+                        {{ form.full_name }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small text-dark">رقم الهاتف <span class="text-danger">*</span></label>
+                        {{ form.phone }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small text-dark">البريد الإلكتروني</label>
+                        {{ form.email }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small text-dark">الرقم القومي (للصرف المالي)</label>
+                        {{ form.national_id }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small text-dark">نوع الحساب / الصلاحية</label>
+                        {{ form.role }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small text-dark">نسبة عمولة مخصصة % (اختياري)</label>
+                        {{ form.custom_agent_rate }}
+                    </div>
+
+                    <div class="col-12"><hr class="my-2"></div>
+                    <div class="col-12">
+                        <h6 class="fw-bold text-primary mb-2"><i class="bi bi-shield-lock me-1"></i>بيانات تسجيل الدخول للبوابة</h6>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small text-dark">اسم المستخدم للدخول</label>
+                        {{ form.username }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small text-dark">تغيير كلمة المرور</label>
+                        {{ form.password }}
+                        <small class="text-muted" style="font-size:0.75rem;">اتركه فارغاً للحفاظ على كلمة المرور الحالية</small>
+                    </div>
+
+                    <div class="col-12">
+                        <div class="form-check mt-2">
+                            {{ form.is_active }}
+                            <label class="form-check-label fw-bold small text-dark" for="{{ form.is_active.id_for_label }}">الحساب نشط ويسمح له بتسجيل الدخول</label>
+                        </div>
+                    </div>
+
+                    <div class="col-12 mt-4 text-end">
+                        <a href="{% url 'broker_portal_employees' %}" class="btn btn-secondary rounded-pill px-4 me-2">إلغاء</a>
+                        <button type="submit" class="btn btn-primary rounded-pill px-5 fw-bold">
+                            <i class="bi bi-check-circle me-1"></i> حفظ التعديلات
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
