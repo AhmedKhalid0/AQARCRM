@@ -23,6 +23,8 @@ from .permissions import has_role, MODULES_REGISTRY, ROLE_PRESETS
 def login_view(request):
     """User login page."""
     if request.user.is_authenticated:
+        if hasattr(request.user, 'broker_employee_profile'):
+            return redirect('broker_portal_dashboard')
         return redirect('dashboard')
 
     if request.method == 'POST':
@@ -31,6 +33,11 @@ def login_view(request):
             user = form.get_user()
             login(request, user)
             messages.success(request, f'مرحباً {user.get_full_name() or user.username} 👋')
+
+            # If user is a broker partner/employee, redirect directly to broker portal
+            if hasattr(user, 'broker_employee_profile'):
+                return redirect('broker_portal_dashboard')
+
             next_url = request.GET.get('next', '/')
             return redirect(next_url)
         else:
@@ -51,10 +58,18 @@ def logout_view(request):
 @login_required
 def dashboard_view(request):
     """Main dashboard with comprehensive financial, sales, pipeline, and inventory intelligence."""
+    # If user is a broker partner/employee, redirect directly to broker portal dashboard
+    if hasattr(request.user, 'broker_employee_profile'):
+        return redirect('broker_portal_dashboard')
+
     from django.db.models.functions import TruncWeek
 
     user = request.user
-    profile = user.profile
+    profile = getattr(user, 'profile', None)
+    if not profile:
+        from .models import Role, UserProfile
+        default_role = Role.objects.filter(is_active=True).first()
+        profile, _ = UserProfile.objects.get_or_create(user=user, defaults={'role': default_role})
     now = timezone.now()
     today = now.date()
 
