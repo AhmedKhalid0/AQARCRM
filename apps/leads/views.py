@@ -225,8 +225,15 @@ def lead_detail_view(request, pk):
     all_units = Unit.objects.filter(is_active=True).select_related('project')[:100]
     client_requests = lead.requests.select_related('status', 'preferred_unit_type', 'preferred_project', 'selected_unit').order_by('-created_at')
     
+    from apps.brokers.models import BrokerCompany, BrokerCommission, BrokerUnitHold
+    from django.db.models import Q
     brokers = BrokerCompany.objects.filter(is_active=True).order_by('name') if is_manager else []
     broker_commissions = BrokerCommission.objects.filter(invoice__lead=lead).select_related('broker', 'invoice').order_by('-created_at')
+
+    unit_holds = BrokerUnitHold.objects.filter(
+        Q(lead=lead) | (Q(client_phone=lead.phone) & ~Q(client_phone=''))
+    ).select_related('unit', 'unit__project', 'unit__unit_type', 'broker', 'broker_employee').order_by('-hold_start')
+    active_unit_holds = [h for h in unit_holds if h.is_active_hold]
 
     context = {
         'lead': lead,
@@ -241,6 +248,8 @@ def lead_detail_view(request, pk):
         'agents': agents,
         'brokers': brokers,
         'broker_commissions': broker_commissions,
+        'unit_holds': unit_holds,
+        'active_unit_holds': active_unit_holds,
         'is_manager': is_manager,
         'whatsapp_templates': whatsapp_templates,
         'sms_templates': sms_templates,
