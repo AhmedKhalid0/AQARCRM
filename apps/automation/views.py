@@ -12,11 +12,13 @@ from .forms import AutomationRuleForm
 from .services.engine import AutomationEngine
 from .services.dispatcher import NotificationDispatcher
 from .services.template_renderer import TemplateRenderer
+from apps.settings_app.decorators import require_module
 
 logger = logging.getLogger(__name__)
 
 
 @login_required
+@require_module('automation')
 def rule_list_view(request):
     """عرض لوحة تحكم وقائمة قواعد الأتمتة وسير العمل"""
     module_filter = request.GET.get('module', '')
@@ -52,6 +54,7 @@ def rule_list_view(request):
 
 
 @login_required
+@require_module('automation')
 def template_library_view(request):
     """معرض ومكتبة قوالب الأتمتة الشاملة مع فلاتر التصنيفات والمفضلة والبحث"""
     category_filter = request.GET.get('category', '')
@@ -134,6 +137,7 @@ def template_toggle_favorite_view(request, pk):
 
 
 @login_required
+@require_module('automation')
 def rule_create_view(request):
     """إنشاء قاعدة أتمتة جديدة مع دعم التعبئة المسبقة من مكتبة القوالب"""
     if request.method == 'POST':

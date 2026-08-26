@@ -22,11 +22,13 @@ from .services.voip_manager import (
 )
 from .services.ai_call_analyzer import analyze_call_with_ai
 from apps.leads.models import Lead
+from apps.settings_app.decorators import require_module
 
 logger = logging.getLogger(__name__)
 
 
 @login_required
+@require_module('voip')
 def voip_settings_view(request):
     """
     Control panel settings for VoIP & Call Center module.
@@ -119,6 +121,7 @@ def voip_settings_view(request):
 
 
 @login_required
+@require_module('voip')
 def initiate_call_view(request):
     """
     API endpoint for Click-to-Call initiation from any button or dialpad.
@@ -173,6 +176,7 @@ def hangup_call_view(request):
 
 
 @login_required
+@require_module('voip')
 def call_list_view(request):
     """
     List of all call records with comprehensive filters.
@@ -221,6 +225,7 @@ def call_list_view(request):
 
 
 @login_required
+@require_module('voip')
 def missed_calls_dashboard_view(request):
     """
     Dedicated dashboard for unreturned missed calls with SLA countdown.

@@ -1,37 +1,36 @@
-"""Context processor for global system settings."""
-from django.core.cache import cache
+"""
+Context Processors for System Settings, Modular Feature Flags, and Plan Toggles.
+"""
+from apps.settings_app.models import SystemSettings
 
 
 def system_settings(request):
-    """Make system settings available in all templates."""
-    settings = cache.get('system_settings')
-    if settings is None:
-        from .models import SystemSettings
-        try:
-            settings_obj = SystemSettings.get_settings()
-            logo_url = settings_obj.company_logo.url if settings_obj.company_logo else None
-            settings = {
-                'sys_company_name': settings_obj.company_name,
-                'sys_company_logo': logo_url,
-                'sys_company_phone': settings_obj.company_phone,
-                'sys_company_address': settings_obj.company_address,
-                'sys_company_email': settings_obj.company_email,
-                'sys_company_website': settings_obj.company_website,
-                'sys_currency_code': settings_obj.currency_code,
-                'sys_currency_symbol': settings_obj.currency_symbol,
-                'sys_items_per_page': settings_obj.items_per_page,
-            }
-        except Exception:
-            settings = {
-                'sys_company_name': 'AQAR CRM',
-                'sys_company_logo': None,
-                'sys_company_phone': '',
-                'sys_company_address': '',
-                'sys_company_email': '',
-                'sys_company_website': '',
-                'sys_currency_code': 'EGP',
-                'sys_currency_symbol': 'ج.م',
-                'sys_items_per_page': 25,
-            }
-        cache.set('system_settings', settings, 3600)
-    return settings
+    """
+    Exposes company settings, branding, and modular feature flags to all templates.
+    """
+    settings = SystemSettings.get_settings()
+    plan = settings.subscription_plan
+
+    return {
+        'sys_settings': settings,
+        'sys_company_name': settings.company_name,
+        'sys_company_logo': settings.company_logo,
+        'sys_currency_code': settings.currency_code,
+        'sys_currency_symbol': settings.currency_symbol or 'ج.م',
+        'tenant_plan': plan,
+        # Modular Feature Flags
+        'module_ai': settings.is_module_enabled('ai_assistant'),
+        'module_whatsapp': settings.is_module_enabled('whatsapp'),
+        'module_sms': settings.is_module_enabled('sms'),
+        'module_voip': settings.is_module_enabled('voip'),
+        'module_meta_leads': settings.is_module_enabled('meta_leads'),
+        'module_automation': settings.is_module_enabled('automation'),
+        'module_cheques': settings.is_module_enabled('cheques'),
+        'module_commissions': settings.is_module_enabled('commissions'),
+        'module_reports_advanced': settings.is_module_enabled('reports_advanced'),
+    }
+
+
+def modular_features_context(request):
+    """Alias for backwards compatibility if referenced directly."""
+    return system_settings(request)

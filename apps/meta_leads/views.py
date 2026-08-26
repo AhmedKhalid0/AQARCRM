@@ -9,6 +9,7 @@ from django.utils import timezone
 from .models import MetaLeadGenConfig, MetaLeadFormMapping, MetaLeadGenLog
 from .forms import MetaLeadGenConfigForm, MetaLeadFormMappingForm
 from .services import MetaGraphApiService, MetaLeadIngestionService
+from apps.settings_app.decorators import require_module
 
 
 def _is_manager_or_admin(user):
@@ -19,6 +20,7 @@ def _is_manager_or_admin(user):
 
 
 @login_required
+@require_module('meta_leads')
 def meta_leads_dashboard_view(request):
     """لوحة استعراض الليدات المستلمة من إعلانات فيسبوك"""
     logs_qs = MetaLeadGenLog.objects.select_related('lead', 'lead__assigned_to', 'lead__preferred_project').all()
@@ -67,6 +69,7 @@ def meta_leads_dashboard_view(request):
 
 
 @login_required
+@require_module('meta_leads')
 def meta_leads_settings_view(request):
     """إعدادات ربط استمارات فيسبوك"""
     if not _is_manager_or_admin(request.user):
@@ -96,6 +99,7 @@ def meta_leads_settings_view(request):
 
 
 @login_required
+@require_module('meta_leads')
 def meta_leads_form_mappings_list_view(request):
     """قائمة ربط استمارات فيسبوك بالمشاريع"""
     if not _is_manager_or_admin(request.user):

@@ -15,9 +15,11 @@ from .services.ai_engine import AIAssistantEngine, serialize_db_rows
 from .services.rate_limiter import check_ai_rate_limits
 from .services.sql_guardrail import check_prompt_injection
 from .services.quota_service import AIQuotaService
+from apps.settings_app.decorators import require_module
 
 
 @login_required
+@require_module('ai_assistant')
 def ai_chat_page_view(request):
     """Renders the dedicated standalone AI chat workspace page."""
     is_allowed, auth_error = check_ai_rate_limits(request.user)
@@ -45,6 +47,7 @@ def ai_chat_page_view(request):
 
 
 @login_required
+@require_module('ai_assistant')
 def ai_chat_drawer_view(request):
     """Renders the AI chat drawer with active conversation and quick prompt chips."""
     # Check authorization
@@ -83,6 +86,7 @@ def ai_chat_drawer_view(request):
 
 @login_required
 @require_POST
+@require_module('ai_assistant')
 def ai_chat_send_message_view(request):
     """Processes user question through AI engine and returns the response bubble."""
     question = request.POST.get('question', '').strip()

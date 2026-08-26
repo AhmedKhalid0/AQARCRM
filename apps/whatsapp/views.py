@@ -11,6 +11,7 @@ from django.contrib import messages
 from .models import WhatsAppConfig, WhatsAppConversation, WhatsAppMessage
 from .forms import WhatsAppConfigForm
 from .services import MetaCloudApiService
+from apps.settings_app.decorators import require_module
 
 
 def _get_conversation_queryset(user):
@@ -31,6 +32,7 @@ def _get_conversation_queryset(user):
 
 
 @login_required
+@require_module('whatsapp')
 def inbox_view(request):
     """صندوق محادثات الواتساب الموحد"""
     user = request.user
@@ -111,6 +113,7 @@ def conversation_thread_view(request, pk):
 
 @login_required
 @require_POST
+@require_module('whatsapp')
 def send_message_view(request, pk):
     """إرسال رسالة نصية للعميل عبر Meta Cloud API وحفظها في المحادثة"""
     conversation = _get_conversation_queryset(request.user).filter(pk=pk).first()

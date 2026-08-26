@@ -15,9 +15,11 @@ from .forms import (
 from .services import ChequeBatchService, ChequePortfolioService, ChequeLifecycleService
 from apps.payments.models import Invoice, Installment
 from apps.projects.models import Project
+from apps.settings_app.decorators import require_module
 
 
 @login_required
+@require_module('cheques')
 def cheques_dashboard_view(request):
     """لوحة مؤشرات الشيكات والتحصيل المالي"""
     today = timezone.now().date()
@@ -86,6 +88,7 @@ def cheques_dashboard_view(request):
 
 
 @login_required
+@require_module('cheques')
 def cheques_list_view(request):
     """جدول الشيكات العام مع الفلاتر وعمليات التحديد الجماعي"""
     cheques_qs = Cheque.objects.select_related('lead', 'invoice', 'invoice__unit', 'invoice__unit__project', 'portfolio', 'installment').all()

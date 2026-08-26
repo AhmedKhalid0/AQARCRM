@@ -76,11 +76,13 @@
                 <i class="bi bi-speedometer2 text-info"></i>
                 <span>لوحة التحكم</span>
             </a>
+            {% if module_ai %}
             <a href="{% url 'ai_assistant:chat_page' %}" class="sidebar__link {% if '/ai/' in request.path %}active{% endif %}">
                 <i class="bi bi-robot text-primary"></i>
                 <span>المساعد التحليلي الذكي</span>
                 <span class="badge bg-primary bg-opacity-25 text-primary ms-auto" style="font-size: 0.65rem;">AI</span>
             </a>
+            {% endif %}
 
             <!-- ─── 2. LEADS & SALES ─── -->
             <div class="sidebar__section-title">
@@ -103,10 +105,12 @@
                 <i class="bi bi-file-earmark-arrow-down-fill text-success"></i>
                 <span>استيراد عملاء (Excel)</span>
             </a>
+            {% if module_meta_leads %}
             <a href="{% url 'meta_leads_dashboard' %}" class="sidebar__link {% if '/meta-leads/' in request.path %}active{% endif %}">
                 <i class="bi bi-meta" style="color: #1877f2;"></i>
                 <span>إعلانات فيسبوك (Meta)</span>
             </a>
+            {% endif %}
 
             <!-- ─── 3. COMMUNICATIONS & ACTIVITIES ─── -->
             <div class="sidebar__section-title">
@@ -121,6 +125,7 @@
                 <i class="bi bi-calendar3 text-warning"></i>
                 <span>التقويم والمواعيد</span>
             </a>
+            {% if module_whatsapp %}
             <a href="{% url 'whatsapp_inbox' %}" class="sidebar__link {% if '/whatsapp/' in request.path and 'settings' not in request.path %}active{% endif %}">
                 <i class="bi bi-chat-dots-fill" style="color:#25d366;"></i>
                 <span>محادثات الواتساب</span>
@@ -129,10 +134,14 @@
                 <i class="bi bi-whatsapp" style="color:#25d366;"></i>
                 <span>قوالب الواتساب</span>
             </a>
+            {% endif %}
+            {% if module_sms %}
             <a href="{% url 'sms_dashboard' %}" class="sidebar__link {% if '/sms/' in request.path %}active{% endif %}">
                 <i class="bi bi-chat-left-text-fill text-primary"></i>
                 <span>بوابة الرسائل (SMS)</span>
             </a>
+            {% endif %}
+            {% if module_voip %}
             <a href="{% url 'voip:call_list' %}" class="sidebar__link {% if '/voip/calls' in request.path %}active{% endif %}">
                 <i class="bi bi-telephone-fill text-success"></i>
                 <span>سجل المكالمات (VoIP)</span>
@@ -141,6 +150,7 @@
                 <i class="bi bi-telephone-x-fill text-danger"></i>
                 <span>المكالمات الفائتة</span>
             </a>
+            {% endif %}
 
             <!-- ─── 4. PROJECTS & INVENTORY ─── -->
             <div class="sidebar__section-title">
@@ -169,16 +179,19 @@
                 <i class="bi bi-wallet2 text-success"></i>
                 <span>تحصيل الأقساط</span>
             </a>
+            {% if module_cheques %}
             <a href="{% url 'cheques_dashboard' %}" class="sidebar__link {% if '/cheques/' in request.path %}active{% endif %}">
                 <i class="bi bi-card-checklist text-primary"></i>
                 <span>الشيكات وحوافظ الإيداع</span>
             </a>
+            {% endif %}
             <a href="{% url 'calculator' %}" class="sidebar__link {% if '/calculator/' in request.path %}active{% endif %}">
                 <i class="bi bi-calculator-fill text-info"></i>
                 <span>حاسبة الأسعار والأقساط</span>
             </a>
 
             <!-- ─── 6. COMMISSIONS & TARGETS ─── -->
+            {% if module_commissions %}
             <div class="sidebar__section-title">
                 <i class="bi bi-award me-1" style="font-size:0.75rem;"></i>
                 <span>العمولات والتارجت</span>
@@ -217,6 +230,7 @@
                 <i class="bi bi-receipt-cutoff text-warning"></i>
                 <span>عمولات البروكرز</span>
             </a>
+            {% endif %}
             {% endif %}
 
             <!-- ─── 8. REPORTS & MANAGEMENT ─── -->
@@ -277,11 +291,13 @@
                 <i class="bi bi-person-gear text-primary"></i>
                 <span>فريق العمل والمستخدمين</span>
             </a>
+            {% if module_automation %}
             <a href="{% url 'automation:rule_list' %}" class="sidebar__link {% if '/automation/' in request.path %}active{% endif %}">
                 <i class="bi bi-cpu text-success"></i>
                 <span>الأتمتة وسير العمل</span>
                 <span class="badge bg-success bg-opacity-25 text-success ms-auto" style="font-size: 0.65rem;">Auto</span>
             </a>
+            {% endif %}
             <a href="{% url 'settings_dashboard' %}" class="sidebar__link {% if request.path == '/settings/' %}active{% endif %}">
                 <i class="bi bi-gear-wide-connected text-warning"></i>
                 <span>إعدادات النظام</span>
@@ -678,13 +694,13 @@
     <script src="{% static 'js/pwa.js' %}"></script>
 
     <!-- AI Executive Assistant Drawer & Script -->
-    {% if user.is_authenticated and '/ai/' not in request.path %}
+    {% if module_ai and user.is_authenticated and '/ai/' not in request.path %}
         <script src="{% static 'js/ai_chat.js' %}"></script>
         {% include 'ai_assistant/_chat_drawer.html' %}
     {% endif %}
 
     <!-- VoIP Softphone & In-Browser Calling System -->
-    {% if sys_voip_active and user.is_authenticated and '/ai/' not in request.path %}
+    {% if module_voip and sys_voip_active and user.is_authenticated and '/ai/' not in request.path %}
         {% include 'voip/partials/_floating_softphone.html' %}
         {% include 'voip/partials/_incoming_call_modal.html' %}
         <script src="{% static 'js/voip_softphone.js' %}"></script>

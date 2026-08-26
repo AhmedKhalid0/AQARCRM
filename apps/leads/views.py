@@ -134,6 +134,23 @@ def lead_list_view(request):
 @login_required
 def lead_create_view(request):
     """إنشاء عميل جديد"""
+    from apps.settings_app.models import SystemSettings
+    sys_settings = SystemSettings.get_settings()
+    plan = sys_settings.subscription_plan
+
+    if plan and plan.max_leads_monthly > 0:
+        now_dt = timezone.now()
+        leads_this_month = Lead.objects.filter(
+            created_at__year=now_dt.year,
+            created_at__month=now_dt.month
+        ).count()
+        if leads_this_month >= plan.max_leads_monthly:
+            messages.error(
+                request,
+                f'⚠️ لقد وصلت إلى الحد الأقصى الشهري للعملاء في باقتك الحالية ({plan.name_ar}: {plan.max_leads_monthly} عميل/شهر). يرجى الترقية لإضافة عملاء جدد.'
+            )
+            return redirect('lead_list')
+
     if request.method == 'POST':
         form = LeadForm(request.POST)
         if form.is_valid():

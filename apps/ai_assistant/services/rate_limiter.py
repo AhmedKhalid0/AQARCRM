@@ -23,6 +23,10 @@ def check_ai_rate_limits(user) -> Tuple[bool, Optional[str]]:
 
     settings_obj = SystemSettings.get_settings()
 
+    # 0. Check Subscription Plan Feature Flag
+    if settings_obj.subscription_plan and not settings_obj.subscription_plan.has_ai_assistant:
+        return False, "المساعد التحليلي الذكي غير مشمول ضمن باقة اشتراككم الحالية. يرجى الترقية لتفعيله."
+
     # 1. Check Global AI Master Switch
     if not settings_obj.ai_assistant_enabled:
         return False, "المساعد الذكي معطل حالياً من قِبل إدارة النظام."

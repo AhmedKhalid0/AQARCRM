@@ -15,9 +15,11 @@ from apps.pipeline.models import Stage
 from apps.payments.models import Invoice
 from .models import BrokerCompany, BrokerCommission
 from .forms import BrokerCompanyForm, BrokerReferralLeadForm, BrokerCommissionPayForm
+from apps.settings_app.decorators import require_module
 
 
 @login_required
+@require_module('commissions')
 def broker_list_view(request):
     """قائمة شركات البروكرز والمسوقين مع إحصائيات الأداء"""
     if not has_role(request.user, ['admin', 'sales_manager', 'accountant']):

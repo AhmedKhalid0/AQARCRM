@@ -142,7 +142,8 @@ class SubscriptionPlanForm(forms.ModelForm):
         fields = [
             'name_ar', 'name', 'code', 'price', 'ai_monthly_token_quota',
             'max_users', 'max_projects', 'max_leads_monthly',
-            'has_whatsapp', 'has_meta_leads', 'has_ai_assistant',
+            'has_whatsapp', 'has_sms', 'has_voip', 'has_meta_leads', 'has_ai_assistant',
+            'has_automation', 'has_cheques', 'has_commissions', 'has_reports_advanced',
             'is_active', 'order', 'description'
         ]
         widgets = {
@@ -155,8 +156,14 @@ class SubscriptionPlanForm(forms.ModelForm):
             'max_projects': forms.NumberInput(attrs=FC),
             'max_leads_monthly': forms.NumberInput(attrs=FC),
             'has_whatsapp': forms.CheckboxInput(attrs=CHK),
+            'has_sms': forms.CheckboxInput(attrs=CHK),
+            'has_voip': forms.CheckboxInput(attrs=CHK),
             'has_meta_leads': forms.CheckboxInput(attrs=CHK),
             'has_ai_assistant': forms.CheckboxInput(attrs=CHK),
+            'has_automation': forms.CheckboxInput(attrs=CHK),
+            'has_cheques': forms.CheckboxInput(attrs=CHK),
+            'has_commissions': forms.CheckboxInput(attrs=CHK),
+            'has_reports_advanced': forms.CheckboxInput(attrs=CHK),
             'is_active': forms.CheckboxInput(attrs=CHK),
             'order': forms.NumberInput(attrs=FCS),
             'description': forms.Textarea(attrs={**FC, 'rows': 2}),

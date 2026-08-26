@@ -13,9 +13,15 @@ class SubscriptionPlan(models.Model):
     max_users = models.PositiveIntegerField(default=10, verbose_name='أقصى عدد مستخدمين (0 = غير محدود)')
     max_projects = models.PositiveIntegerField(default=0, verbose_name='أقصى عدد مشاريع (0 = غير محدود)')
     max_leads_monthly = models.PositiveIntegerField(default=0, verbose_name='أقصى عدد عملاء شهرياً (0 = غير محدود)')
-    has_whatsapp = models.BooleanField(default=True, verbose_name='تفعيل رسائل الواتساب')
-    has_meta_leads = models.BooleanField(default=True, verbose_name='تفعيل استيراد إعلانات ميتا')
-    has_ai_assistant = models.BooleanField(default=True, verbose_name='تفعيل المساعد التحليلي الذكي')
+    has_whatsapp = models.BooleanField(default=True, verbose_name='تفعيل رسائل ومحادثات الواتساب')
+    has_sms = models.BooleanField(default=True, verbose_name='تفعيل رسائل الـ SMS القصيرة')
+    has_voip = models.BooleanField(default=True, verbose_name='تفعيل السنترال والمكالمات السحابية VoIP')
+    has_meta_leads = models.BooleanField(default=True, verbose_name='تفعيل استيراد إعلانات ميتا (Facebook Lead Ads)')
+    has_ai_assistant = models.BooleanField(default=True, verbose_name='تفعيل المساعد التحليلي الذكي (AI Assistant)')
+    has_automation = models.BooleanField(default=True, verbose_name='تفعيل محرك الأتمتة وسير العمل (Automation Engine)')
+    has_cheques = models.BooleanField(default=True, verbose_name='تفعيل إدارة وحوافظ الشيكات (Cheques Module)')
+    has_commissions = models.BooleanField(default=True, verbose_name='تفعيل إدارة العمولات والوسطاء (Commissions & Brokers)')
+    has_reports_advanced = models.BooleanField(default=True, verbose_name='تفعيل التقارير والتدفقات النقدية المتقدمة')
     is_active = models.BooleanField(default=True, verbose_name='نشطة')
     order = models.PositiveIntegerField(default=0, verbose_name='الترتيب')
     created_at = models.DateTimeField(auto_now_add=True, verbose_name='تاريخ الإنشاء')
@@ -251,6 +257,29 @@ class SystemSettings(models.Model):
         if self.total_ai_token_limit <= 0:
             return False
         return self.ai_tokens_used_this_month >= self.total_ai_token_limit
+
+    def is_module_enabled(self, module_name: str) -> bool:
+        """
+        التحقق مما إذا كان موديول معين مفعلاً في باقة الشركة الحالية.
+        إذا لم تكن هناك باقة محددة، يُعتبر الموديول مفعلاً افتراضياً.
+        """
+        if not self.subscription_plan:
+            return True
+        plan = self.subscription_plan
+        module_map = {
+            'ai': plan.has_ai_assistant,
+            'ai_assistant': plan.has_ai_assistant,
+            'whatsapp': plan.has_whatsapp,
+            'sms': plan.has_sms,
+            'voip': plan.has_voip,
+            'meta_leads': plan.has_meta_leads,
+            'automation': plan.has_automation,
+            'cheques': plan.has_cheques,
+            'commissions': plan.has_commissions,
+            'brokers': plan.has_commissions,
+            'reports_advanced': plan.has_reports_advanced,
+        }
+        return module_map.get(module_name.lower().strip(), True)
 
     # ─── Celery & Automation Governance Settings ───
     # 1. Activities & Visit Reminders

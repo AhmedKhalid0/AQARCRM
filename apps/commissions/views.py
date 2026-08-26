@@ -19,9 +19,11 @@ from .services import (
     pay_deal_commission,
     calculate_and_record_deal_commission
 )
+from apps.settings_app.decorators import require_module
 
 
 @login_required
+@require_module('commissions')
 def commission_dashboard_view(request):
     """لوحة مؤشرات العمولات ولوحة الشرف للمبيعات"""
     is_manager = has_role(request.user, ['admin', 'sales_manager', 'accountant'])
@@ -357,6 +359,7 @@ def sales_target_delete_view(request, pk):
 
 
 @login_required
+@require_module('commissions')
 def my_commissions_view(request):
     """شاشة عمولاتي وتارجتي المخصصة لمسؤول المبيعات"""
     user = request.user

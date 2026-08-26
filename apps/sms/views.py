@@ -11,9 +11,11 @@ from .forms import SMSGatewayConfigForm, SMSTemplateForm, BulkSMSSendForm
 from .services import SMSService, SMSGatewayFactory, SMSCharacterCounter, SMSTemplateRenderer
 from apps.leads.models import Lead
 from apps.pipeline.models import Stage
+from apps.settings_app.decorators import require_module
 
 
 @login_required
+@require_module('sms')
 def sms_dashboard_view(request):
     """لوحة مؤشرات الرسائل النصية القصيرة"""
     config = SMSGatewayConfig.get_solo()
@@ -51,6 +53,7 @@ def sms_dashboard_view(request):
 
 
 @login_required
+@require_module('sms')
 def sms_send_view(request):
     """شاشة إنشاء وإرسال الرسائل الجماعية والفردية"""
     config = SMSGatewayConfig.get_solo()

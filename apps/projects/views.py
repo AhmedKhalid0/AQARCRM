@@ -519,6 +519,18 @@ def project_create_view(request):
         messages.error(request, 'ليس لديك صلاحية إضافة مشاريع.')
         return redirect('project_list')
 
+    from apps.settings_app.models import SystemSettings
+    sys_settings = SystemSettings.get_settings()
+    plan = sys_settings.subscription_plan
+    active_projects_count = Project.objects.filter(is_active=True).count()
+
+    if plan and plan.max_projects > 0 and active_projects_count >= plan.max_projects:
+        messages.error(
+            request,
+            f'⚠️ لقد وصلت إلى الحد الأقصى للمشاريع العقارية المسموح بها في باقتك الحالية ({plan.name_ar}: {plan.max_projects} مشاريع). يرجى الترقية لإضافة مشاريع جديدة.'
+        )
+        return redirect('project_list')
+
     if request.method == 'POST':
         form = ProjectForm(request.POST, request.FILES)
         if form.is_valid():

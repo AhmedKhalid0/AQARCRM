@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+
+{% block title %}الميزة غير مفعلة | {{ module_label }} | عقاري CRM{% endblock %}
+
+{% block content %}
+<div class="container py-5 text-center" style="max-width: 720px;">
+    <div class="card border-0 shadow-sm rounded-4 p-4 p-md-5 bg-white position-relative overflow-hidden">
+        <div class="position-absolute top-0 start-0 end-0 bg-primary" style="height: 6px;"></div>
+
+        <!-- Lock Icon Badge -->
+        <div class="mx-auto mb-4 p-3 rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center shadow-sm" style="width: 84px; height: 84px;">
+            <i class="bi bi-lock-fill" style="font-size: 2.5rem;"></i>
+        </div>
+
+        <h2 class="h3 fw-bold text-dark mb-2">هذه الميزة غير مفعلة في باقتك الحالية</h2>
+        <p class="text-muted fs-6 mb-4">
+            أنت تحاول الوصول إلى <strong class="text-primary">{{ module_label }}</strong>، وهي ميزة غير مشمولة في باقة اشتراك شركتكم الحالية 
+            {% if plan %}<span class="badge bg-light text-dark border px-2 py-1 fs-6">({{ plan.name_ar }})</span>{% endif %}.
+        </p>
+
+        <!-- Feature Benefits Card -->
+        <div class="p-3 p-md-4 rounded-3 text-start mb-4 border border-primary-subtle" style="background: #f8fafc;">
+            <h6 class="fw-bold text-dark mb-3"><i class="bi bi-stars text-warning me-2"></i> ماذا تقدم لك هذه الميزة عند الترقية؟</h6>
+            <ul class="list-unstyled mb-0 d-flex flex-column gap-2 text-secondary small">
+                <li class="d-flex align-items-center gap-2">
+                    <i class="bi bi-check-circle-fill text-success fs-6"></i>
+                    <span>أتمتة العمليات وتوفير ساعات من العمل اليدوي اليومي لفريق المبيعات.</span>
+                </li>
+                <li class="d-flex align-items-center gap-2">
+                    <i class="bi bi-check-circle-fill text-success fs-6"></i>
+                    <span>تحسين سرعة الاستجابة لطلبات العملاء وزيادة نسبة إغلاق الصفقات العقارية.</span>
+                </li>
+                <li class="d-flex align-items-center gap-2">
+                    <i class="bi bi-check-circle-fill text-success fs-6"></i>
+                    <span>تكامل سحابي فوري ومباشر دون الحاجة لأي تجهيزات تقنية إضافية.</span>
+                </li>
+            </ul>
+        </div>
+
+        <!-- Call to Action Buttons -->
+        <div class="d-flex flex-column flex-sm-row align-items-center justify-content-center gap-3">
+            <a href="{% url 'settings_dashboard' %}#tab-subscription" class="btn btn-primary rounded-pill px-4 py-2 fw-bold shadow-sm w-100 w-sm-auto d-inline-flex align-items-center justify-content-center gap-2">
+                <i class="bi bi-arrow-up-circle-fill fs-5"></i>
+                <span>ترقية باقة الاشتراك والترقية الآن</span>
+            </a>
+            <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary rounded-pill px-4 py-2 fw-medium w-100 w-sm-auto">
+                <span>العودة للوحة التحكم الرئيسية</span>
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}
