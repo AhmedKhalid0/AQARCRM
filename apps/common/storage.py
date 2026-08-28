@@ -218,7 +218,7 @@ class CloudflareR2Storage(Storage):
                 tenant.storage_files_count = (tenant.storage_files_count or 0) + 1
                 tenant.save(update_fields=['storage_used_bytes', 'storage_files_count'])
 
-            return name
+            return name.replace('\\', '/')
         except Exception as e:
             logger.error(f"Error uploading file to Cloudflare R2 ({key}): {e}")
             # Fallback to local storage on error
