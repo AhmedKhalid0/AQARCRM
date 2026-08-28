@@ -17,7 +17,7 @@ class TenantProvisionerService:
     def provision_new_tenant(name_ar, slug, primary_domain, plan_code='pro',
                              admin_email=None, admin_password=None, admin_name="مدير النظام",
                              custom_domain=None, name_en="", contact_person="",
-                             contact_phone="", ai_monthly_quota=2000000, notes="",
+                             contact_phone="", ai_monthly_quota=2000000, storage_quota_gb=10, notes="",
                              issue_ssl=False, plan=None):
         """
         Orchestrates full tenant provisioning: database, migrations, admin, and saves Tenant model.
@@ -62,6 +62,7 @@ class TenantProvisionerService:
                 'contact_person': contact_person,
                 'contact_phone': contact_phone,
                 'ai_monthly_token_quota': ai_monthly_quota,
+                'storage_quota_gb': storage_quota_gb or 10,
                 'notes': notes,
             }
         )

@@ -39,6 +39,25 @@ class Tenant(models.Model):
     ai_extra_tokens_balance = models.BigIntegerField(default=0, verbose_name="رصيد التوكنز الإضافي المشحون")
     custom_gemini_api_key = models.CharField(max_length=255, blank=True, verbose_name="مفتاح API الخاص بالشركة (BYOK)")
     
+    # ─── Cloudflare R2 Cloud Storage Quota & Live Consumption ───
+    storage_quota_gb = models.PositiveIntegerField(default=10, verbose_name="مساحة التخزين السحابي المسموحة (GB)")
+    storage_used_bytes = models.BigIntegerField(default=0, verbose_name="المساحة المستهلكة الفعلية (Bytes)")
+    storage_files_count = models.PositiveIntegerField(default=0, verbose_name="إجمالي عدد الملفات المرفوعة")
+    storage_type = models.CharField(
+        max_length=30,
+        default='system_shared',
+        choices=[
+            ('system_shared', 'حاوية النظام المركزية المشتركة (Master R2)'),
+            ('custom_company_r2', 'حساب وحاوية Cloudflare R2 خاصة بالشركة (BYOS)'),
+        ],
+        verbose_name="نوع التخزين السحابي"
+    )
+    r2_account_id = models.CharField(max_length=255, blank=True, verbose_name="معرف حساب Cloudflare (Account ID)")
+    r2_access_key_id = models.CharField(max_length=255, blank=True, verbose_name="مفتاح وصول R2 (Access Key ID)")
+    r2_secret_access_key = models.CharField(max_length=255, blank=True, verbose_name="المفتاح السري لـ R2 (Secret Access Key)")
+    r2_bucket_name = models.CharField(max_length=255, blank=True, verbose_name="اسم حاوية R2 (Bucket Name)")
+    r2_custom_domain = models.CharField(max_length=255, blank=True, verbose_name="الدومين الخاص بـ R2 (Custom Domain)")
+
     start_date = models.DateField(default=timezone.now, verbose_name="تاريخ بدء الاشتراك")
     end_date = models.DateField(null=True, blank=True, verbose_name="تاريخ انتهاء الاشتراك")
     
@@ -83,6 +102,52 @@ class Tenant(models.Model):
             'pending': 'warning',
         }
         return mapping.get(self.status, 'secondary')
+
+    # ─── Storage Consumption & Quota Helpers ───
+    @property
+    def storage_quota_bytes(self):
+        return int(self.storage_quota_gb or 10) * 1024 * 1024 * 1024
+
+    @property
+    def storage_used_mb(self):
+        return round((self.storage_used_bytes or 0) / (1024 * 1024), 2)
+
+    @property
+    def storage_used_gb(self):
+        return round((self.storage_used_bytes or 0) / (1024 * 1024 * 1024), 3)
+
+    @property
+    def storage_remaining_bytes(self):
+        return max(0, self.storage_quota_bytes - (self.storage_used_bytes or 0))
+
+    @property
+    def storage_remaining_mb(self):
+        return round(self.storage_remaining_bytes / (1024 * 1024), 2)
+
+    @property
+    def storage_remaining_gb(self):
+        return round(self.storage_remaining_bytes / (1024 * 1024 * 1024), 2)
+
+    @property
+    def storage_usage_percent(self):
+        quota = self.storage_quota_bytes
+        if quota <= 0:
+            return 0.0
+        pct = round(((self.storage_used_bytes or 0) / quota) * 100, 1)
+        return min(100.0, pct)
+
+    @property
+    def storage_status_color(self):
+        pct = self.storage_usage_percent
+        if pct >= 90:
+            return 'danger'
+        elif pct >= 70:
+            return 'warning'
+        return 'success'
+
+    def has_storage_quota_available(self, additional_bytes=0):
+        """التحقق من توفر مساحة كافية قبل رفع ملف جديد"""
+        return ((self.storage_used_bytes or 0) + additional_bytes) <= self.storage_quota_bytes
 
 
 class TenantBackup(models.Model):

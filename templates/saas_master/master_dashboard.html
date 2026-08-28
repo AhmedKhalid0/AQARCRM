@@ -73,10 +73,10 @@
 
     <!-- ── KPI Metric Cards ── -->
     <div class="row g-3 mb-4">
-        <div class="col-6 col-md-3">
+        <div class="col-6 col-md-4 col-xl">
             <div class="card border-0 rounded-4 shadow-sm p-3 bg-white h-100">
                 <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="text-muted small fw-bold">إجمالي الشركات المسجلة</span>
+                    <span class="text-muted small fw-bold">إجمالي الشركات</span>
                     <span class="p-2 rounded-3 bg-primary-subtle text-primary"><i class="bi bi-buildings fs-5"></i></span>
                 </div>
                 <h3 class="fw-bold text-dark mb-0">{{ total_tenants_count }}</h3>
@@ -84,10 +84,10 @@
             </div>
         </div>
 
-        <div class="col-6 col-md-3">
+        <div class="col-6 col-md-4 col-xl">
             <div class="card border-0 rounded-4 shadow-sm p-3 bg-white h-100">
                 <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="text-muted small fw-bold">الشركات المعلقة / متأخرة</span>
+                    <span class="text-muted small fw-bold">المعلقة / متأخرة</span>
                     <span class="p-2 rounded-3 bg-danger-subtle text-danger"><i class="bi bi-pause-circle-fill fs-5"></i></span>
                 </div>
                 <h3 class="fw-bold text-danger mb-0">{{ suspended_tenants_count }}</h3>
@@ -95,10 +95,10 @@
             </div>
         </div>
 
-        <div class="col-6 col-md-3">
+        <div class="col-6 col-md-4 col-xl">
             <div class="card border-0 rounded-4 shadow-sm p-3 bg-white h-100">
                 <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="text-muted small fw-bold">إجمالي توكنز AI المستهلكة</span>
+                    <span class="text-muted small fw-bold">توكنز الذكاء الاصطناعي</span>
                     <span class="p-2 rounded-3 bg-warning-subtle text-warning"><i class="bi bi-cpu-fill fs-5"></i></span>
                 </div>
                 <h3 class="fw-bold text-dark mb-0">{{ total_ai_tokens_consumed|intcomma }}</h3>
@@ -106,10 +106,21 @@
             </div>
         </div>
 
-        <div class="col-6 col-md-3">
+        <div class="col-6 col-md-6 col-xl">
             <div class="card border-0 rounded-4 shadow-sm p-3 bg-white h-100">
                 <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="text-muted small fw-bold">حالة الخوادم والـ Docker</span>
+                    <span class="text-muted small fw-bold">سحابة Cloudflare R2</span>
+                    <span class="p-2 rounded-3 bg-info-subtle text-info"><i class="bi bi-cloud-check-fill fs-5"></i></span>
+                </div>
+                <h3 class="fw-bold text-dark mb-0">{{ total_storage_used_gb }} <small class="fs-6 text-muted">/ {{ total_storage_quota_gb }} GB</small></h3>
+                <small class="text-muted">{{ total_storage_files|intcomma }} ملف ومستند مرفوع</small>
+            </div>
+        </div>
+
+        <div class="col-6 col-md-6 col-xl">
+            <div class="card border-0 rounded-4 shadow-sm p-3 bg-white h-100">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="text-muted small fw-bold">حالة الخوادم</span>
                     <span class="p-2 rounded-3 bg-success-subtle text-success"><i class="bi bi-shield-check fs-5"></i></span>
                 </div>
                 <h4 class="fw-bold text-success mb-0">100% متصل</h4>
@@ -127,7 +138,7 @@
                 </span>
                 <div>
                     <h5 class="mb-0 fw-bold text-dark fs-6">دليل الشركات ومواقع العملاء (Tenants Directory)</h5>
-                    <p class="text-muted small mb-0">إدارة الباقات، الدخول المباشر، شحن التوكنز، والنسخ الاحتياطي لكل شركة</p>
+                    <p class="text-muted small mb-0">إدارة الباقات، الدخول المباشر، شحن التوكنز، كوتا التخزين السحابي، والنسخ الاحتياطي لكل شركة</p>
                 </div>
             </div>
         </div>
@@ -140,6 +151,7 @@
                         <th>الباقة والسعر</th>
                         <th>حالة الاشتراك</th>
                         <th>استهلاك توكنز AI</th>
+                        <th>مساحة التخزين (R2)</th>
                         <th>قاعدة البيانات</th>
                         <th class="text-end pe-4">الإجراءات والتحكم</th>
                     </tr>
@@ -176,7 +188,7 @@
                                 {{ tenant.get_status_display }}
                             </span>
                         </td>
-                        <td style="min-width: 180px;">
+                        <td style="min-width: 160px;">
                             <div class="d-flex align-items-center justify-content-between small text-muted mb-1">
                                 <span>{{ tenant.ai_tokens_used_this_month|intcomma }} توكن</span>
                                 <span class="fw-bold">{{ tenant.ai_usage_percent }}%</span>
@@ -186,6 +198,20 @@
                                      style="width: {{ tenant.ai_usage_percent }}%;"></div>
                             </div>
                             <small class="text-muted" style="font-size:0.7rem;">متبقي: {{ tenant.ai_tokens_remaining|intcomma }} توكن</small>
+                        </td>
+                        <td style="min-width: 160px;">
+                            <div class="d-flex align-items-center justify-content-between small text-muted mb-1">
+                                <span>{{ tenant.storage_used_mb }} MB</span>
+                                <span class="fw-bold text-{{ tenant.storage_status_color }}">{{ tenant.storage_usage_percent }}%</span>
+                            </div>
+                            <div class="progress rounded-pill" style="height: 6px;">
+                                <div class="progress-bar bg-{% if tenant.storage_usage_percent > 90 %}danger{% elif tenant.storage_usage_percent > 70 %}warning{% else %}info{% endif %}"
+                                     style="width: {{ tenant.storage_usage_percent }}%;"></div>
+                            </div>
+                            <div class="d-flex justify-content-between text-muted mt-1" style="font-size:0.7rem;">
+                                <span>الحد: {{ tenant.storage_quota_gb }} GB</span>
+                                <span>{{ tenant.storage_files_count }} ملف</span>
+                            </div>
                         </td>
                         <td>
                             <span class="badge bg-light text-secondary border font-monospace">{{ tenant.db_name }}</span>
@@ -197,6 +223,13 @@
                                         title="شحن توكنز إضافية"
                                         data-bs-toggle="modal" data-bs-target="#rechargeModal_{{ tenant.pk }}">
                                     <i class="bi bi-lightning-charge-fill"></i>
+                                </button>
+
+                                <!-- Storage Quota Button -->
+                                <button type="button" class="btn btn-sm btn-light border text-info rounded-pill px-2"
+                                        title="تعديل مساحة التخزين السحابي (R2)"
+                                        data-bs-toggle="modal" data-bs-target="#storageModal_{{ tenant.pk }}">
+                                    <i class="bi bi-cloud-arrow-up-fill"></i>
                                 </button>
 
                                 <!-- Backup Button -->
@@ -222,6 +255,43 @@
                                 <a href="{% url 'saas_master:tenant_edit' tenant.pk %}" class="btn btn-sm btn-light border text-dark rounded-pill px-2" title="تعديل الإعدادات والباقة">
                                     <i class="bi bi-pencil-square"></i>
                                 </a>
+                            </div>
+
+                            <!-- Modal: Update Storage Quota for Tenant -->
+                            <div class="modal fade text-start" id="storageModal_{{ tenant.pk }}" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-dialog-centered">
+                                    <div class="modal-content rounded-4 border-0 shadow">
+                                        <div class="modal-header bg-white border-bottom py-3 px-4">
+                                            <h5 class="modal-title fw-bold text-dark fs-6">
+                                                <i class="bi bi-cloud-arrow-up-fill text-info me-2"></i>تعديل مساحة التخزين السحابي (R2) لـ {{ tenant.name_ar }}
+                                            </h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <form method="POST" action="{% url 'saas_master:tenant_update_storage' tenant.pk %}">
+                                            {% csrf_token %}
+                                            <div class="modal-body p-4">
+                                                <div class="d-flex align-items-center justify-content-between p-3 bg-light rounded-3 mb-3 border">
+                                                    <div>
+                                                        <div class="small text-muted">المساحة المستهلكة حالياً:</div>
+                                                        <div class="fw-bold fs-6 text-dark">{{ tenant.storage_used_mb }} MB ({{ tenant.storage_files_count }} ملف)</div>
+                                                    </div>
+                                                    <span class="badge bg-{{ tenant.storage_status_color }}-subtle text-{{ tenant.storage_status_color }} px-3 py-2 rounded-pill fw-bold">
+                                                        {{ tenant.storage_usage_percent }}% مستهلك
+                                                    </span>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label small fw-bold text-secondary">الحد الأقصى للمساحة (بالجيجابايت GB)</label>
+                                                    <input type="number" class="form-control" name="storage_quota_gb" value="{{ tenant.storage_quota_gb }}" min="1" max="10000" step="1" required>
+                                                    <div class="form-text small">يمكنك تعديل المساحة التخزينية المخصصة للشركة في أي وقت وفقاً لباقة الاشتراك.</div>
+                                                </div>
+                                            </div>
+                                            <div class="modal-footer bg-light border-top py-3 px-4 d-flex justify-content-between">
+                                                <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">إلغاء</button>
+                                                <button type="submit" class="btn btn-info text-white rounded-pill px-4 fw-bold shadow-sm">حفظ كوتا المساحة</button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
                             </div>
 
                             <!-- Modal: Recharge Tokens for Tenant -->

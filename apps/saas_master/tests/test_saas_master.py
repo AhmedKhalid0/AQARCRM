@@ -98,6 +98,8 @@ class TestSaaSMasterViews:
             'admin_email': 'admin@alfahd.com',
             'ai_monthly_token_quota': 12000000,
             'ai_extra_tokens_balance': 500000,
+            'storage_quota_gb': 20,
+            'storage_type': 'system_shared',
             'start_date': '2026-08-24',
         }
         post_response = auth_client.post(reverse('saas_master:tenant_edit', args=[self.tenant.pk]), data)

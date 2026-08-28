@@ -42,6 +42,7 @@ urlpatterns = [
     path('voip/', include('apps.voip.urls', namespace='voip')),
     path('automation/', include('apps.automation.urls', namespace='automation')),
     path('saas-master/', include('apps.saas_master.urls', namespace='saas_master')),
+    path('', include('apps.common.urls')),
 
 
     # API Documentation (OpenAPI 3.0 & Swagger UI) - Protected for Admin/Staff only

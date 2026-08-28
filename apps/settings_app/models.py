@@ -220,6 +220,22 @@ class SystemSettings(models.Model):
         help_text='قائمة الأدوار مفصولة بفواصل، مثل: admin,sales_manager,general_manager'
     )
 
+    # ─── Cloudflare R2 Cloud Storage Settings (BYOS) ───
+    storage_type = models.CharField(
+        max_length=30,
+        default='system_shared',
+        choices=[
+            ('system_shared', 'حاوية النظام المركزية المشتركة (Master R2)'),
+            ('custom_company_r2', 'حساب وحاوية Cloudflare R2 خاصة بالشركة (BYOS)'),
+        ],
+        verbose_name='نوع التخزين السحابي'
+    )
+    r2_account_id = models.CharField(max_length=255, blank=True, verbose_name='معرف حساب Cloudflare (Account ID)')
+    r2_access_key_id = models.CharField(max_length=255, blank=True, verbose_name='مفتاح وصول R2 (Access Key ID)')
+    r2_secret_access_key = models.CharField(max_length=255, blank=True, verbose_name='المفتاح السري لـ R2 (Secret Access Key)')
+    r2_bucket_name = models.CharField(max_length=255, blank=True, verbose_name='اسم حاوية R2 (Bucket Name)')
+    r2_custom_domain = models.CharField(max_length=255, blank=True, verbose_name='الدومين الخاص بـ R2 (Custom Domain)')
+
     @property
     def is_custom_ai_key_active(self):
         """التحقق مما إذا كانت الشركة تستخدم مفتاح Gemini خاصاً بها"""

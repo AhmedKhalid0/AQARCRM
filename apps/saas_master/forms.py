@@ -30,7 +30,7 @@ class TenantCreationForm(forms.ModelForm):
         fields = [
             'name_ar', 'name_en', 'slug', 'primary_domain', 'custom_domain',
             'plan', 'plan_code', 'admin_email', 'contact_person', 'contact_phone',
-            'ai_monthly_token_quota', 'notes'
+            'ai_monthly_token_quota', 'storage_quota_gb', 'notes'
         ]
         widgets = {
             'name_ar': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'مثال: شركة النور للاستثمار العقاري'}),
@@ -44,6 +44,7 @@ class TenantCreationForm(forms.ModelForm):
             'contact_person': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'أحمد محمد'}),
             'contact_phone': forms.TextInput(attrs={'class': 'form-control', 'placeholder': '01000000000'}),
             'ai_monthly_token_quota': forms.NumberInput(attrs={'class': 'form-control'}),
+            'storage_quota_gb': forms.NumberInput(attrs={'class': 'form-control', 'placeholder': '10'}),
             'notes': forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
         }
 
@@ -56,7 +57,10 @@ class TenantUpdateForm(forms.ModelForm):
             'name_ar', 'name_en', 'primary_domain', 'custom_domain',
             'plan', 'plan_code', 'status', 'admin_email', 'contact_person',
             'contact_phone', 'ai_monthly_token_quota', 'ai_extra_tokens_balance',
-            'custom_gemini_api_key', 'start_date', 'end_date', 'notes'
+            'custom_gemini_api_key', 'storage_quota_gb', 'storage_type',
+            'r2_account_id', 'r2_access_key_id', 'r2_secret_access_key',
+            'r2_bucket_name', 'r2_custom_domain',
+            'start_date', 'end_date', 'notes'
         ]
         widgets = {
             'name_ar': forms.TextInput(attrs={'class': 'form-control'}),
@@ -72,6 +76,13 @@ class TenantUpdateForm(forms.ModelForm):
             'ai_monthly_token_quota': forms.NumberInput(attrs={'class': 'form-control'}),
             'ai_extra_tokens_balance': forms.NumberInput(attrs={'class': 'form-control'}),
             'custom_gemini_api_key': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'AIzaSy...'}),
+            'storage_quota_gb': forms.NumberInput(attrs={'class': 'form-control'}),
+            'storage_type': forms.Select(attrs={'class': 'form-select'}),
+            'r2_account_id': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Cloudflare Account ID'}),
+            'r2_access_key_id': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'R2 Access Key ID'}),
+            'r2_secret_access_key': forms.PasswordInput(render_value=True, attrs={'class': 'form-control', 'placeholder': 'R2 Secret Access Key'}),
+            'r2_bucket_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'my-company-bucket'}),
+            'r2_custom_domain': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'files.mycompany.com'}),
             'start_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
             'end_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
             'notes': forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),

@@ -109,6 +109,44 @@
                         </div>
                     </div>
 
+                    <!-- Cloud Storage & Cloudflare R2 Settings -->
+                    <div class="col-12">
+                        <div class="p-3 bg-light rounded-4 border">
+                            <h6 class="fw-bold text-dark mb-3"><i class="bi bi-cloud-check-fill me-2 text-info"></i>إعدادات التخزين السحابي (Cloudflare R2 & Storage Quota)</h6>
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold text-secondary">الحد الأقصى لمساحة التخزين (GB)</label>
+                                    {{ form.storage_quota_gb }}
+                                    <div class="form-text small">المساحة المستهلكة حالياً: <strong>{{ tenant.storage_used_mb }} MB</strong> ({{ tenant.storage_usage_percent }}%)</div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold text-secondary">نوع التخزين السحابي</label>
+                                    {{ form.storage_type }}
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold text-secondary">اسم الحاوية (R2 Bucket Name)</label>
+                                    {{ form.r2_bucket_name }}
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold text-secondary">Cloudflare Account ID (BYOS)</label>
+                                    {{ form.r2_account_id }}
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold text-secondary">R2 Access Key ID</label>
+                                    {{ form.r2_access_key_id }}
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold text-secondary">R2 Secret Access Key</label>
+                                    {{ form.r2_secret_access_key }}
+                                </div>
+                                <div class="col-md-12">
+                                    <label class="form-label small fw-bold text-secondary">الدومين الخاص بالتخزين (R2 Custom Domain - إن وجد)</label>
+                                    {{ form.r2_custom_domain }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="col-12">
                         <label class="form-label small fw-bold text-secondary">ملاحظات وسجل العميل</label>
                         {{ form.notes }}

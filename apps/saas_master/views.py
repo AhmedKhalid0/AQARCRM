@@ -38,6 +38,12 @@ def saas_dashboard_view(request):
     total_ai_tokens_consumed = tenants.aggregate(total=Sum('ai_tokens_used_this_month'))['total'] or 0
     total_ai_quota_allocated = tenants.aggregate(total=Sum('ai_monthly_token_quota'))['total'] or 0
     
+    # Storage Quotas & Consumption KPIs
+    total_storage_used_bytes = tenants.aggregate(total=Sum('storage_used_bytes'))['total'] or 0
+    total_storage_used_gb = round(total_storage_used_bytes / (1024 * 1024 * 1024), 2)
+    total_storage_quota_gb = tenants.aggregate(total=Sum('storage_quota_gb'))['total'] or 0
+    total_storage_files = tenants.aggregate(total=Sum('storage_files_count'))['total'] or 0
+
     # Calculate estimated monthly ARR/MRR
     mrr_total = sum(t.plan.price for t in tenants if t.plan and t.is_active)
     
@@ -52,6 +58,9 @@ def saas_dashboard_view(request):
         'suspended_tenants_count': suspended_tenants_count,
         'total_ai_tokens_consumed': total_ai_tokens_consumed,
         'total_ai_quota_allocated': total_ai_quota_allocated,
+        'total_storage_used_gb': total_storage_used_gb,
+        'total_storage_quota_gb': total_storage_quota_gb,
+        'total_storage_files': total_storage_files,
         'mrr_total': mrr_total,
         'plans': plans,
         'recent_backups': recent_backups,
@@ -83,6 +92,7 @@ def saas_tenant_create_view(request):
                     contact_person=data.get('contact_person', ''),
                     contact_phone=data.get('contact_phone', ''),
                     ai_monthly_quota=data.get('ai_monthly_token_quota', 2000000),
+                    storage_quota_gb=data.get('storage_quota_gb', 10),
                     notes=data.get('notes', ''),
                     issue_ssl=data.get('issue_ssl', False),
                 )
@@ -161,4 +171,21 @@ def saas_tenant_recharge_tokens_view(request, tenant_id):
                 messages.success(request, f"تم شحن +{amount:,} توكن لشركة '{tenant.name_ar}' بنجاح.")
         except Exception as e:
             messages.error(request, f"خطأ في الشحن: {e}")
+    return redirect('saas_master:dashboard')
+
+
+@login_required
+@_admin_required
+def saas_tenant_update_storage_quota_view(request, tenant_id):
+    """Updates cloud storage quota limit (in GB) for a tenant."""
+    tenant = get_object_or_404(Tenant, pk=tenant_id)
+    if request.method == 'POST':
+        try:
+            quota_gb = int(request.POST.get('storage_quota_gb', 10))
+            if quota_gb > 0:
+                tenant.storage_quota_gb = quota_gb
+                tenant.save(update_fields=['storage_quota_gb', 'updated_at'])
+                messages.success(request, f"تم تحديث كوتا مساحة التخزين السحابي لشركة '{tenant.name_ar}' إلى {quota_gb} GB بنجاح.")
+        except Exception as e:
+            messages.error(request, f"خطأ في تحديث مساحة التخزين: {e}")
     return redirect('saas_master:dashboard')
