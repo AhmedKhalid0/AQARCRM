@@ -23,29 +23,37 @@ def secure_media_view(request, filepath):
     clean_path = filepath.replace('\\', '/').lstrip('/')
     storage = CloudflareR2Storage()
 
-    # ─── 1. Module Level Permission Checks ───
-    # Profile avatars and project photos are generally viewable by all authenticated employees
-    if clean_path.startswith(('profiles/', 'settings/', 'projects/images/', 'projects/logos/', 'units/images/')):
-        pass  # Allowed for authenticated users
+    # ─── 0. Multi-Tenant Isolation Check ───
+    current_tenant = get_current_tenant()
+    if clean_path.startswith('tenants/'):
+        parts = clean_path.split('/')
+        if len(parts) >= 2:
+            file_tenant_slug = parts[1]
+            if current_tenant and current_tenant.slug != file_tenant_slug and not user.is_superuser:
+                return HttpResponseForbidden("ليس لديك صلاحية الوصول إلى ملفات شركة أخرى.")
 
-    # Contracts & Invoices
+    # ─── 1. Module Level Permission Checks ───
+    # Public within company: avatars, project photos, floor plans
+    if clean_path.startswith(('profiles/', 'settings/', 'projects/images/', 'projects/logos/', 'units/images/')) or '/profiles/' in clean_path or '/projects/' in clean_path or '/units/' in clean_path:
+        pass  # Allowed for all authenticated tenant employees
+
+    # Contracts & Invoices (requires finance view)
     elif 'contracts/' in clean_path or 'generated_pdfs/' in clean_path:
-        # Check permissions for contracts
-        if not (user.is_superuser or getattr(getattr(user, 'profile', None), 'is_admin', False) or check_module_access(user, 'finance', 'view') or check_module_access(user, 'leads', 'view')):
+        if not (user.is_superuser or getattr(getattr(user, 'profile', None), 'is_admin', False) or check_module_access(user, 'finance', 'view')):
             return HttpResponseForbidden("ليس لديك صلاحية الوصول إلى ملفات العقود والمستندات المالية.")
 
-    # VoIP Call Recordings
-    elif 'voip_recordings/' in clean_path:
+    # VoIP Call Recordings (requires voip view)
+    elif 'voip_recordings/' in clean_path or 'recordings/' in clean_path:
         if not (user.is_superuser or getattr(getattr(user, 'profile', None), 'is_admin', False) or check_module_access(user, 'voip', 'view')):
             return HttpResponseForbidden("ليس لديك صلاحية الاستماع إلى التسجيلات الصوتية.")
 
-    # Cheques & Bank Slips
+    # Cheques & Bank Slips (strictly requires cheques permission)
     elif 'cheques/' in clean_path:
-        if not (user.is_superuser or getattr(getattr(user, 'profile', None), 'is_admin', False) or check_module_access(user, 'finance', 'cheques') or check_module_access(user, 'finance', 'view')):
+        if not (user.is_superuser or getattr(getattr(user, 'profile', None), 'is_admin', False) or check_module_access(user, 'finance', 'cheques')):
             return HttpResponseForbidden("ليس لديك صلاحية تصفح مستندات الشيكات والحوافظ البنكية.")
 
-    # Lead Documents
-    elif 'lead_documents/' in clean_path:
+    # Lead Documents (requires leads view)
+    elif 'lead_documents/' in clean_path or 'leads/' in clean_path:
         if not (user.is_superuser or getattr(getattr(user, 'profile', None), 'is_admin', False) or check_module_access(user, 'leads', 'view')):
             return HttpResponseForbidden("ليس لديك صلاحية استعراض مستندات العملاء.")
 
