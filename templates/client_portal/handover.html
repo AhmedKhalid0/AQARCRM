@@ -1,0 +1,204 @@
+{% extends 'client_portal/base_portal.html' %}
+
+{% block title %}معاينة واستلام وحدة {{ invoice.unit.unit_number }} | بوابة المشترين{% endblock %}
+
+{% block content %}
+<!-- Back Header -->
+<div class="row mb-3">
+    <div class="col-12 d-flex justify-content-between align-items-center">
+        <a href="{% url 'client_portal:portal_invoice_detail' invoice_number=invoice.invoice_number %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+            <i class="bi bi-arrow-right me-1"></i>
+            العودة لكشف الحساب
+        </a>
+        <span class="badge bg-warning bg-opacity-20 text-warning px-3 py-2 rounded-pill">
+            <i class="bi bi-key-fill me-1"></i>
+            محضر المعاينة والاستلام
+        </span>
+    </div>
+</div>
+
+<!-- Handover Session Header Card -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="portal-card p-4">
+            <div class="row align-items-center">
+                <div class="col-12 col-md-8 mb-3 mb-md-0">
+                    <span class="badge bg-primary bg-opacity-25 text-info px-3 py-1 rounded-pill mb-2">
+                        {{ invoice.unit.project.name }}
+                    </span>
+                    <h3 class="fw-bold text-white mb-1">معاينة واستلام الوحدة: {{ invoice.unit.unit_number }}</h3>
+                    <p class="text-secondary small mb-0">
+                        المهندس المشرف: <strong class="text-light">{{ session.engineer_name|default:"سيتم التعيين" }}</strong> | 
+                        موعد المعاينة: <strong class="text-light">{{ session.scheduled_date|date:"Y-m-d H:i"|default:"قيد التحديد" }}</strong>
+                    </p>
+                </div>
+                <div class="col-12 col-md-4 text-md-end">
+                    <span class="d-block text-secondary small mb-1">حالة جلسة الاستلام</span>
+                    <span class="badge fs-6 px-3 py-2 {% if session.status == 'accepted' %}bg-success{% elif session.status == 'snagging_pending' %}bg-warning text-dark{% else %}bg-info{% endif %}">
+                        {{ session.get_status_display }}
+                    </span>
+                </div>
+            </div>
+
+            <!-- Snagging Progress Stats -->
+            <div class="mt-4 pt-3 border-top border-secondary border-opacity-25 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="d-flex gap-3">
+                    <div>
+                        <span class="text-secondary small">إجمالي الملاحظات:</span>
+                        <strong class="text-white ms-1">{{ session.total_snags_count }}</strong>
+                    </div>
+                    <div>
+                        <span class="text-secondary small">ملاحظات قيد المعالجة:</span>
+                        <strong class="text-warning ms-1">{{ session.open_snags_count }}</strong>
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2">
+                    {% if session.status != 'accepted' %}
+                    <button type="button" class="btn btn-portal-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addSnagModal">
+                        <i class="bi bi-plus-circle me-1"></i>
+                        تسجيل ملاحظة فنية (Snag)
+                    </button>
+                    {% endif %}
+
+                    {% if session.open_snags_count == 0 and session.status != 'accepted' %}
+                    <button type="button" class="btn btn-success btn-sm rounded-3" data-bs-toggle="modal" data-bs-target="#acceptHandoverModal">
+                        <i class="bi bi-check2-all me-1"></i>
+                        اعتماد الاستلام والتوقيع
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Snagging Items List -->
+<div class="row">
+    <div class="col-12">
+        <h4 class="fw-bold text-white mb-3">
+            <i class="bi bi-card-checklist text-info me-2"></i>
+            قائمة الملاحظات الفنية والتشطيبات (Snagging List)
+        </h4>
+
+        {% for snag in snags %}
+        <div class="portal-card p-3 p-md-4 mb-3">
+            <div class="row align-items-center">
+                <div class="col-12 col-md-2 mb-2 mb-md-0">
+                    {% if snag.photo %}
+                    <a href="{{ snag.photo.url }}" target="_blank">
+                        <img src="{{ snag.photo.url }}" alt="Snag Photo" class="rounded-3 img-fluid object-fit-cover w-100" style="height: 100px;">
+                    </a>
+                    {% else %}
+                    <div class="rounded-3 bg-secondary bg-opacity-25 d-flex align-items-center justify-content-center text-secondary" style="height: 100px;">
+                        <i class="bi bi-camera fs-3"></i>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="col-12 col-md-7 mb-2 mb-md-0">
+                    <div class="d-flex gap-2 align-items-center mb-1">
+                        <span class="badge bg-secondary text-info px-2 py-1">{{ snag.get_category_display }}</span>
+                        <strong class="text-white">{{ snag.location }}</strong>
+                    </div>
+                    <p class="text-secondary small mb-1">{{ snag.description }}</p>
+                    
+                    {% if snag.resolution_notes %}
+                    <div class="p-2 rounded-3 bg-success bg-opacity-10 border border-success border-opacity-25 text-success small mt-2">
+                        <i class="bi bi-tools me-1"></i>
+                        <strong>تم الإصلاح:</strong> {{ snag.resolution_notes }}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="col-12 col-md-3 text-md-end">
+                    <span class="badge badge-status {% if snag.status == 'resolved' %}bg-success{% elif snag.status == 'in_progress' %}bg-warning text-dark{% else %}bg-danger{% endif %} mb-2">
+                        {{ snag.get_status_display }}
+                    </span>
+                    <span class="d-block text-muted small" style="font-size: 0.75rem;">
+                        {{ snag.created_at|date:"Y-m-d" }}
+                    </span>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="portal-card p-5 text-center">
+            <i class="bi bi-shield-check text-success fs-1 mb-3"></i>
+            <h5 class="fw-bold text-white">لا توجد ملاحظات مسجلة</h5>
+            <p class="text-secondary small">الوحدة بحالة ممتازة ومطابقة لكافة المواصفات القياسية.</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Modal: Add Snag Item -->
+<div class="modal fade" id="addSnagModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content portal-card p-3">
+            <div class="modal-header border-secondary border-opacity-25">
+                <h5 class="modal-title text-white fw-bold"><i class="bi bi-tools text-info me-2"></i>تسجيل ملاحظة فنية بالوحدة</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <input type="hidden" name="add_snag" value="1">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold">قسم الملاحظة</label>
+                        {{ snag_form.category }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold">مكان الملاحظة داخل الوحدة</label>
+                        {{ snag_form.location }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold">وصف العيب أو الملاحظة</label>
+                        {{ snag_form.description }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold">صورة توضيحية</label>
+                        {{ snag_form.photo }}
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary border-opacity-25">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-portal-primary btn-sm">حفظ وإرسال الملاحظة</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Accept Handover & Signature -->
+<div class="modal fade" id="acceptHandoverModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content portal-card p-3">
+            <div class="modal-header border-secondary border-opacity-25">
+                <h5 class="modal-title text-white fw-bold"><i class="bi bi-pen-fill text-success me-2"></i>اعتماد الاستلام النهائي للوحدة</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <input type="hidden" name="accept_handover" value="1">
+                <div class="modal-body">
+                    <p class="text-secondary small mb-3">
+                        باعتمادك هذا المحضر، تُقر بمعاينة واستلام الوحدة رقم <strong>{{ invoice.unit.unit_number }}</strong> بمشروع <strong>{{ invoice.unit.project.name }}</strong> بحالة سليمة ومطابقة للمواصفات.
+                    </p>
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold">ملاحظات ختامية من المشتري</label>
+                        <textarea name="client_notes" class="form-control" rows="3" placeholder="أي ملاحظات أو إشادات إضافية..."></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold">صورة التوقيع أو محضر الاستلام الموقع (اختياري)</label>
+                        <input type="file" name="client_signature" class="form-control" accept="image/*,.pdf">
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary border-opacity-25">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">تراجع</button>
+                    <button type="submit" class="btn btn-success btn-sm">تأكيد الاستلام النهائي</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

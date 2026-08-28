@@ -1,0 +1,142 @@
+{% extends 'base.html' %}
+
+{% block title %}معاينة واستلام وحدة {{ session.invoice.unit.unit_number }} | عقاري{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div class="d-flex align-items-center">
+            <a href="{% url 'client_portal:crm_handovers_list' %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3 me-3">
+                <i class="bi bi-arrow-right me-1"></i>
+                العودة للقائمة
+            </a>
+            <div>
+                <h3 class="fw-bold mb-0 text-white">جلسة استلام ومعاينة: {{ session.invoice.unit.project.name }} - وحدة {{ session.invoice.unit.unit_number }}</h3>
+                <span class="text-muted small">المشتري: {{ session.invoice.lead.full_name }} ({{ session.invoice.lead.phone }})</span>
+            </div>
+        </div>
+        <span class="badge fs-6 px-3 py-2 {% if session.status == 'accepted' %}bg-success{% elif session.status == 'snagging_pending' %}bg-warning text-dark{% else %}bg-info{% endif %}">
+            {{ session.get_status_display }}
+        </span>
+    </div>
+
+    <div class="row g-4">
+        <!-- Session Config & Engineer Notes -->
+        <div class="col-12 col-lg-4">
+            <div class="card bg-dark border-secondary border-opacity-25 rounded-4 p-4 shadow-sm h-100">
+                <h5 class="fw-bold text-white mb-3"><i class="bi bi-calendar-event text-info me-2"></i>بيانات المعاينة والإشراف</h5>
+
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="update_session" value="1">
+
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold">حالة الجلسة</label>
+                        <select name="status" class="form-select bg-dark text-white border-secondary">
+                            <option value="scheduled" {% if session.status == 'scheduled' %}selected{% endif %}>موعد محدد للمعاينـة</option>
+                            <option value="in_inspection" {% if session.status == 'in_inspection' %}selected{% endif %}>جاري الفحص والمعاينـة الميدانية</option>
+                            <option value="snagging_pending" {% if session.status == 'snagging_pending' %}selected{% endif %}>توجد ملاحظات قيد المعالجة والإصلاح</option>
+                            <option value="accepted" {% if session.status == 'accepted' %}selected{% endif %}>تم الاستلام بنجاح واعتماد المحضر</option>
+                            <option value="rejected" {% if session.status == 'rejected' %}selected{% endif %}>مرفوض - إعادة المعاينة لاحقاً</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold">موعد المعاينة المحدد</label>
+                        <input type="datetime-local" name="scheduled_date" class="form-control bg-dark text-white border-secondary" value="{{ session.scheduled_date|date:'Y-m-d\TH:i' }}">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold">المهندس المشرف على المعاينة</label>
+                        <input type="text" name="engineer_name" class="form-control bg-dark text-white border-secondary" value="{{ session.engineer_name }}">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold">تقرير وملاحظات المهندس</label>
+                        <textarea name="engineer_notes" class="form-control bg-dark text-white border-secondary" rows="4">{{ session.engineer_notes }}</textarea>
+                    </div>
+
+                    {% if session.client_notes %}
+                    <div class="mb-3 p-3 rounded-3 bg-secondary bg-opacity-25">
+                        <label class="form-label text-info small fw-bold mb-1">ملاحظات المشتري عند الاستلام:</label>
+                        <p class="text-white small mb-0">{{ session.client_notes }}</p>
+                    </div>
+                    {% endif %}
+
+                    {% if session.client_signature %}
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold">توقيع العميل / المحضر المعتمد:</label>
+                        <a href="{{ session.client_signature.url }}" target="_blank" class="d-block mt-1">
+                            <img src="{{ session.client_signature.url }}" alt="Signature" class="img-thumbnail bg-dark border-secondary" style="max-height: 120px;">
+                        </a>
+                    </div>
+                    {% endif %}
+
+                    <button type="submit" class="btn btn-primary w-100 mt-3">حفظ التحديثات</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Snagging Items (Punch List) -->
+        <div class="col-12 col-lg-8">
+            <div class="card bg-dark border-secondary border-opacity-25 rounded-4 p-4 shadow-sm h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold text-white mb-0">
+                        <i class="bi bi-tools text-warning me-2"></i>
+                        قائمة الملاحظات الفنية المسجلة ({{ snags.count }})
+                    </h5>
+                </div>
+
+                {% for snag in snags %}
+                <div class="p-3 rounded-3 mb-3 border border-secondary border-opacity-25" style="background: rgba(255,255,255,0.02);">
+                    <div class="row g-3 align-items-center">
+                        <div class="col-12 col-md-3">
+                            {% if snag.photo %}
+                            <a href="{{ snag.photo.url }}" target="_blank">
+                                <img src="{{ snag.photo.url }}" alt="Snag Photo" class="rounded-3 img-fluid object-fit-cover w-100" style="height: 110px;">
+                            </a>
+                            {% else %}
+                            <div class="rounded-3 bg-secondary bg-opacity-25 d-flex align-items-center justify-content-center text-secondary" style="height: 110px;">
+                                <i class="bi bi-camera fs-2"></i>
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <div class="d-flex gap-2 align-items-center mb-1">
+                                <span class="badge bg-secondary text-info">{{ snag.get_category_display }}</span>
+                                <strong class="text-white">{{ snag.location }}</strong>
+                            </div>
+                            <p class="text-muted small mb-2">{{ snag.description }}</p>
+
+                            {% if snag.resolution_notes %}
+                            <div class="p-2 rounded-3 bg-success bg-opacity-10 text-success small border border-success border-opacity-25">
+                                <strong>تقرير الإصلاح:</strong> {{ snag.resolution_notes }}
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-12 col-md-3 text-md-end">
+                            <span class="badge {% if snag.status == 'resolved' %}bg-success{% elif snag.status == 'in_progress' %}bg-warning text-dark{% else %}bg-danger{% endif %} px-2 py-1 mb-2">
+                                {{ snag.get_status_display }}
+                            </span>
+                            
+                            <a href="{% url 'client_portal:crm_snag_resolve' snag_id=snag.id %}" class="btn btn-outline-info btn-sm w-100 mt-2">
+                                <i class="bi bi-check2-circle me-1"></i>
+                                معالجة الملاحظة
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="text-center py-5 text-muted">
+                    <i class="bi bi-check-circle fs-1 text-success d-block mb-2"></i>
+                    لا توجد ملاحظات فنية مسجلة على هذه الوحدة.
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

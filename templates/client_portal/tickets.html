@@ -1,0 +1,103 @@
+{% extends 'client_portal/base_portal.html' %}
+
+{% block title %}مركز خدمة العملاء وطلبات ما بعد البيع | بوابة المشترين{% endblock %}
+
+{% block content %}
+<!-- Header & Add Ticket Button -->
+<div class="row mb-4 align-items-center">
+    <div class="col-12 col-md-8 mb-2 mb-md-0">
+        <h3 class="fw-bold text-white mb-1"><i class="bi bi-headset text-info me-2"></i>خدمة العملاء وطلبات ما بعد البيع</h3>
+        <p class="text-secondary small mb-0">يمكنك هنا تقديم طلبات المخالصات المالية، التعديلات والتشطيبات، بلاغات الصيانة، أو أي استفسارات.</p>
+    </div>
+    <div class="col-12 col-md-4 text-md-end">
+        <button type="button" class="btn btn-portal-primary shadow" data-bs-toggle="modal" data-bs-target="#newTicketModal">
+            <i class="bi bi-plus-lg me-1"></i>
+            تقديم طلب / تذكرة جديدة
+        </button>
+    </div>
+</div>
+
+<!-- Tickets List Grid -->
+<div class="row g-3">
+    {% for ticket in tickets %}
+    <div class="col-12">
+        <a href="{% url 'client_portal:portal_ticket_detail' ticket_number=ticket.ticket_number %}" class="portal-card p-4 text-decoration-none d-block">
+            <div class="row align-items-center">
+                <div class="col-12 col-md-8 mb-2 mb-md-0">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <span class="badge bg-dark border border-secondary text-info font-monospace">#{{ ticket.ticket_number }}</span>
+                        <span class="badge bg-secondary bg-opacity-50 text-light">{{ ticket.get_ticket_type_display }}</span>
+                        {% if ticket.invoice %}
+                        <span class="badge bg-primary bg-opacity-20 text-info">وحدة {{ ticket.invoice.unit.unit_number }}</span>
+                        {% endif %}
+                    </div>
+                    <h5 class="fw-bold text-white mb-1">{{ ticket.subject }}</h5>
+                    <p class="text-secondary small mb-0">{{ ticket.description|truncatewords:20 }}</p>
+                </div>
+                <div class="col-12 col-md-4 text-md-end">
+                    <span class="badge badge-status {% if ticket.status == 'open' %}bg-primary{% elif ticket.status == 'in_progress' %}bg-warning text-dark{% elif ticket.status == 'resolved' %}bg-success{% else %}bg-secondary{% endif %} mb-2">
+                        {{ ticket.get_status_display }}
+                    </span>
+                    <span class="d-block text-secondary small"><i class="bi bi-calendar3 me-1"></i>{{ ticket.created_at|date:"Y-m-d H:i" }}</span>
+                </div>
+            </div>
+        </a>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="portal-card p-5 text-center">
+            <i class="bi bi-chat-square-text text-secondary fs-1 mb-3"></i>
+            <h5 class="fw-bold text-white">لا توجد طلبات سابقة</h5>
+            <p class="text-secondary small">اضغط على زر "تقديم طلب جديد" لبدء التواصل مع فريق خدمة العملاء.</p>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Modal: New Ticket -->
+<div class="modal fade" id="newTicketModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content portal-card p-3">
+            <div class="modal-header border-secondary border-opacity-25">
+                <h5 class="modal-title text-white fw-bold"><i class="bi bi-pencil-square text-info me-2"></i>تقديم طلب جديد لخدمة العملاء</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label text-light small fw-bold">الوحدة المتعلقة بالطلب</label>
+                            {{ form.invoice }}
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label text-light small fw-bold">نوع الطلب</label>
+                            {{ form.ticket_type }}
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label text-light small fw-bold">موضوع الطلب</label>
+                            {{ form.subject }}
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label text-light small fw-bold">التفاصيل والشرح</label>
+                            {{ form.description }}
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label text-light small fw-bold">مرفقات (مستندات أو صور)</label>
+                            {{ form.attachment }}
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label text-light small fw-bold">الأولوية</label>
+                            {{ form.priority }}
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary border-opacity-25">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-portal-primary btn-sm">إرسال الطلب</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

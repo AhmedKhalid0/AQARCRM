@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+
+{% block title %}جلسات استلام ومعاينة الوحدات (Handovers) | عقاري{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <h3 class="fw-bold mb-1"><i class="bi bi-key-fill text-warning me-2"></i>جلسات المعاينة واستلام الوحدات</h3>
+            <p class="text-muted small mb-0">إدارة مواعيد تسليم الوحدات، محاضر الاستلام، ومتابعة حل الملاحظات الفنية (Snagging List).</p>
+        </div>
+    </div>
+
+    <!-- Stats Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <a href="{% url 'client_portal:crm_handovers_list' %}" class="card bg-dark border-secondary border-opacity-25 rounded-4 p-3 text-decoration-none h-100">
+                <span class="text-muted small">إجمالي الجلسات</span>
+                <h4 class="fw-bold text-white mb-0 mt-1">{{ stats.total }}</h4>
+            </a>
+        </div>
+        <div class="col-6 col-lg-3">
+            <a href="{% url 'client_portal:crm_handovers_list' %}?status=scheduled" class="card bg-dark border-secondary border-opacity-25 rounded-4 p-3 text-decoration-none h-100">
+                <span class="text-info small">مواعيد محددة</span>
+                <h4 class="fw-bold text-info mb-0 mt-1">{{ stats.scheduled }}</h4>
+            </a>
+        </div>
+        <div class="col-6 col-lg-3">
+            <a href="{% url 'client_portal:crm_handovers_list' %}?status=snagging_pending" class="card bg-dark border-secondary border-opacity-25 rounded-4 p-3 text-decoration-none h-100">
+                <span class="text-warning small">ملاحظات قيد المعالجة</span>
+                <h4 class="fw-bold text-warning mb-0 mt-1">{{ stats.snagging }}</h4>
+            </a>
+        </div>
+        <div class="col-6 col-lg-3">
+            <a href="{% url 'client_portal:crm_handovers_list' %}?status=accepted" class="card bg-dark border-secondary border-opacity-25 rounded-4 p-3 text-decoration-none h-100">
+                <span class="text-success small">تم الاستلام بنجاح</span>
+                <h4 class="fw-bold text-success mb-0 mt-1">{{ stats.accepted }}</h4>
+            </a>
+        </div>
+    </div>
+
+    <!-- Sessions Table -->
+    <div class="card bg-dark border-secondary border-opacity-25 rounded-4 p-4 shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0" style="background: transparent;">
+                <thead>
+                    <tr class="text-muted small border-secondary border-opacity-25">
+                        <th>الوحدة</th>
+                        <th>المشروع</th>
+                        <th>المشتري</th>
+                        <th>رقم الهاتف</th>
+                        <th>موعد المعاينة</th>
+                        <th>المهندس المشرف</th>
+                        <th>الملاحظات المعلقة</th>
+                        <th>الحالة</th>
+                        <th class="text-center">إجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in sessions %}
+                    <tr class="border-secondary border-opacity-10">
+                        <td class="fw-bold text-white">{{ s.invoice.unit.unit_number }}</td>
+                        <td class="text-info">{{ s.invoice.unit.project.name }}</td>
+                        <td class="text-white">{{ s.invoice.lead.full_name }}</td>
+                        <td class="text-secondary font-monospace">{{ s.invoice.lead.phone }}</td>
+                        <td class="text-secondary">{{ s.scheduled_date|date:"Y-m-d H:i"|default:"-" }}</td>
+                        <td class="text-secondary">{{ s.engineer_name|default:"-" }}</td>
+                        <td>
+                            {% if s.open_snags > 0 %}
+                            <span class="badge bg-warning bg-opacity-20 text-warning px-2 py-1">
+                                {{ s.open_snags }} من {{ s.total_snags }} قيد الإصلاح
+                            </span>
+                            {% elif s.total_snags > 0 %}
+                            <span class="badge bg-success bg-opacity-20 text-success px-2 py-1">تم حل كافة الملاحظات ({{ s.total_snags }})</span>
+                            {% else %}
+                            <span class="text-muted small">لا توجد ملاحظات</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge {% if s.status == 'accepted' %}bg-success{% elif s.status == 'snagging_pending' %}bg-warning text-dark{% else %}bg-info{% endif %} px-2 py-1">
+                                {{ s.get_status_display }}
+                            </span>
+                        </td>
+                        <td class="text-center">
+                            <a href="{% url 'client_portal:crm_handover_detail' session_id=s.id %}" class="btn btn-outline-info btn-sm rounded-pill px-3">
+                                <i class="bi bi-eye me-1"></i> إدارة المعاينة
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9" class="text-center py-5 text-muted">لا توجد جلسات استلام مسجلة.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

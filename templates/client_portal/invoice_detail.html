@@ -1,0 +1,226 @@
+{% extends 'client_portal/base_portal.html' %}
+{% load humanize %}
+
+{% block title %}كشف حساب الوحدة {{ invoice.unit.unit_number }} | بوابة المشترين{% endblock %}
+
+{% block content %}
+<!-- Back & Breadcrumb Header -->
+<div class="row mb-3">
+    <div class="col-12 d-flex justify-content-between align-items-center">
+        <a href="{% url 'client_portal:portal_dashboard' %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+            <i class="bi bi-arrow-right me-1"></i>
+            العودة للرئيسية
+        </a>
+        <div class="d-flex gap-2">
+            <a href="{% url 'client_portal:portal_construction' project_id=invoice.unit.project_id %}" class="btn btn-outline-info btn-sm rounded-pill px-3">
+                <i class="bi bi-bricks me-1"></i>
+                مراحل البناء
+            </a>
+            <a href="{% url 'client_portal:portal_handover' invoice_number=invoice.invoice_number %}" class="btn btn-outline-warning btn-sm rounded-pill px-3">
+                <i class="bi bi-key-fill me-1"></i>
+                المعاينة والاستلام
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Unit & Contract Summary Card -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="portal-card p-4">
+            <div class="row align-items-center">
+                <div class="col-12 col-md-7 mb-3 mb-md-0">
+                    <span class="badge bg-primary bg-opacity-25 text-info px-3 py-1 rounded-pill mb-2">
+                        {{ invoice.unit.project.name }}
+                    </span>
+                    <h3 class="fw-bold text-white mb-1">كشف حساب وحدة: {{ invoice.unit.unit_number }}</h3>
+                    <p class="text-secondary small mb-0">
+                        رقم الفاتورة: <strong class="text-light">{{ invoice.invoice_number }}</strong> | 
+                        تاريخ التعاقد: <strong class="text-light">{{ invoice.contract_date|date:"Y-m-d" }}</strong>
+                    </p>
+                </div>
+                <div class="col-12 col-md-5 text-md-end">
+                    <span class="d-block text-secondary small mb-1">إجمالي قيمة الوحدة</span>
+                    <h3 class="fw-bold text-info mb-0">{{ invoice.total_amount|intcomma }} <small class="fs-6 text-muted">ج.م</small></h3>
+                </div>
+            </div>
+
+            <!-- Financial Progress Bar -->
+            <div class="mt-4 pt-3 border-top border-secondary border-opacity-25">
+                <div class="row text-center mb-2">
+                    <div class="col-4">
+                        <span class="text-secondary small d-block">إجمالي القيمة</span>
+                        <strong class="text-white">{{ invoice.total_amount|intcomma }} ج.م</strong>
+                    </div>
+                    <div class="col-4">
+                        <span class="text-secondary small d-block">إجمالي المسدد</span>
+                        <strong class="text-success">{{ invoice.paid_amount|intcomma }} ج.م</strong>
+                    </div>
+                    <div class="col-4">
+                        <span class="text-secondary small d-block">المتبقي</span>
+                        <strong class="text-warning">{{ invoice.remaining_amount|intcomma }} ج.م</strong>
+                    </div>
+                </div>
+                <div class="progress" style="height: 10px; background-color: rgba(255,255,255,0.05);">
+                    <div class="progress-bar bg-success bg-gradient" style="width: {{ invoice.paid_percentage|default:0 }}%;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Installments Schedule Table -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="portal-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold text-white mb-0">
+                    <i class="bi bi-calendar-check-fill text-info me-2"></i>
+                    جدول الأقساط المجدولة
+                </h5>
+                <span class="badge bg-secondary bg-opacity-25 text-light">{{ installments.count }} قسط</span>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-dark table-hover align-middle mb-0" style="background: transparent;">
+                    <thead>
+                        <tr class="text-secondary small border-secondary border-opacity-25">
+                            <th>#</th>
+                            <th>تاريخ الاستحقاق</th>
+                            <th>قيمة القسط</th>
+                            <th>تاريخ السداد</th>
+                            <th>المبلغ المسدد</th>
+                            <th>حالة القسط</th>
+                            <th class="text-center">إيصال السداد</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for inst in installments %}
+                        <tr class="border-secondary border-opacity-10">
+                            <td class="fw-bold text-light">{{ inst.installment_number }}</td>
+                            <td class="text-white fw-bold">{{ inst.due_date|date:"Y-m-d" }}</td>
+                            <td class="text-info fw-bold">{{ inst.amount|intcomma }} ج.م</td>
+                            <td class="text-secondary">{{ inst.paid_date|date:"Y-m-d"|default:"-" }}</td>
+                            <td class="text-success fw-bold">{{ inst.paid_amount|intcomma|default:"0" }} ج.م</td>
+                            <td>
+                                {% if inst.status == 'paid' %}
+                                <span class="badge bg-success bg-opacity-20 text-success border border-success border-opacity-25 px-2 py-1">
+                                    <i class="bi bi-check-circle-fill me-1"></i> مسدد
+                                </span>
+                                {% elif inst.status == 'partially_paid' %}
+                                <span class="badge bg-warning bg-opacity-20 text-warning border border-warning border-opacity-25 px-2 py-1">
+                                    <i class="bi bi-pie-chart-fill me-1"></i> سداد جزئي
+                                </span>
+                                {% elif inst.status == 'overdue' %}
+                                <span class="badge bg-danger bg-opacity-20 text-danger border border-danger border-opacity-25 px-2 py-1">
+                                    <i class="bi bi-exclamation-triangle-fill me-1"></i> متأخر
+                                </span>
+                                {% else %}
+                                <span class="badge bg-secondary bg-opacity-20 text-secondary border border-secondary border-opacity-25 px-2 py-1">
+                                    <i class="bi bi-hourglass me-1"></i> مستحق قادم
+                                </span>
+                                {% endif %}
+                            </td>
+                            <td class="text-center">
+                                {% if inst.receipt_file %}
+                                <a href="{{ inst.receipt_file.url }}" target="_blank" class="btn btn-outline-info btn-sm rounded-pill px-2 py-1" title="تحميل الإيصال">
+                                    <i class="bi bi-download me-1"></i> إيصال
+                                </a>
+                                {% else %}
+                                <span class="text-muted small">-</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center py-4 text-secondary">لا توجد أقساط مجدولة مسجلة لهذه الفاتورة.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Cheques Table (if any) -->
+{% if cheques %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="portal-card p-4">
+            <h5 class="fw-bold text-white mb-3">
+                <i class="bi bi-credit-card-2-front-fill text-warning me-2"></i>
+                الشيكات والحوافظ البنكية
+            </h5>
+
+            <div class="table-responsive">
+                <table class="table table-dark table-hover align-middle mb-0" style="background: transparent;">
+                    <thead>
+                        <tr class="text-secondary small border-secondary border-opacity-25">
+                            <th>رقم الشيك</th>
+                            <th>البنك المسحوب عليه</th>
+                            <th>تاريخ الاستحقاق</th>
+                            <th>المبلغ</th>
+                            <th>حالة الشيك</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for chq in cheques %}
+                        <tr class="border-secondary border-opacity-10">
+                            <td class="fw-bold text-light font-monospace">{{ chq.cheque_number }}</td>
+                            <td class="text-secondary">{{ chq.bank_name|default:"-" }}</td>
+                            <td class="text-white fw-bold">{{ chq.due_date|date:"Y-m-d" }}</td>
+                            <td class="text-warning fw-bold">{{ chq.amount|intcomma }} ج.م</td>
+                            <td>
+                                <span class="badge bg-secondary px-2 py-1">{{ chq.get_status_display }}</span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Payments History Log -->
+{% if payments %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="portal-card p-4">
+            <h5 class="fw-bold text-white mb-3">
+                <i class="bi bi-clock-history text-success me-2"></i>
+                سجل الدفعات والتحصيلات المسجلة
+            </h5>
+
+            <div class="table-responsive">
+                <table class="table table-dark table-hover align-middle mb-0" style="background: transparent;">
+                    <thead>
+                        <tr class="text-secondary small border-secondary border-opacity-25">
+                            <th>رقم الإيصال</th>
+                            <th>تاريخ التحصيل</th>
+                            <th>المبلغ المسدد</th>
+                            <th>طريقة الدفع</th>
+                            <th>ملاحظات</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in payments %}
+                        <tr class="border-secondary border-opacity-10">
+                            <td class="fw-bold text-info font-monospace">{{ p.receipt_number|default:"-" }}</td>
+                            <td class="text-white">{{ p.paid_date|date:"Y-m-d" }}</td>
+                            <td class="text-success fw-bold">{{ p.paid_amount|intcomma }} ج.م</td>
+                            <td class="text-secondary">{{ p.payment_method|default:"تحويل بنكي / نقدي" }}</td>
+                            <td class="text-secondary small">{{ p.notes|default:"-" }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}

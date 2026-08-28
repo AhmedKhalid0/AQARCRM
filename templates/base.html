@@ -237,6 +237,28 @@
             {% endif %}
             {% endif %}
 
+            <!-- ─── POST-SALES & CLIENT PORTAL ─── -->
+            <div class="sidebar__section-title">
+                <i class="bi bi-headset me-1" style="font-size:0.75rem;"></i>
+                <span>ما بعد البيع وبوابة المشترين</span>
+            </div>
+            <a href="{% url 'client_portal:crm_milestones_list' %}" class="sidebar__link {% if '/portal/crm/milestones' in request.path %}active{% endif %}">
+                <i class="bi bi-bricks text-info"></i>
+                <span>التحديثات الإنشائية</span>
+            </a>
+            <a href="{% url 'client_portal:crm_handovers_list' %}" class="sidebar__link {% if '/portal/crm/handovers' in request.path %}active{% endif %}">
+                <i class="bi bi-key-fill text-warning"></i>
+                <span>الاستلام والمعاينة (Snags)</span>
+            </a>
+            <a href="{% url 'client_portal:crm_tickets_list' %}" class="sidebar__link {% if '/portal/crm/tickets' in request.path %}active{% endif %}">
+                <i class="bi bi-chat-square-dots-fill text-primary"></i>
+                <span>تذاكر وطلبات المشترين</span>
+            </a>
+            <a href="{% url 'client_portal:portal_login' %}" target="_blank" class="sidebar__link text-success">
+                <i class="bi bi-box-arrow-up-right text-success"></i>
+                <span>بوابة المشترين ↗</span>
+            </a>
+
             <!-- ─── 8. REPORTS & MANAGEMENT ─── -->
             {% if request.user.profile.is_manager %}
             <div class="sidebar__section-title">

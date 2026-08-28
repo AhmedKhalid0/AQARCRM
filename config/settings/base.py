@@ -64,6 +64,7 @@ LOCAL_APPS = [
     'apps.automation',
     'apps.saas_master',
     'apps.common',
+    'apps.client_portal',
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS

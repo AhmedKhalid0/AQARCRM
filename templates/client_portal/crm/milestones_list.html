@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+
+{% block title %}المراحل والتحديثات الإنشائية للمشاريع | عقاري{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <h3 class="fw-bold mb-1"><i class="bi bi-bricks text-info me-2"></i>التحديثات الإنشائية للمشاريع</h3>
+            <p class="text-muted small mb-0">نشر ومتابعة تقارير وصور الإنجاز الميداني لمشاريع الشركة المعروضة للمشترين.</p>
+        </div>
+        <a href="{% url 'client_portal:crm_milestone_create' %}" class="btn btn-primary">
+            <i class="bi bi-plus-lg me-1"></i>
+            إضافة تحديث إنشائي جديد
+        </a>
+    </div>
+
+    <!-- Filter by Project -->
+    <div class="card bg-dark border-secondary border-opacity-25 rounded-4 p-3 mb-4">
+        <form method="get" class="row g-2 align-items-center">
+            <div class="col-12 col-md-6 col-lg-4">
+                <select name="project_id" class="form-select bg-dark text-white border-secondary" onchange="this.form.submit()">
+                    <option value="">جميع المشاريع</option>
+                    {% for p in projects %}
+                    <option value="{{ p.id }}" {% if selected_project_id == p.id|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-4">
+                {% if selected_project_id %}
+                <a href="{% url 'client_portal:crm_milestones_list' %}" class="btn btn-outline-secondary btn-sm">إلغاء الفلتر</a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+
+    <!-- Milestones List Grid -->
+    <div class="row g-4">
+        {% for m in milestones %}
+        <div class="col-12 col-md-6 col-lg-4">
+            <div class="card bg-dark border-secondary border-opacity-25 rounded-4 h-100 overflow-hidden shadow-sm">
+                {% if m.cover_image %}
+                <img src="{{ m.cover_image.url }}" alt="{{ m.title }}" class="card-img-top object-fit-cover" style="height: 180px;">
+                {% else %}
+                <div class="bg-secondary bg-opacity-25 d-flex align-items-center justify-content-center text-secondary" style="height: 180px;">
+                    <i class="bi bi-buildings fs-1"></i>
+                </div>
+                {% endif %}
+
+                <div class="card-body d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="badge bg-primary bg-opacity-20 text-info">{{ m.project.name }}</span>
+                            <span class="badge bg-success bg-opacity-20 text-success">{{ m.completion_percentage }}% إنجاز</span>
+                        </div>
+                        <h5 class="fw-bold text-white mb-2">{{ m.title }}</h5>
+                        <p class="text-muted small mb-3">{{ m.description|truncatewords:20 }}</p>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center pt-3 border-top border-secondary border-opacity-25">
+                        <span class="text-muted small"><i class="bi bi-calendar3 me-1"></i>{{ m.milestone_date|date:"Y-m-d" }}</span>
+                        <a href="{% url 'client_portal:crm_milestone_edit' milestone_id=m.id %}" class="btn btn-outline-info btn-sm rounded-pill px-3">
+                            <i class="bi bi-pencil-square me-1"></i> تعديل
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="card bg-dark border-secondary border-opacity-25 rounded-4 p-5 text-center">
+                <i class="bi bi-bricks text-secondary fs-1 mb-3"></i>
+                <h5 class="fw-bold text-white">لا توجد تحديثات إنشائية مسجلة</h5>
+                <p class="text-muted small">اضغط على زر "إضافة تحديث إنشائي جديد" لنشر أول تقرير وصور للمشروع.</p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

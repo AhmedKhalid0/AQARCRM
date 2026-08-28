@@ -1,0 +1,43 @@
+{% extends 'client_portal/base_portal.html' %}
+
+{% block title %}تسجيل الدخول | بوابة المشترين{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center align-items-center" style="min-height: 70vh;">
+    <div class="col-12 col-md-6 col-lg-5">
+        <div class="portal-card p-4 p-md-5 text-center">
+            
+            <div class="d-inline-flex p-3 rounded-circle bg-primary bg-opacity-10 text-info mb-4 border border-info border-opacity-25">
+                <i class="bi bi-shield-lock-fill fs-1"></i>
+            </div>
+
+            <h3 class="fw-bold mb-2 text-white">تسجيل الدخول لبوابة المشترين</h3>
+            <p class="text-secondary small mb-4">أدخل رقم هاتفك المسجل في عقد الشراء ليصلك رمز التحقق للدخول المباشر.</p>
+
+            <form method="post" class="text-start">
+                {% csrf_token %}
+                
+                <div class="mb-4">
+                    <label class="form-label text-light small fw-bold">{{ form.phone.label }}</label>
+                    {{ form.phone }}
+                    {% if form.phone.errors %}
+                    <div class="text-danger small mt-1">{{ form.phone.errors.0 }}</div>
+                    {% endif %}
+                    <div class="form-text text-secondary" style="font-size: 0.8rem;">مثال: 01012345678 أو +201012345678</div>
+                </div>
+
+                <button type="submit" class="btn btn-portal-primary w-100 py-3 fs-5 shadow">
+                    <span>إرسال رمز الدخول (OTP)</span>
+                    <i class="bi bi-arrow-left ms-2"></i>
+                </button>
+            </form>
+
+            <div class="mt-4 pt-3 border-top border-secondary border-opacity-25">
+                <span class="text-secondary small">تواجه مشكلة في الدخول؟</span>
+                <span class="d-block text-info small fw-bold mt-1">تواصل مع خدمة العملاء للحصول على المساعدة</span>
+            </div>
+
+        </div>
+    </div>
+</div>
+{% endblock %}

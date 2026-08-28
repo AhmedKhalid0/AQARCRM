@@ -1,0 +1,148 @@
+{% extends 'base.html' %}
+
+{% block title %}تذكرة #{{ ticket.ticket_number }} | عقاري{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div class="d-flex align-items-center">
+            <a href="{% url 'client_portal:crm_tickets_list' %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3 me-3">
+                <i class="bi bi-arrow-right me-1"></i>
+                العودة للتذاكر
+            </a>
+            <div>
+                <h3 class="fw-bold mb-0 text-white">تذكرة: #{{ ticket.ticket_number }} - {{ ticket.subject }}</h3>
+                <span class="text-muted small">المشتري: {{ ticket.client_account.full_name }} ({{ ticket.client_account.phone }})</span>
+            </div>
+        </div>
+        <span class="badge fs-6 px-3 py-2 {% if ticket.status == 'open' %}bg-primary{% elif ticket.status == 'in_progress' %}bg-warning text-dark{% elif ticket.status == 'resolved' %}bg-success{% else %}bg-secondary{% endif %}">
+            {{ ticket.get_status_display }}
+        </span>
+    </div>
+
+    <div class="row g-4">
+        <!-- Ticket Meta & Assignment Sidebar -->
+        <div class="col-12 col-lg-4">
+            <div class="card bg-dark border-secondary border-opacity-25 rounded-4 p-4 shadow-sm h-100">
+                <h5 class="fw-bold text-white mb-3"><i class="bi bi-info-circle text-info me-2"></i>بيانات الطلب والإسناد</h5>
+
+                <div class="mb-3 pb-3 border-bottom border-secondary border-opacity-25">
+                    <span class="text-muted small d-block mb-1">نوع الطلب:</span>
+                    <span class="badge bg-secondary text-light fs-6">{{ ticket.get_ticket_type_display }}</span>
+                </div>
+
+                {% if ticket.invoice %}
+                <div class="mb-3 pb-3 border-bottom border-secondary border-opacity-25">
+                    <span class="text-muted small d-block mb-1">الوحدة المتعلقة:</span>
+                    <strong class="text-white">وحدة {{ ticket.invoice.unit.unit_number }} ({{ ticket.invoice.unit.project.name }})</strong>
+                </div>
+                {% endif %}
+
+                <div class="mb-4">
+                    <span class="text-muted small d-block mb-1">وصف الطلب من المشتري:</span>
+                    <p class="text-white small mb-2">{{ ticket.description|linebreaksbr }}</p>
+
+                    {% if ticket.attachment %}
+                    <div class="p-2 rounded-3 bg-secondary bg-opacity-25 d-flex align-items-center gap-2">
+                        <i class="bi bi-paperclip text-info"></i>
+                        <a href="{{ ticket.attachment.url }}" target="_blank" class="text-info text-decoration-none small fw-bold">تحميل المرفق</a>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Update Status Form -->
+                <form method="post" class="pt-3 border-top border-secondary border-opacity-25">
+                    {% csrf_token %}
+                    <input type="hidden" name="update_ticket" value="1">
+
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold">حالة التذكرة</label>
+                        {{ action_form.status }}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold">إسناد لموظف خدمة العملاء</label>
+                        {{ action_form.assigned_to }}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold">الأولوية</label>
+                        {{ action_form.priority }}
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100">تحديث البيانات</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Threaded Discussion -->
+        <div class="col-12 col-lg-8">
+            <div class="card bg-dark border-secondary border-opacity-25 rounded-4 p-4 shadow-sm h-100 d-flex flex-column justify-content-between">
+                <div>
+                    <h5 class="fw-bold text-white mb-3"><i class="bi bi-chat-dots-fill text-info me-2"></i>سجل المحادثات والردود</h5>
+
+                    {% for comment in comments %}
+                    <div class="p-3 rounded-3 mb-3 {% if comment.is_internal_note %}bg-warning bg-opacity-10 border border-warning border-opacity-25{% else %}border border-secondary border-opacity-25{% endif %}" style="background: rgba(255,255,255,0.02);">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <div>
+                                <strong class="text-white small">
+                                    {% if comment.author_user %}
+                                    {{ comment.author_user.get_full_name|default:comment.author_user.username }} (فريق العمل)
+                                    {% else %}
+                                    {{ comment.author_client.full_name }} (المشتري)
+                                    {% endif %}
+                                </strong>
+                                {% if comment.is_internal_note %}
+                                <span class="badge bg-warning text-dark ms-2" style="font-size: 0.7rem;">ملاحظة داخلية</span>
+                                {% endif %}
+                            </div>
+                            <span class="text-muted small" style="font-size: 0.75rem;">{{ comment.created_at|date:"Y-m-d H:i" }}</span>
+                        </div>
+                        <p class="text-secondary small mb-1" style="line-height: 1.6;">{{ comment.message|linebreaksbr }}</p>
+
+                        {% if comment.attachment %}
+                        <a href="{{ comment.attachment.url }}" target="_blank" class="btn btn-outline-info btn-sm rounded-pill py-0 px-2 mt-1" style="font-size: 0.75rem;">
+                            <i class="bi bi-download me-1"></i> تحميل مرفق
+                        </a>
+                        {% endif %}
+                    </div>
+                    {% empty %}
+                    <div class="text-center py-4 text-muted">
+                        لا توجد ردود بعد على هذه التذكرة.
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <!-- Reply Form -->
+                <form method="post" enctype="multipart/form-data" class="mt-4 pt-3 border-top border-secondary border-opacity-25">
+                    {% csrf_token %}
+                    <input type="hidden" name="add_comment" value="1">
+
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold">إضافة رد على المشتري أو ملاحظة لفريق العمل</label>
+                        {{ comment_form.message }}
+                    </div>
+
+                    <div class="row align-items-center">
+                        <div class="col-12 col-md-5 mb-2 mb-md-0">
+                            {{ comment_form.attachment }}
+                        </div>
+                        <div class="col-12 col-md-4 mb-2 mb-md-0">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="is_internal_note" id="internalNoteCheck" value="1">
+                                <label class="form-check-label text-warning small fw-bold" for="internalNoteCheck">ملاحظة داخلية فقط</label>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-3 text-md-end">
+                            <button type="submit" class="btn btn-primary btn-sm px-4 w-100">
+                                <i class="bi bi-send-fill me-1"></i> إرسال
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

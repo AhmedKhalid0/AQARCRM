@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+
+{% block title %}معالجة وإصلاح ملاحظة فنية | عقاري{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-8 col-lg-6">
+
+            <div class="d-flex align-items-center mb-4">
+                <a href="{% url 'client_portal:crm_handover_detail' session_id=snag.session_id %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3 me-3">
+                    <i class="bi bi-arrow-right me-1"></i>
+                    العودة للجلسة
+                </a>
+                <h4 class="fw-bold mb-0 text-white">معالجة الملاحظة: {{ snag.location }}</h4>
+            </div>
+
+            <div class="card bg-dark border-secondary border-opacity-25 rounded-4 p-4 shadow-sm">
+                
+                <div class="mb-4 p-3 rounded-3 bg-secondary bg-opacity-10 border border-secondary border-opacity-25">
+                    <span class="badge bg-secondary text-info mb-2">{{ snag.get_category_display }}</span>
+                    <h6 class="fw-bold text-white mb-1">{{ snag.location }}</h6>
+                    <p class="text-muted small mb-0">{{ snag.description }}</p>
+                </div>
+
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold">حالة الملاحظة</label>
+                        {{ form.status }}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold">تفاصيل الإصلاح والمعالجة الفنية</label>
+                        {{ form.resolution_notes }}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold">صورة بعد الإصلاح (اختياري)</label>
+                        {{ form.resolved_photo }}
+                    </div>
+
+                    <div class="mt-4 pt-3 border-top border-secondary border-opacity-25 d-flex justify-content-end gap-2">
+                        <a href="{% url 'client_portal:crm_handover_detail' session_id=snag.session_id %}" class="btn btn-secondary px-3">إلغاء</a>
+                        <button type="submit" class="btn btn-primary px-4">حفظ التحديث</button>
+                    </div>
+                </form>
+            </div>
+
+        </div>
+    </div>
+</div>
+{% endblock %}
