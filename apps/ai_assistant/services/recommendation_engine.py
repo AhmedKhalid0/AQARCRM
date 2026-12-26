@@ -11,7 +11,7 @@ from django.db.models import Q
 from django.conf import settings
 from typing import List, Dict, Any, Optional
 
-from apps.projects.models import Unit
+from apps.projects.models import Unit, UnitType
 from apps.leads.models import Lead
 from apps.client_requests.models import ClientRequest
 from apps.ai_assistant.services.ai_engine import get_gemini_api_key
