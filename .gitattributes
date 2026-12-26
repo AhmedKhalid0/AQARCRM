@@ -1,3 +1,5 @@
+# Mark Django HTML templates, static assets, and generated schemas so GitHub Linguist classifies this repository accurately as Python
+*.html linguist-detectable=false
 templates/** linguist-vendored
 static/** linguist-vendored
 schema.yml linguist-generated=true
