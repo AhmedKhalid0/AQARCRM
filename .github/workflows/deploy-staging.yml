@@ -11,10 +11,25 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Check Staging SSH Secrets
+        id: check_secrets
+        env:
+          DEPLOY_HOST: ${{ secrets.STAGING_SERVER_HOST }}
+          DEPLOY_KEY: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
+        run: |
+          if [ -n "$DEPLOY_HOST" ] && [ -n "$DEPLOY_KEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "ℹ️ Staging SSH secrets are not configured; skipping automated SSH deployment."
+          fi
+
       - name: Checkout Code
+        if: steps.check_secrets.outputs.configured == 'true'
         uses: actions/checkout@v4
 
       - name: Deploy to Staging Server via SSH
+        if: steps.check_secrets.outputs.configured == 'true'
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.STAGING_SERVER_HOST }}
