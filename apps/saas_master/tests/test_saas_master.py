@@ -94,14 +94,14 @@ class TestSaaSMasterViews:
             ai_monthly_token_quota=10000000
         )
         self.tenant = Tenant.objects.create(
-            name_ar="شركة الفهد العقارية",
-            slug="alfahd",
-            primary_domain="alfahd.aqarcrm.com",
+            name_ar="شركة النيل العقارية",
+            slug="niledev",
+            primary_domain="niledev.aqarcrm.example.com",
             plan=self.plan,
             plan_code="enterprise",
             status="active",
-            db_name="aqar_alfahd",
-            admin_email="admin@alfahd.com"
+            db_name="aqar_niledev",
+            admin_email="admin@niledev.example.com"
         )
 
     def test_master_dashboard_view(self, client):
@@ -110,8 +110,8 @@ class TestSaaSMasterViews:
         assert response.status_code == 200
         content = response.content.decode('utf-8')
         assert "اللوحة المركزية لإدارة الشركات" in content
-        assert "شركة الفهد العقارية" in content
-        assert "alfahd.aqarcrm.com" in content
+        assert "شركة النيل العقارية" in content
+        assert "niledev.aqarcrm.example.com" in content
 
     def test_non_superuser_tenant_admin_denied(self, auth_client):
         """Regular tenant admin (is_superuser=False) must be blocked from SaaS Master."""
@@ -137,16 +137,16 @@ class TestSaaSMasterViews:
         client.force_login(self.superuser)
         response = client.get(reverse('saas_master:tenant_edit', args=[self.tenant.pk]))
         assert response.status_code == 200
-        assert "شركة الفهد العقارية" in response.content.decode('utf-8')
+        assert "شركة النيل العقارية" in response.content.decode('utf-8')
 
         # POST update
         data = {
-            'name_ar': 'شركة الفهد للتطوير والاستثمار',
-            'primary_domain': 'alfahd.aqarcrm.com',
+            'name_ar': 'شركة النيل للتطوير والاستثمار',
+            'primary_domain': 'niledev.aqarcrm.example.com',
             'plan': self.plan.pk,
             'plan_code': 'enterprise',
             'status': 'trial',
-            'admin_email': 'admin@alfahd.com',
+            'admin_email': 'admin@niledev.example.com',
             'ai_monthly_token_quota': 12000000,
             'ai_extra_tokens_balance': 500000,
             'storage_quota_gb': 20,
@@ -157,7 +157,7 @@ class TestSaaSMasterViews:
         assert post_response.status_code == 302
 
         self.tenant.refresh_from_db()
-        assert self.tenant.name_ar == 'شركة الفهد للتطوير والاستثمار'
+        assert self.tenant.name_ar == 'شركة النيل للتطوير والاستثمار'
         assert self.tenant.status == 'trial'
         assert self.tenant.ai_monthly_token_quota == 12000000
 

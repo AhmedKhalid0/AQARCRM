@@ -226,8 +226,7 @@ def send_missed_call_whatsapp(lead_or_phone, is_after_hours=False):
         return False
 
     try:
-        from apps.whatsapp.services.whatsapp_service import WhatsAppService
-        wa_service = WhatsAppService()
+        from apps.whatsapp.services import WhatsAppCloudApiService
         
         company_name = "عقار CRM"
         from apps.settings_app.models import SystemSettings
@@ -240,7 +239,8 @@ def send_missed_call_whatsapp(lead_or_phone, is_after_hours=False):
         else:
             msg = config.missed_call_whatsapp_template.format(company_name=company_name)
 
-        res = wa_service.send_text_message(phone, msg)
+        lead_obj = lead_or_phone if isinstance(lead_or_phone, Lead) else None
+        res = WhatsAppCloudApiService.send_text_message(recipient_phone=phone, message_text=msg, lead=lead_obj)
         logger.info(f"Sent auto missed call WhatsApp to {phone}: {res}")
         return True
     except Exception as e:

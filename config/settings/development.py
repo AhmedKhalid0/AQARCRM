@@ -1,13 +1,15 @@
 """
 AQAR CRM - Development Settings
 """
+import importlib.util
 from .base import *  # noqa: F401,F403
 
 DEBUG = True
 
-# Debug Toolbar
-INSTALLED_APPS += ['debug_toolbar']  # noqa: F405
-MIDDLEWARE.insert(0, 'debug_toolbar.middleware.DebugToolbarMiddleware')  # noqa: F405
+# Debug Toolbar (enabled automatically when installed in local dev environments)
+if importlib.util.find_spec('debug_toolbar') is not None:
+    INSTALLED_APPS += ['debug_toolbar']  # noqa: F405
+    MIDDLEWARE.insert(0, 'debug_toolbar.middleware.DebugToolbarMiddleware')  # noqa: F405
 INTERNAL_IPS = ['127.0.0.1']
 
 # Email (console backend for dev)

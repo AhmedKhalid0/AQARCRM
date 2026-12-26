@@ -1,6 +1,7 @@
 """AQAR CRM - Executive AI PDF Report Generator
 Converts AI analysis, strategic recommendations, charts, and data tables into pixel-perfect PDF reports.
 """
+import html as html_lib
 import io
 import os
 import re
@@ -16,11 +17,12 @@ logger = logging.getLogger(__name__)
 
 
 def format_markdown_for_pdf(html_text: str) -> str:
-    """Formats markdown into clean printable HTML for PDF generation."""
+    """Formats markdown into clean, HTML-escaped printable HTML for PDF generation."""
     if not html_text:
         return ""
     
-    text = str(html_text)
+    # Escape raw input first to prevent HTML/JS injection inside headless Chrome PDF rendering
+    text = html_lib.escape(str(html_text))
     # Remove markdown link brackets [Text](/url/) -> Text
     text = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'<strong>\1</strong>', text)
     # Bold **text** -> <strong>text</strong>

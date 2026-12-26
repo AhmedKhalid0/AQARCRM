@@ -60,7 +60,7 @@ graph TB
 ### 1.2 Django Project Structure
 
 ```
-d:\AQARCRM\
+aqarcrm/
 │
 ├── manage.py                     # Django management
 ├── requirements/

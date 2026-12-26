@@ -272,12 +272,18 @@ class ContractEngine:
 
     @classmethod
     def replace_placeholders(cls, text: str, placeholders: dict) -> str:
-        """Replaces all placeholder tags in the string safely."""
+        """Replaces all placeholder tags in the string safely with HTML escaping."""
         if not text:
             return ""
-        result = text
+        # Escape base clause text first, then substitute escaped values (except pre-escaped installments table)
+        result = escape(str(text))
         for tag, value in placeholders.items():
-            result = result.replace(tag, str(value))
+            if not tag.startswith('{'):
+                continue
+            if tag == '{installments_table}':
+                result = result.replace(tag, str(value))
+            else:
+                result = result.replace(tag, escape(str(value)))
         return result
 
     @classmethod
