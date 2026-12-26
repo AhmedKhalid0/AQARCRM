@@ -6,9 +6,20 @@ from decouple import config, Csv
 
 DEBUG = False
 
-# Hosts & Security Origins
-ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='*', cast=Csv())
-CSRF_TRUSTED_ORIGINS = config('CSRF_TRUSTED_ORIGINS', default='http://localhost,https://*.aqarcrm.com', cast=Csv())
+# Hosts & Security Origins (NEVER default to wildcard '*')
+ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='localhost,127.0.0.1', cast=Csv())
+CSRF_TRUSTED_ORIGINS = config('CSRF_TRUSTED_ORIGINS', default='https://localhost', cast=Csv())
+
+# Remove developer-only extensions in production
+INSTALLED_APPS = [app for app in INSTALLED_APPS if app != 'django_extensions']  # noqa: F405
+
+# Disable DRF Browsable API renderer in production
+REST_FRAMEWORK = {
+    **REST_FRAMEWORK,  # noqa: F405
+    'DEFAULT_RENDERER_CLASSES': [
+        'rest_framework.renderers.JSONRenderer',
+    ],
+}
 
 # Database
 DATABASES = {
@@ -41,6 +52,7 @@ CACHES = {
 }
 
 # Security Headers & Cookies
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 SECURE_BROWSER_XSS_FILTER = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SESSION_COOKIE_SECURE = True

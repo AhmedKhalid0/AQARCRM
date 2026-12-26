@@ -464,5 +464,96 @@ class TestSMSGatewayModule:
         assert 'id="smsModal"' in content
         assert 'إرسال SMS' in content
 
+    @pytest.mark.parametrize("malicious_url", [
+        "file:///etc/passwd",
+        "file:///C:/Windows/win.ini",
+        "ftp://example.com/resource",
+        "http://127.0.0.1:6379/",
+        "http://169.254.169.254/latest/meta-data/",
+        "http://10.0.0.1/internal",
+        "http://192.168.1.10/admin",
+        "http://172.16.0.5/secret",
+        "http://[::1]:8000/",
+        "http://0.0.0.0/",
+        "http://localhost:8000/api",
+        "http://[::ffff:127.0.0.1]/",
+    ])
+    def test_generic_http_provider_blocks_ssrf_and_file_urls(self, malicious_url, monkeypatch):
+        """التحقق من حظر هجمات SSRF وقراءة الملفات عبر file:// أو عناوين داخلية"""
+        import urllib.request
+        from apps.sms.services import GenericHTTPSMSProvider, _validate_external_http_url
+
+        def _should_not_be_called(*args, **kwargs):
+            raise AssertionError(f"urlopen MUST NOT be called for blocked URL: {malicious_url}")
+
+        monkeypatch.setattr(urllib.request, 'urlopen', _should_not_be_called)
+
+        with pytest.raises(ValueError):
+            _validate_external_http_url(malicious_url)
+
+        self.config.provider = 'generic_http'
+        self.config.custom_api_url = malicious_url
+        self.config.save()
+
+        provider = GenericHTTPSMSProvider(self.config)
+        ok, msg_id, err = provider.send_sms('+201012345678', 'SSRF probe')
+        assert ok is False
+        assert msg_id == ""
+        assert err != ""
+
+    def test_generic_http_provider_blocks_dns_rebinding_to_private_ip(self, monkeypatch):
+        """التحقق من حظر النطاقات التي تحل إلى عنوان IP داخلي أو ميتاداتا سحابية"""
+        import socket
+        import urllib.request
+        from apps.sms.services import GenericHTTPSMSProvider
+
+        monkeypatch.setattr(
+            socket,
+            'getaddrinfo',
+            lambda host, port, **kwargs: [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('169.254.169.254', 80))]
+        )
+        monkeypatch.setattr(
+            urllib.request,
+            'urlopen',
+            lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("urlopen must not run"))
+        )
+
+        self.config.provider = 'generic_http'
+        self.config.custom_api_url = 'https://metadata-alias.attacker.test/send'
+        self.config.save()
+
+        provider = GenericHTTPSMSProvider(self.config)
+        ok, msg_id, err = provider.send_sms('+201012345678', 'DNS rebinding probe')
+        assert ok is False
+        assert msg_id == ""
+        assert "SSRF" in err or "غير آمن" in err
+
+    def test_generic_http_provider_allows_valid_public_external_url(self, monkeypatch):
+        """التحقق من سماح البوابة المخصصة للروابط الخارجية العامة السليمة"""
+        import socket
+        import urllib.request
+        from unittest.mock import MagicMock
+        from apps.sms.services import GenericHTTPSMSProvider
+
+        monkeypatch.setattr(
+            socket,
+            'getaddrinfo',
+            lambda host, port, **kwargs: [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('93.184.216.34', 443))]
+        )
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = b'{"status":"ok"}'
+        mock_resp.__enter__.return_value = mock_resp
+        monkeypatch.setattr(urllib.request, 'urlopen', lambda *args, **kwargs: mock_resp)
+
+        self.config.provider = 'generic_http'
+        self.config.custom_api_url = 'https://api.external-sms.example/v1/send'
+        self.config.save()
+
+        provider = GenericHTTPSMSProvider(self.config)
+        ok, msg_id, err = provider.send_sms('+201012345678', 'Hello external SMS')
+        assert ok is True
+        assert msg_id.startswith('GEN-')
+        assert err == ""
+
 
 

@@ -33,8 +33,13 @@ COPY . /app/
 # Ensure entrypoint script is executable
 RUN chmod +x /app/entrypoint.sh
 
-# Create directories for staticfiles and media
-RUN mkdir -p /app/staticfiles /app/media /app/backups
+# Create directories for staticfiles, media, and backups, and run as non-root user
+RUN groupadd --system appuser && \
+    useradd --system --gid appuser --create-home appuser && \
+    mkdir -p /app/staticfiles /app/media /app/backups && \
+    chown -R appuser:appuser /app
+
+USER appuser
 
 # Expose default application port
 EXPOSE 8000

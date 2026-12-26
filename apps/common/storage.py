@@ -4,16 +4,63 @@ High-performance, zero-egress-fee S3-compatible cloud storage with quota enforce
 tenant path isolation, and role-gated presigned URLs.
 """
 import os
+import posixpath
+import re
 import logging
-from urllib.parse import urljoin
+from urllib.parse import urljoin, unquote
 from decimal import Decimal
 from django.conf import settings
 from django.core.files.storage import Storage, FileSystemStorage
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ValidationError, SuspiciousFileOperation
 from django.utils.deconstruct import deconstructible
 from decouple import config
 
 logger = logging.getLogger(__name__)
+
+_WINDOWS_DRIVE_RE = re.compile(r'^[a-zA-Z]:')
+
+
+def normalize_safe_media_path(raw_path, allow_leading_slash=False):
+    """
+    Validates and normalizes a relative media/storage path.
+    Rejects null bytes, backslash traversal, '..' segments, Windows drive prefixes,
+    and absolute paths (unless allow_leading_slash=True for internal storage keys).
+    Raises ValueError if the path is unsafe or empty.
+    """
+    if not isinstance(raw_path, str) or not raw_path:
+        raise ValueError("Empty or invalid file path.")
+
+    decoded = unquote(raw_path)
+    for candidate in (raw_path, decoded):
+        if '\x00' in candidate:
+            raise ValueError("Null byte detected in path.")
+        if _WINDOWS_DRIVE_RE.match(candidate):
+            raise ValueError("Drive-qualified path is not allowed.")
+        if not allow_leading_slash and (candidate.startswith('/') or candidate.startswith('\\')):
+            raise ValueError("Absolute path is not allowed.")
+        if '\\' in candidate and not allow_leading_slash:
+            raise ValueError("Backslash characters are not allowed in media paths.")
+        segments = re.split(r'[/\\]', candidate)
+        if '..' in segments:
+            raise ValueError("Path traversal segment '..' is not allowed.")
+
+    candidate_posix = raw_path.replace('\\', '/')
+    if allow_leading_slash:
+        candidate_posix = candidate_posix.lstrip('/')
+    if not candidate_posix:
+        raise ValueError("Empty path after stripping leading slashes.")
+
+    normalized = posixpath.normpath(candidate_posix)
+    if (
+        not normalized
+        or normalized in ('.', '..')
+        or normalized.startswith('/')
+        or normalized.startswith('../')
+        or '..' in normalized.split('/')
+    ):
+        raise ValueError("Path escapes root boundary.")
+
+    return normalized
 
 # Master System Defaults from Environment
 DEFAULT_R2_ACCOUNT_ID = config('R2_ACCOUNT_ID', default='')
@@ -164,16 +211,20 @@ class CloudflareR2Storage(Storage):
     def get_isolated_key(self, name, tenant=None):
         """
         Ensures tenant files are stored with prefix `tenants/{tenant_slug}/{name}`
-        when stored in the shared master bucket.
+        when stored in the shared master bucket, rejecting traversal attempts.
         """
-        clean_name = name.replace('\\', '/').lstrip('/')
+        try:
+            clean_name = normalize_safe_media_path(name, allow_leading_slash=True)
+        except ValueError as exc:
+            raise SuspiciousFileOperation(f"Unsafe storage path: {exc}") from exc
+
         if clean_name.startswith('tenants/'):
             return clean_name
 
         if tenant is None:
             tenant = get_current_tenant()
 
-        if tenant and not tenant.storage_type == 'custom_company_r2':
+        if tenant and tenant.storage_type != 'custom_company_r2':
             return f"tenants/{tenant.slug}/{clean_name}"
 
         return clean_name
@@ -324,7 +375,10 @@ class CloudflareR2Storage(Storage):
         if not self.is_r2_active(creds):
             return self._get_local_fallback().url(name)
 
-        clean_name = name.replace('\\', '/').lstrip('/')
+        try:
+            clean_name = normalize_safe_media_path(name, allow_leading_slash=True)
+        except ValueError as exc:
+            raise SuspiciousFileOperation(f"Unsafe storage path: {exc}") from exc
         # Route through role-gated secure download endpoint
         return f"/media/secure/{clean_name}"
 

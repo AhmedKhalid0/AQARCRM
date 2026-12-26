@@ -4,9 +4,11 @@ Comprehensive testing for client authentication, financial ledger,
 construction progress, digital snagging, and customer service ticketing.
 """
 import pytest
+from django.core.cache import cache
 from django.urls import reverse
 from django.utils import timezone
 from django.contrib.auth import get_user_model
+from apps.accounts.models import Role, UserProfile
 from apps.leads.models import Lead
 from apps.pipeline.models import Stage
 from apps.projects.models import Project, Unit, UnitType, UnitStatus
@@ -21,16 +23,29 @@ from apps.client_portal.services import (
 User = get_user_model()
 
 
+@pytest.fixture(autouse=True)
+def clear_otp_cache():
+    cache.clear()
+    yield
+    cache.clear()
+
+
 @pytest.fixture
 def test_setup(db):
     """Sets up realistic database fixtures for client portal testing"""
+    cs_role, _ = Role.objects.get_or_create(
+        name='customer_service',
+        defaults={'name_ar': 'خدمة عملاء وكول سنتر'}
+    )
     staff_user = User.objects.create_user(
         username='engineer_ahmed',
         email='ahmed@aqar.com',
         password='Password123!',
         first_name='Ahmed',
-        last_name='Hassan'
+        last_name='Hassan',
+        is_staff=True,
     )
+    UserProfile.objects.get_or_create(user=staff_user, defaults={'role': cs_role})
 
     stage = Stage.objects.create(
         name='Contract Signed',

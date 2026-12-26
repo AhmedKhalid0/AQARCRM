@@ -4,17 +4,149 @@ AQAR CRM - Automated Multi-Tenant Provisioning Engine
 Creates isolated PostgreSQL database, applies migrations, seeds plans,
 creates super admin, assigns subscription plan, and configures Nginx virtual host.
 """
-import os
-import sys
 import argparse
+import json
+import os
+import re
 import secrets
 import string
 import subprocess
+import sys
 from pathlib import Path
 
 # Add project root to sys.path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
+
+SLUG_REGEX = re.compile(r"\A[a-z][a-z0-9_]{1,40}\Z")
+DOMAIN_REGEX = re.compile(
+    r"\A[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\Z"
+)
+ALLOWED_PLAN_CODES = frozenset({"starter", "pro", "enterprise", "custom"})
+_SAFE_EMAIL_RE = re.compile(r"\A[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\Z")
+_SAFE_HOST_RE = re.compile(r"\A[a-zA-Z0-9._:-]{1,253}\Z")
+_SAFE_DB_USER_RE = re.compile(r"\A[a-zA-Z0-9_.-]{1,63}\Z")
+
+INIT_TENANT_SCRIPT = """
+import json
+import os
+import django
+
+os.environ['DJANGO_SETTINGS_MODULE'] = 'config.settings.production'
+django.setup()
+
+from django.contrib.auth.models import User
+from apps.accounts.models import Role, UserProfile
+from apps.settings_app.models import SubscriptionPlan, SystemSettings
+
+payload = json.loads(os.environ['AQAR_INIT_PAYLOAD'])
+
+# 1. Update System Settings
+settings_obj = SystemSettings.get_settings()
+settings_obj.company_name = payload['name_ar']
+plan = (
+    SubscriptionPlan.objects.filter(code=payload['plan_code']).first()
+    or SubscriptionPlan.objects.filter(code='pro').first()
+)
+if plan:
+    settings_obj.subscription_plan = plan
+    settings_obj.ai_monthly_token_quota = plan.ai_monthly_token_quota
+settings_obj.subscription_status = 'active'
+settings_obj.save()
+
+# 2. Create Super Admin User
+admin_user, _ = User.objects.get_or_create(
+    username=payload['admin_email'],
+    defaults={
+        'email': payload['admin_email'],
+        'first_name': payload['admin_name'],
+        'is_staff': True,
+        'is_superuser': True,
+    },
+)
+admin_user.set_password(payload['admin_password'])
+admin_user.save()
+
+admin_role, _ = Role.objects.get_or_create(
+    name='admin',
+    defaults={'name_ar': 'مدير النظام'},
+)
+profile, _ = UserProfile.objects.get_or_create(
+    user=admin_user,
+    defaults={'role': admin_role},
+)
+profile.role = admin_role
+profile.save()
+
+print(f"SUPERADMIN_CREATED: {admin_user.username}")
+""".strip()
+
+
+def validate_slug(slug):
+    """Validates tenant slug against strict lowercase alphanumeric/underscore pattern."""
+    if not isinstance(slug, str) or not SLUG_REGEX.fullmatch(slug):
+        raise ValueError(
+            f"Invalid tenant slug '{slug}'. Must match ^[a-z][a-z0-9_]{{1,40}}$."
+        )
+    return slug
+
+
+def validate_domain(domain):
+    """Validates tenant domain/hostname against strict RFC hostname pattern."""
+    if (
+        not isinstance(domain, str)
+        or not domain
+        or len(domain) > 253
+        or not DOMAIN_REGEX.fullmatch(domain)
+    ):
+        raise ValueError(f"Invalid tenant domain '{domain}'.")
+    return domain
+
+
+def validate_plan_code(plan_code):
+    """Validates subscription plan code against explicit allowlist."""
+    if not isinstance(plan_code, str) or plan_code not in ALLOWED_PLAN_CODES:
+        raise ValueError(
+            f"Invalid plan_code '{plan_code}'. Must be one of: {sorted(ALLOWED_PLAN_CODES)}."
+        )
+    return plan_code
+
+
+def validate_email(email):
+    """Validates email address and prevents CLI option injection."""
+    if (
+        not isinstance(email, str)
+        or len(email) > 254
+        or email.startswith("-")
+        or not _SAFE_EMAIL_RE.fullmatch(email)
+    ):
+        raise ValueError(f"Invalid email address '{email}'.")
+    return email
+
+
+def validate_db_connection_params(db_host, db_port, db_user):
+    """Validates database connection arguments to prevent argument injection."""
+    if (
+        not isinstance(db_host, str)
+        or not db_host
+        or db_host.startswith("-")
+        or not _SAFE_HOST_RE.fullmatch(db_host)
+    ):
+        raise ValueError(f"Invalid database host '{db_host}'.")
+    try:
+        port_int = int(db_port)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"Invalid database port '{db_port}'.") from exc
+    if not (1 <= port_int <= 65535):
+        raise ValueError(f"Database port out of range: {port_int}.")
+    if (
+        not isinstance(db_user, str)
+        or not db_user
+        or db_user.startswith("-")
+        or not _SAFE_DB_USER_RE.fullmatch(db_user)
+    ):
+        raise ValueError(f"Invalid database user '{db_user}'.")
+    return db_host, port_int, db_user
 
 
 def generate_secure_password(length=14):
@@ -22,12 +154,22 @@ def generate_secure_password(length=14):
     return ''.join(secrets.choice(alphabet) for _ in range(length))
 
 
-def execute_cmd(cmd, env=None, check=True):
-    print(f"--> Running: {cmd}")
-    res = subprocess.run(cmd, shell=True, env=env or os.environ.copy(), capture_output=True, text=True)
+def execute_cmd(cmd_list, env=None, check=True):
+    """Executes an argv command list safely with shell=False."""
+    if not isinstance(cmd_list, (list, tuple)) or not cmd_list:
+        raise ValueError("execute_cmd requires a non-empty list of command arguments.")
+    cmd_args = [str(arg) for arg in cmd_list]
+    print(f"--> Running: {cmd_args[0]} ({len(cmd_args) - 1} args)")
+    res = subprocess.run(
+        cmd_args,
+        shell=False,
+        env=env or os.environ.copy(),
+        capture_output=True,
+        text=True,
+    )
     if check and res.returncode != 0:
         print(f"Error output:\n{res.stderr}")
-        raise RuntimeError(f"Command failed with code {res.returncode}: {cmd}")
+        raise RuntimeError(f"Command failed with code {res.returncode}: {cmd_args[0]}")
     return res.stdout.strip()
 
 
@@ -35,46 +177,78 @@ def provision_tenant(slug, name_ar, domain, plan_code='pro', admin_email=None, a
                      admin_name="مدير النظام", db_host='localhost', db_port=5432,
                      db_user='postgres', db_password='', issue_ssl=False):
     """
-    Provisions a new isolated tenant instance.
+    Provisions a new isolated tenant instance with strict input validation
+    and zero shell/SQL/code injection vectors.
     """
-    slug = slug.strip().lower().replace('-', '_').replace(' ', '_')
+    slug = validate_slug(slug)
+    domain = validate_domain(domain)
+    plan_code = validate_plan_code(plan_code)
+    db_host, db_port, db_user = validate_db_connection_params(db_host, db_port, db_user)
+
     db_name = f"aqar_{slug}"
-    admin_email = admin_email or f"admin@{slug}.aqarcrm.com"
+    admin_email = validate_email(admin_email or f"admin@{slug}.aqarcrm.com")
     admin_password = admin_password or generate_secure_password()
-    
-    print(f"\n========================================================")
+
+    print("\n========================================================")
     print(f"🚀 [AQAR CRM SaaS] Provisioning Tenant: '{name_ar}' ({slug})")
     print(f"🌐 Domain: {domain}")
     print(f"🗄️ Database: {db_name}")
     print(f"💎 Plan: {plan_code.upper()}")
-    print(f"========================================================\n")
+    print("========================================================\n")
 
-    # Step 1: Create Isolated PostgreSQL Database
+    # Step 1: Create Isolated PostgreSQL Database (Parameterized & Identifier-Escaped)
     print(f"1. Creating isolated PostgreSQL database '{db_name}'...")
     try:
         import psycopg2
+        from psycopg2 import sql
         from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
+
         conn = psycopg2.connect(
             dbname="postgres",
             user=db_user,
             password=db_password,
             host=db_host,
-            port=db_port
+            port=db_port,
         )
         conn.set_isolation_level(ISOLATION_LEVEL_AUTOCOMMIT)
-        with conn.cursor() as cursor:
-            cursor.execute(f"SELECT 1 FROM pg_catalog.pg_database WHERE datname = '{db_name}'")
-            exists = cursor.fetchone()
-            if not exists:
-                cursor.execute(f'CREATE DATABASE "{db_name}" ENCODING "UTF8"')
-                print(f"   [OK] Database '{db_name}' created successfully.")
-            else:
-                print(f"   [INFO] Database '{db_name}' already exists. Re-using.")
-        conn.close()
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    "SELECT 1 FROM pg_catalog.pg_database WHERE datname = %s",
+                    (db_name,),
+                )
+                exists = cursor.fetchone()
+                if not exists:
+                    cursor.execute(
+                        sql.SQL("CREATE DATABASE {} ENCODING 'UTF8'").format(
+                            sql.Identifier(db_name)
+                        )
+                    )
+                    print(f"   [OK] Database '{db_name}' created successfully.")
+                else:
+                    print(f"   [INFO] Database '{db_name}' already exists. Re-using.")
+        finally:
+            conn.close()
+    except ImportError:
+        print("   [WARN] psycopg2 not installed; falling back to psql CLI.")
+        psql_env = os.environ.copy()
+        if db_password:
+            psql_env["PGPASSWORD"] = str(db_password)
+        execute_cmd(
+            [
+                "psql",
+                "-h", db_host,
+                "-p", str(db_port),
+                "-U", db_user,
+                "-d", "postgres",
+                "-c", f'CREATE DATABASE "{db_name}" ENCODING \'UTF8\';',
+            ],
+            env=psql_env,
+            check=False,
+        )
     except Exception as e:
         print(f"   [ERROR] Failed to connect/create database: {e}")
-        # Fallback to shell psql if psycopg2 isn't available
-        execute_cmd(f'psql -h {db_host} -U {db_user} -c "CREATE DATABASE \\"{db_name}\\";"', check=False)
+        raise
 
     # Step 2: Apply Migrations on the new database
     print(f"\n2. Applying migrations to '{db_name}'...")
@@ -84,68 +258,44 @@ def provision_tenant(slug, name_ar, domain, plan_code='pro', admin_email=None, a
     tenant_env['DB_HOST'] = db_host
     tenant_env['DB_PORT'] = str(db_port)
     tenant_env['DB_USER'] = db_user
-    tenant_env['DB_PASSWORD'] = db_password
+    tenant_env['DB_PASSWORD'] = str(db_password)
 
-    # Run manage.py migrate
     python_exec = sys.executable
-    execute_cmd(f'"{python_exec}" manage.py migrate --noinput', env=tenant_env)
+    manage_py = str(PROJECT_ROOT / "manage.py")
+    execute_cmd([python_exec, manage_py, "migrate", "--noinput"], env=tenant_env)
     print("   [OK] Migrations applied.")
 
     # Step 3: Seed Default SaaS Subscription Plans
-    print(f"\n3. Seeding default subscription plans...")
-    execute_cmd(f'"{python_exec}" manage.py seed_default_plans', env=tenant_env)
+    print("\n3. Seeding default subscription plans...")
+    execute_cmd([python_exec, manage_py, "seed_default_plans"], env=tenant_env)
 
-    # Step 4: Configure Company Settings & Create Super Admin
-    print(f"\n4. Initializing company settings and super admin account...")
-    init_script = f"""
-import os, django
-os.environ['DJANGO_SETTINGS_MODULE'] = 'config.settings.production'
-django.setup()
-
-from django.contrib.auth.models import User
-from apps.accounts.models import UserProfile
-from apps.settings_app.models import SystemSettings, SubscriptionPlan
-
-# 1. Update System Settings
-settings = SystemSettings.get_settings()
-settings.company_name = "{name_ar}"
-plan = SubscriptionPlan.objects.filter(code="{plan_code}").first() or SubscriptionPlan.objects.filter(code="pro").first()
-if plan:
-    settings.subscription_plan = plan
-    settings.ai_monthly_token_quota = plan.ai_monthly_token_quota
-settings.subscription_status = "active"
-settings.save()
-
-# 2. Create Super Admin User
-admin_user, created = User.objects.get_or_create(username="{admin_email}", defaults={{
-    "email": "{admin_email}",
-    "first_name": "{admin_name}",
-    "is_staff": True,
-    "is_superuser": True
-}})
-admin_user.set_password("{admin_password}")
-admin_user.save()
-
-profile, _ = UserProfile.objects.get_or_create(user=admin_user, defaults={{"role": "admin"}})
-profile.role = "admin"
-profile.save()
-
-print(f"SUPERADMIN_CREATED: {{admin_user.username}}")
-"""
-    execute_cmd(f'"{python_exec}" -c "{init_script.strip()}"', env=tenant_env)
+    # Step 4: Configure Company Settings & Create Super Admin (Data passed via JSON env var)
+    print("\n4. Initializing company settings and super admin account...")
+    init_env = tenant_env.copy()
+    init_env['AQAR_INIT_PAYLOAD'] = json.dumps({
+        'name_ar': str(name_ar),
+        'plan_code': plan_code,
+        'admin_email': admin_email,
+        'admin_name': str(admin_name),
+        'admin_password': str(admin_password),
+    })
+    execute_cmd([python_exec, "-c", INIT_TENANT_SCRIPT], env=init_env)
     print("   [OK] Company settings initialized and admin user created.")
 
     # Step 5: Generate Nginx Virtual Host Configuration
     print(f"\n5. Generating Nginx configuration for '{domain}'...")
     nginx_template_path = PROJECT_ROOT / "nginx" / "templates" / "tenant.conf.template"
-    nginx_output_path = PROJECT_ROOT / "nginx" / "conf.d" / f"{slug}.conf"
-    
+    nginx_conf_dir = (PROJECT_ROOT / "nginx" / "conf.d").resolve()
+    nginx_output_path = (nginx_conf_dir / f"{slug}.conf").resolve()
+    if not nginx_output_path.is_relative_to(nginx_conf_dir):
+        raise ValueError(f"Unsafe Nginx output path for slug '{slug}'.")
+
     if nginx_template_path.exists():
         template_content = nginx_template_path.read_text(encoding="utf-8")
         conf_content = template_content.replace("{{ TENANT_SLUG }}", slug)
         conf_content = conf_content.replace("{{ TENANT_DOMAIN }}", domain)
         conf_content = conf_content.replace("{{ UPSTREAM_SERVER }}", "django_app")
-        
+
         nginx_output_path.parent.mkdir(parents=True, exist_ok=True)
         nginx_output_path.write_text(conf_content, encoding="utf-8")
         print(f"   [OK] Nginx config written to: {nginx_output_path}")
@@ -155,17 +305,26 @@ print(f"SUPERADMIN_CREATED: {{admin_user.username}}")
     # Step 6: Issue SSL Certificate via Certbot (if requested)
     if issue_ssl:
         print(f"\n6. Issuing SSL Certificate for '{domain}' via Certbot...")
-        ssl_cmd = f"certbot --nginx -d {domain} --non-interactive --agree-tos --email {admin_email}"
+        ssl_cmd = [
+            "certbot",
+            "--nginx",
+            "-d",
+            domain,
+            "--non-interactive",
+            "--agree-tos",
+            "--email",
+            admin_email,
+        ]
         execute_cmd(ssl_cmd, check=False)
 
-    print(f"\n========================================================")
+    print("\n========================================================")
     print(f"✅ [SUCCESS] Tenant '{name_ar}' is READY!")
     print(f"🌐 Access URL: http://{domain} (or https://{domain})")
     print(f"👤 Admin Email: {admin_email}")
-    print(f"🔑 Admin Password: {admin_password}")
+    print("🔑 Admin Password: ***REDACTED***")
     print(f"🗄️ Database Name: {db_name}")
     print(f"💎 Subscription Plan: {plan_code.upper()}")
-    print(f"========================================================\n")
+    print("========================================================\n")
 
     return {
         "slug": slug,
@@ -175,7 +334,7 @@ print(f"SUPERADMIN_CREATED: {{admin_user.username}}")
         "plan_code": plan_code,
         "admin_email": admin_email,
         "admin_password": admin_password,
-        "status": "ready"
+        "status": "ready",
     }
 
 
@@ -207,7 +366,7 @@ def main():
             db_port=args.db_port,
             db_user=args.db_user,
             db_password=args.db_password,
-            issue_ssl=args.ssl
+            issue_ssl=args.ssl,
         )
     except Exception as e:
         print(f"\n❌ [ERROR] Tenant provisioning failed: {e}")

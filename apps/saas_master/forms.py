@@ -1,9 +1,27 @@
 """
 AQAR CRM - SaaS Master Forms
 """
+import re
 from django import forms
 from .models import Tenant
 from apps.settings_app.models import SubscriptionPlan
+
+SLUG_REGEX = re.compile(r"\A[a-z][a-z0-9_]{1,40}\Z")
+DOMAIN_REGEX = re.compile(
+    r"\A[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\Z"
+)
+ALLOWED_PLAN_CODES = frozenset({"starter", "pro", "enterprise", "custom"})
+
+
+def _validate_domain_field(value, field_label="الدومين"):
+    cleaned = (value or '').strip()
+    if not cleaned:
+        return cleaned
+    if len(cleaned) > 253 or not DOMAIN_REGEX.fullmatch(cleaned):
+        raise forms.ValidationError(
+            f"قيمة {field_label} غير صالحة. يجب أن تكون نطاقاً صحيحاً مثل company.example.com."
+        )
+    return cleaned
 
 
 class TenantCreationForm(forms.ModelForm):
@@ -48,6 +66,30 @@ class TenantCreationForm(forms.ModelForm):
             'notes': forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
         }
 
+    def clean_slug(self):
+        slug = (self.cleaned_data.get('slug') or '').strip()
+        if not SLUG_REGEX.fullmatch(slug):
+            raise forms.ValidationError(
+                "كود الشركة (Slug) يجب أن يبدأ بحرف إنجليزي صغير ويحتوي فقط على أحرف إنجليزية صغيرة وأرقام وشرطة سفلية (2-41 حرفاً)."
+            )
+        return slug
+
+    def clean_primary_domain(self):
+        domain = _validate_domain_field(self.cleaned_data.get('primary_domain'), "الدومين الرئيسي")
+        if not domain:
+            raise forms.ValidationError("الدومين الرئيسي مطلوب.")
+        return domain
+
+    def clean_custom_domain(self):
+        domain = _validate_domain_field(self.cleaned_data.get('custom_domain'), "الدومين المخصص")
+        return domain or None
+
+    def clean_plan_code(self):
+        plan_code = (self.cleaned_data.get('plan_code') or '').strip()
+        if plan_code not in ALLOWED_PLAN_CODES:
+            raise forms.ValidationError("كود الباقة غير صالح.")
+        return plan_code
+
 
 class TenantUpdateForm(forms.ModelForm):
     """Form to update existing tenant details, plan, and quota."""
@@ -87,3 +129,19 @@ class TenantUpdateForm(forms.ModelForm):
             'end_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
             'notes': forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
         }
+
+    def clean_primary_domain(self):
+        domain = _validate_domain_field(self.cleaned_data.get('primary_domain'), "الدومين الرئيسي")
+        if not domain:
+            raise forms.ValidationError("الدومين الرئيسي مطلوب.")
+        return domain
+
+    def clean_custom_domain(self):
+        domain = _validate_domain_field(self.cleaned_data.get('custom_domain'), "الدومين المخصص")
+        return domain or None
+
+    def clean_plan_code(self):
+        plan_code = (self.cleaned_data.get('plan_code') or '').strip()
+        if plan_code not in ALLOWED_PLAN_CODES:
+            raise forms.ValidationError("كود الباقة غير صالح.")
+        return plan_code

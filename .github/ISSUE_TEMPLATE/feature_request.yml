@@ -1,0 +1,58 @@
+name: Feature Request
+description: Propose a new capability, integration, or enhancement for AQAR CRM
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea that would make **AQAR CRM** more useful for real estate developers, brokers, or buyers? Check [docs/ROADMAP.md](../../blob/main/docs/ROADMAP.md) first to see if it is already planned!
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement / Business Need
+      description: What real estate workflow or developer problem does this feature solve?
+      placeholder: "As a sales manager / broker / buyer / SaaS operator, I need..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe the behavior, UI flow, API endpoints, or architectural approach you envision.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Target Area
+      options:
+        - Sales CRM (Leads, Pipeline, Activities)
+        - Inventory & Projects (Unit Matrix, Resale)
+        - Finance & Legal (Contracts, Installments, Cheques, Commissions)
+        - Client Portal & Post-Sales
+        - Broker Partner Portal
+        - AI Executive Analyst
+        - Omnichannel (VoIP, WhatsApp, SMS, Meta Leads)
+        - Multi-Tenant SaaS & Cloudflare R2 Storage
+        - REST API & Mobile Integrations
+        - DevOps, Security & Performance
+        - Localization (Arabic / English i18n)
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Any workarounds or alternative approaches you considered.
+
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution Willingness
+      options:
+        - label: I would like to submit a Pull Request for this feature

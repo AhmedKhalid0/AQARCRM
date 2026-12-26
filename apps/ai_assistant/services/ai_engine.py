@@ -83,14 +83,17 @@ def call_gemini_api_with_retry(
     last_error = "No models attempted"
 
     for model in models:
-        target_url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+        target_url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         
         for attempt in range(max_retries + 1):
             try:
                 resp = requests.post(
                     target_url,
                     json=payload,
-                    headers={"Content-Type": "application/json"},
+                    headers={
+                        "Content-Type": "application/json",
+                        "x-goog-api-key": api_key,
+                    },
                     timeout=timeout
                 )
 
@@ -171,6 +174,8 @@ class AIAssistantEngine:
         """
         start_time = time.time()
         user_question_clean = user_question.strip()
+        cache_user_id = getattr(user, 'id', None) if user else None
+        cache_user_scope = self._get_user_cache_scope(user)
 
         # ── 0. Action Intent Check (Activity Staging / Lead Capture / Lead Updates / Stage Transitions) ──
         try:
@@ -193,8 +198,12 @@ class AIAssistantEngine:
         except Exception as act_err:
             logger.warning(f"Failed to check action intent: {act_err}")
 
-        # ── 1. Smart Cache Check (Sub-20ms) ──
-        cached_result = get_cached_ai_response(user_question_clean)
+        # ── 1. Smart Cache Check (Sub-20ms, isolated by tenant DB, user, and role scope) ──
+        cached_result = get_cached_ai_response(
+            user_question_clean,
+            user_id=cache_user_id,
+            user_scope=cache_user_scope,
+        )
         if cached_result:
             return cached_result
 
@@ -230,7 +239,13 @@ class AIAssistantEngine:
                         "is_error": False,
                         "from_cache": False,
                     }
-                    set_cached_ai_response(user_question_clean, resp, ttl_seconds=180)
+                    set_cached_ai_response(
+                        user_question_clean,
+                        resp,
+                        ttl_seconds=180,
+                        user_id=cache_user_id,
+                        user_scope=cache_user_scope,
+                    )
                     return resp
                 except Exception:
                     pass
@@ -281,7 +296,13 @@ class AIAssistantEngine:
                 "is_error": False,
                 "from_cache": False,
             }
-            set_cached_ai_response(user_question_clean, resp, ttl_seconds=180)
+            set_cached_ai_response(
+                user_question_clean,
+                resp,
+                ttl_seconds=180,
+                user_id=cache_user_id,
+                user_scope=cache_user_scope,
+            )
             return resp
 
         # 2 & 3. Steps 2 & 3: Security Validation & DB Execution with Auto-Correction Retry Loop (Up to 2 Retries)
@@ -387,9 +408,34 @@ class AIAssistantEngine:
             "from_cache": False,
         }
 
-        # Cache the response for 3 minutes
-        set_cached_ai_response(user_question_clean, final_response, ttl_seconds=180)
+        # Cache the response for 3 minutes (isolated per tenant DB, user, and scope)
+        set_cached_ai_response(
+            user_question_clean,
+            final_response,
+            ttl_seconds=180,
+            user_id=cache_user_id,
+            user_scope=cache_user_scope,
+        )
         return final_response
+
+    @staticmethod
+    def _get_user_cache_scope(user: Optional[Any]) -> str:
+        """Derives a deterministic role/authorization scope string for cache isolation."""
+        if not user:
+            return "anon"
+        if getattr(user, "is_superuser", False):
+            return "superuser"
+        if getattr(user, "is_staff", False):
+            return "staff"
+        role = getattr(user, "role", None)
+        if not role:
+            try:
+                profile = getattr(user, "profile", None)
+                role_obj = getattr(profile, "role", None) if profile else None
+                role = getattr(role_obj, "name", None) if role_obj else None
+            except Exception:
+                role = None
+        return str(role or "user").strip().lower()
 
     def _generate_sql_and_intent(self, question: str, history: Optional[list] = None) -> Dict[str, Any]:
         """Calls Gemini API with English prompt, shortened JSON keys, and conversation context."""

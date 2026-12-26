@@ -7,6 +7,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone
 from django.db.models import Count, Q
+from apps.accounts.permissions import internal_crm_required
 from apps.client_portal.models import (
     ConstructionMilestone, HandoverSession, SnagItem, PostSaleTicket, TicketComment
 )
@@ -23,6 +24,7 @@ from apps.payments.models import Invoice
 # ═════════════════════════════════════════════════════════════════════════════
 
 @login_required
+@internal_crm_required(roles=['admin', 'sales_manager', 'customer_service'])
 def crm_milestones_list_view(request):
     """قائمة التحديثات والمراحل الإنشائية للمشاريع"""
     project_id = request.GET.get('project_id')
@@ -43,6 +45,7 @@ def crm_milestones_list_view(request):
 
 
 @login_required
+@internal_crm_required(roles=['admin', 'sales_manager', 'customer_service'])
 def crm_milestone_create_view(request):
     """إضافة تحديث إنشائي جديد"""
     if request.method == 'POST':
@@ -62,6 +65,7 @@ def crm_milestone_create_view(request):
 
 
 @login_required
+@internal_crm_required(roles=['admin', 'sales_manager', 'customer_service'])
 def crm_milestone_edit_view(request, milestone_id):
     """تعديل تحديث إنشائي"""
     milestone = get_object_or_404(ConstructionMilestone, id=milestone_id)
@@ -86,6 +90,7 @@ def crm_milestone_edit_view(request, milestone_id):
 # ═════════════════════════════════════════════════════════════════════════════
 
 @login_required
+@internal_crm_required(roles=['admin', 'sales_manager', 'customer_service'])
 def crm_handovers_list_view(request):
     """قائمة جلسات استلام ومعاينة الوحدات"""
     status_filter = request.GET.get('status')
@@ -118,6 +123,7 @@ def crm_handovers_list_view(request):
 
 
 @login_required
+@internal_crm_required(roles=['admin', 'sales_manager', 'customer_service'])
 def crm_handover_detail_view(request, session_id):
     """تفاصيل جلسة الاستلام وقائمة الملاحظات الفنية"""
     session = get_object_or_404(
@@ -146,6 +152,7 @@ def crm_handover_detail_view(request, session_id):
 
 
 @login_required
+@internal_crm_required(roles=['admin', 'sales_manager', 'customer_service'])
 def crm_snag_resolve_view(request, snag_id):
     """اعتماد وإصلاح ملاحظة فنية (Snag Item)"""
     snag = get_object_or_404(SnagItem, id=snag_id)
@@ -172,6 +179,7 @@ def crm_snag_resolve_view(request, snag_id):
 # ═════════════════════════════════════════════════════════════════════════════
 
 @login_required
+@internal_crm_required(roles=['admin', 'sales_manager', 'customer_service'])
 def crm_tickets_list_view(request):
     """صندوق تذاكر وطلبات ما بعد البيع"""
     status_filter = request.GET.get('status')
@@ -210,6 +218,7 @@ def crm_tickets_list_view(request):
 
 
 @login_required
+@internal_crm_required(roles=['admin', 'sales_manager', 'customer_service'])
 def crm_ticket_detail_view(request, ticket_id):
     """تفاصيل تذكرة ما بعد البيع والرد عليها وإسنادها"""
     ticket = get_object_or_404(

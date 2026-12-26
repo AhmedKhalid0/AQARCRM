@@ -247,3 +247,117 @@ class TestWhatsAppIntegration:
         assert msg.sent_by == sales_user
         assert msg.status == 'sent'
         assert msg.message_id == 'wamid.OUTBOUND_MOCK_123'
+
+    def test_webhook_rejects_empty_verify_token_and_removed_hardcoded_fallback(self, client, monkeypatch):
+        monkeypatch.delenv('WHATSAPP_WEBHOOK_VERIFY_TOKEN', raising=False)
+        config = WhatsAppConfig.get_solo()
+        config.verify_token = ''
+        config.save()
+
+        url = reverse('whatsapp_webhook')
+        # Hardcoded legacy fallback must no longer work
+        resp_legacy = client.get(url, {
+            'hub.mode': 'subscribe',
+            'hub.verify_token': 'aqar_crm_meta_webhook_secret_2026',
+            'hub.challenge': 'CHALLENGE_REJECT'
+        })
+        assert resp_legacy.status_code == 403
+
+        # Empty token must also be rejected
+        resp_empty = client.get(url, {
+            'hub.mode': 'subscribe',
+            'hub.verify_token': '',
+            'hub.challenge': 'CHALLENGE_REJECT'
+        })
+        assert resp_empty.status_code == 403
+
+        # Env var fallback works when explicitly configured
+        monkeypatch.setenv('WHATSAPP_WEBHOOK_VERIFY_TOKEN', 'env_verified_token_2026')
+        resp_env = client.get(url, {
+            'hub.mode': 'subscribe',
+            'hub.verify_token': 'env_verified_token_2026',
+            'hub.challenge': 'CHALLENGE_ENV_OK'
+        })
+        assert resp_env.status_code == 200
+        assert resp_env.content.decode('utf-8') == 'CHALLENGE_ENV_OK'
+
+    def test_webhook_post_enforces_hmac_sha256_signature_when_app_secret_set(self, client):
+        import hashlib
+        import hmac
+
+        config = WhatsAppConfig.get_solo()
+        config.app_secret = 'wa_meta_app_secret_xyz'
+        config.save()
+
+        payload_bytes = json.dumps({
+            "object": "whatsapp_business_account",
+            "entry": [{
+                "id": "123456",
+                "changes": [{
+                    "value": {
+                        "messaging_product": "whatsapp",
+                        "contacts": [{"profile": {"name": "عميل موقّع"}, "wa_id": "201088776655"}],
+                        "messages": [{
+                            "from": "201088776655",
+                            "id": "wamid.SIGNED_WA_001",
+                            "timestamp": "1771171400",
+                            "type": "text",
+                            "text": {"body": "رسالة موثقة"}
+                        }]
+                    },
+                    "field": "messages"
+                }]
+            }]
+        }).encode('utf-8')
+
+        url = reverse('whatsapp_webhook')
+
+        # 1. Missing signature -> 403
+        assert client.post(url, data=payload_bytes, content_type='application/json').status_code == 403
+
+        # 2. Wrong signature -> 403
+        assert client.post(
+            url,
+            data=payload_bytes,
+            content_type='application/json',
+            HTTP_X_HUB_SIGNATURE_256='sha256=0000invalid'
+        ).status_code == 403
+
+        # 3. Valid signature -> 200
+        valid_sig = 'sha256=' + hmac.new(
+            config.app_secret.encode('utf-8'),
+            payload_bytes,
+            hashlib.sha256
+        ).hexdigest()
+        resp_ok = client.post(
+            url,
+            data=payload_bytes,
+            content_type='application/json',
+            HTTP_X_HUB_SIGNATURE_256=valid_sig
+        )
+        assert resp_ok.status_code == 200
+        assert WhatsAppMessage.objects.filter(message_id='wamid.SIGNED_WA_001').exists()
+
+    def test_send_whatsapp_api_rejects_external_broker_user(self, client):
+        from apps.brokers.models import BrokerCompany, BrokerEmployee
+
+        broker_user = UserFactory(username='wa_ext_broker')
+        company = BrokerCompany.objects.create(
+            name='WA Broker Co',
+            contact_person='Manager',
+            phone='01022001100'
+        )
+        BrokerEmployee.objects.create(
+            broker=company,
+            user=broker_user,
+            full_name='WA Broker Agent',
+            phone='01022001101'
+        )
+
+        client.force_login(broker_user)
+        resp = client.post(
+            reverse('whatsapp_send_api'),
+            data=json.dumps({'phone': '01012345678', 'message': 'Unauthorized'}),
+            content_type='application/json'
+        )
+        assert resp.status_code == 403

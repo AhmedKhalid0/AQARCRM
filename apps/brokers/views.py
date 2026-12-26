@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 from django.http import JsonResponse, HttpResponseForbidden
 
-from apps.accounts.permissions import has_role
+from apps.accounts.permissions import has_role, internal_crm_required
 from apps.projects.models import Unit, Project, UnitType, UnitStatus
 from apps.leads.models import Lead, LeadSource
 from apps.pipeline.models import Stage
@@ -69,6 +69,7 @@ def broker_admin_required(view_func):
 # ─── 1. CRM INTERNAL VIEWS (Admin & Sales Managers) ──────────────────────────
 
 @login_required
+@internal_crm_required
 @require_module('commissions')
 def broker_list_view(request):
     """قائمة شركات البروكرز والمسوقين مع إحصائيات الأداء في لوحة CRM"""
@@ -123,6 +124,7 @@ def broker_list_view(request):
 
 
 @login_required
+@internal_crm_required
 @require_module('commissions')
 def broker_detail_view(request, pk):
     """ملف شركة البروكر الشامل (الموظفون، المشاريع المسموحة، العملاء، العقود، والعمولات)"""
@@ -154,6 +156,7 @@ def broker_detail_view(request, pk):
 
 
 @login_required
+@internal_crm_required
 @require_module('commissions')
 def broker_create_view(request):
     """إضافة شركة بروكر جديدة"""
@@ -177,6 +180,7 @@ def broker_create_view(request):
 
 
 @login_required
+@internal_crm_required
 @require_module('commissions')
 def broker_edit_view(request, pk):
     """تعديل بيانات شركة بروكر"""
@@ -198,6 +202,7 @@ def broker_edit_view(request, pk):
 
 
 @login_required
+@internal_crm_required
 @require_module('commissions')
 @require_POST
 def broker_delete_view(request, pk):
@@ -216,6 +221,7 @@ def broker_delete_view(request, pk):
 # ─── CRM Broker Employee Management ──────────────────────────────────────────
 
 @login_required
+@internal_crm_required
 @require_module('commissions')
 @require_POST
 def broker_employee_create_view(request, broker_pk):
@@ -235,6 +241,7 @@ def broker_employee_create_view(request, broker_pk):
 
 
 @login_required
+@internal_crm_required
 @require_module('commissions')
 def broker_employee_edit_view(request, pk):
     """تعديل موظف بروكر من الـ CRM"""
@@ -261,6 +268,7 @@ def broker_employee_edit_view(request, pk):
 # ─── CRM Split Commissions Management ────────────────────────────────────────
 
 @login_required
+@internal_crm_required
 @require_module('commissions')
 def broker_commission_list_view(request):
     """سجل عمولات شركات البروكرز وموظفيها مع تقسيم العمولات المستقل"""
@@ -323,6 +331,7 @@ def broker_commission_list_view(request):
 
 
 @login_required
+@internal_crm_required
 @require_module('commissions')
 @require_POST
 def approve_broker_commission_view(request, pk):
@@ -344,6 +353,7 @@ def approve_broker_commission_view(request, pk):
 
 
 @login_required
+@internal_crm_required
 @require_module('commissions')
 @require_POST
 def pay_broker_commission_view(request, pk):
@@ -373,6 +383,7 @@ def pay_broker_commission_view(request, pk):
 # ─── CRM Unit Holds Management ───────────────────────────────────────────────
 
 @login_required
+@internal_crm_required(roles=['admin', 'sales_manager', 'sales_agent'])
 @require_module('commissions')
 def broker_unit_holds_list_view(request):
     """شاشة إدارة ومتابعة حجوزات وتجميد الوحدات للبروكرز في الـ CRM"""
@@ -396,6 +407,7 @@ def broker_unit_holds_list_view(request):
 
 
 @login_required
+@internal_crm_required(roles=['admin', 'sales_manager'])
 @require_module('commissions')
 @require_POST
 def broker_unit_hold_action_view(request, pk):
@@ -640,6 +652,12 @@ def broker_portal_inventory_view(request):
 def broker_portal_unit_hold_view(request, pk):
     """تجميد وحجز وحدة مؤقتاً لعميل مع بدء العداد التنازلي والقفل الفوري"""
     unit = get_object_or_404(Unit, pk=pk, is_active=True)
+
+    # Enforce allowed_projects scope before processing hold
+    permitted_projects = request.broker.allowed_projects.filter(is_active=True)
+    if permitted_projects.exists() and not permitted_projects.filter(pk=unit.project_id).exists():
+        return HttpResponseForbidden('عذراً، هذا المشروع غير مصرح لشركتكم بتسويقه أو حجز وحداته.')
+
     form = BrokerUnitHoldForm(request.POST)
 
     if form.is_valid():
@@ -761,7 +779,11 @@ def broker_portal_lead_create_view(request):
 
         pref_project = None
         if project_id:
-            pref_project = Project.objects.filter(pk=project_id).first()
+            permitted_projects = request.broker.allowed_projects.filter(is_active=True)
+            if permitted_projects.exists():
+                pref_project = permitted_projects.filter(pk=project_id).first()
+            else:
+                pref_project = Project.objects.filter(pk=project_id, is_active=True).first()
 
         lead = Lead.objects.create(
             full_name=full_name,
@@ -902,7 +924,11 @@ def broker_submit_lead_view(request, token):
 
         selected_unit = None
         if unit_id:
-            selected_unit = Unit.objects.filter(pk=unit_id).first()
+            permitted_projects = broker.allowed_projects.filter(is_active=True)
+            unit_qs = Unit.objects.filter(pk=unit_id, is_active=True)
+            if permitted_projects.exists():
+                unit_qs = unit_qs.filter(project__in=permitted_projects)
+            selected_unit = unit_qs.first()
 
         lead_notes = f"عميل محال عبر شركة البروكر: {broker.name} ({broker.contact_person} - {broker.phone})"
         if notes:

@@ -2,9 +2,9 @@ from functools import wraps
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
 from django.db.models import Sum, Count
 from django.http import JsonResponse
-from apps.accounts.permissions import has_role
 from .models import Tenant, TenantBackup
 from .forms import TenantCreationForm, TenantUpdateForm
 from .services.provisioner_service import TenantProvisionerService
@@ -12,12 +12,15 @@ from apps.settings_app.models import SubscriptionPlan
 
 
 def _admin_required(view_func):
-    """Requires user to be authenticated superuser or have 'admin' role."""
+    """
+    Requires user to be an authenticated platform superuser.
+    Explicitly blocks external broker accounts and regular tenant admins.
+    """
     @wraps(view_func)
     def _wrapped_view(request, *args, **kwargs):
         if not request.user.is_authenticated:
             return redirect('login')
-        if not (request.user.is_superuser or has_role(request.user, 'admin')):
+        if hasattr(request.user, 'broker_employee_profile') or not request.user.is_superuser:
             return redirect('dashboard')
         return view_func(request, *args, **kwargs)
     return _wrapped_view
@@ -128,8 +131,9 @@ def saas_tenant_edit_view(request, tenant_id):
 
 @login_required
 @_admin_required
+@require_POST
 def saas_tenant_toggle_status_view(request, tenant_id):
-    """Toggles a tenant status between active and suspended."""
+    """Toggles a tenant status between active and suspended (POST-only)."""
     tenant = get_object_or_404(Tenant, pk=tenant_id)
     new_status = 'suspended' if tenant.status == 'active' else 'active'
     
@@ -145,8 +149,9 @@ def saas_tenant_toggle_status_view(request, tenant_id):
 
 @login_required
 @_admin_required
+@require_POST
 def saas_tenant_backup_view(request, tenant_id):
-    """Triggers an instant database backup for the specified tenant."""
+    """Triggers an instant database backup for the specified tenant (POST-only)."""
     tenant = get_object_or_404(Tenant, pk=tenant_id)
     try:
         backup = TenantProvisionerService.create_tenant_backup(tenant, backup_type='manual')

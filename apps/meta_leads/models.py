@@ -7,7 +7,7 @@ class MetaLeadGenConfig(models.Model):
     page_id = models.CharField(max_length=100, blank=True, verbose_name='معرف صفحة فيسبوك (Page ID)')
     page_name = models.CharField(max_length=200, blank=True, verbose_name='اسم الصفحة')
     page_access_token = models.TextField(blank=True, verbose_name='رمز وصول الصفحة الدائم (Page Access Token)')
-    verify_token = models.CharField(max_length=255, default='aqar_crm_meta_leadgen_secret_2026',
+    verify_token = models.CharField(max_length=255, blank=True, default='',
                                     verbose_name='رمز التحقق للـ Webhook (Verify Token)')
     app_id = models.CharField(max_length=100, blank=True, verbose_name='معرف تطبيق فيسبوك (App ID)')
     app_secret = models.CharField(max_length=255, blank=True, verbose_name='المفتاح السري للتطبيق (App Secret)')

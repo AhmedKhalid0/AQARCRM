@@ -3,10 +3,10 @@ Reports API Views — Executive KPIs and Analytics Endpoints.
 """
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework import permissions
 from django.db.models import Sum, Count, Q
 from django.utils import timezone
 from datetime import timedelta
+from apps.accounts.permissions import IsInternalCRMUser, ModulePermission
 from apps.leads.models import Lead
 from apps.projects.models import Project, Unit
 from apps.payments.models import Invoice, Installment
@@ -19,7 +19,10 @@ from rest_framework import serializers
 
 class ExecutiveKPIsAPIView(APIView):
     """المؤشرات التنفيذية الرئيسية (Executive Summary Dashboard KPIs)"""
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsInternalCRMUser, ModulePermission]
+    module_id = 'reports'
+    module_action_map = {'GET': 'view'}
+    allowed_roles = ['admin', 'sales_manager', 'accountant']
 
     @extend_schema(
         summary="المؤشرات التنفيذية العامة للنظام (Executive KPIs)",
@@ -108,7 +111,10 @@ class ExecutiveKPIsAPIView(APIView):
 
 class CashFlowSummaryAPIView(APIView):
     """ملخص توقعات التدفقات النقدية والأقساط"""
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsInternalCRMUser, ModulePermission]
+    module_id = 'reports'
+    module_action_map = {'GET': 'financial_reports'}
+    allowed_roles = ['admin', 'sales_manager', 'accountant']
 
     @extend_schema(
         summary="توقعات التدفقات النقدية للـ 12 شهراً القادمة",

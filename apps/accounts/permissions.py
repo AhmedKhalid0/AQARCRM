@@ -4,6 +4,7 @@ Custom Permission Classes and Dynamic Module Registry for AQAR CRM
 from functools import wraps
 from django.shortcuts import redirect
 from django.contrib import messages
+from django.http import HttpResponseForbidden
 from rest_framework.permissions import BasePermission
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -416,12 +417,55 @@ ROLE_PRESETS = {
 # 3. HELPER FUNCTIONS & DECORATORS (دوال التحقق والحماية)
 # ═════════════════════════════════════════════════════════════════════════════
 
+def is_broker_user(user):
+    """Return True if the authenticated user belongs to an external broker partner."""
+    if not user or not getattr(user, 'is_authenticated', False):
+        return False
+    return hasattr(user, 'broker_employee_profile')
+
+
+def is_internal_crm_user(user):
+    """
+    Return True if user is an authenticated, active internal CRM user
+    and explicitly NOT an external broker portal user.
+    """
+    if not user or not getattr(user, 'is_authenticated', False) or not getattr(user, 'is_active', False):
+        return False
+    if is_broker_user(user):
+        return False
+    if getattr(user, 'is_superuser', False) or getattr(user, 'is_staff', False):
+        return True
+    profile = getattr(user, 'profile', None)
+    if profile is not None:
+        return bool(profile.is_active)
+    return False
+
+
+def is_finance_full_scope(user):
+    """Return True if internal user has company-wide visibility over financial records."""
+    if not is_internal_crm_user(user):
+        return False
+    if getattr(user, 'is_superuser', False):
+        return True
+    profile = getattr(user, 'profile', None)
+    if profile is None:
+        return bool(getattr(user, 'is_staff', False))
+    return bool(
+        profile.is_admin
+        or profile.is_manager
+        or profile.is_accountant
+        or profile.get_scope('finance') == 'all'
+    )
+
+
 def check_module_access(user, module_id, action='view'):
     """
     Check if a user has access to a specific module and action.
     """
-    if not user or not user.is_authenticated:
+    if not user or not user.is_authenticated or is_broker_user(user):
         return False
+    if getattr(user, 'is_superuser', False):
+        return True
     if not hasattr(user, 'profile') or not user.profile.is_active:
         return False
     return user.profile.has_perm(module_id, action)
@@ -431,7 +475,7 @@ def get_module_scope(user, module_id):
     """
     Returns 'all' or 'assigned_only' for the user on a specific module.
     """
-    if not user or not user.is_authenticated or not hasattr(user, 'profile'):
+    if not user or not user.is_authenticated or is_broker_user(user) or not hasattr(user, 'profile'):
         return 'assigned_only'
     return user.profile.get_scope(module_id)
 
@@ -446,20 +490,60 @@ def require_module_access(module_id, action='view', redirect_url='dashboard'):
         def _wrapped_view(request, *args, **kwargs):
             if not request.user.is_authenticated:
                 return redirect('login')
-            
+            if is_broker_user(request.user):
+                return HttpResponseForbidden('عذراً، غير مصرح لشركاء البروكر بالوصول إلى شاشات النظام الداخلية.')
+
             if not check_module_access(request.user, module_id, action):
                 mod_name = MODULES_DICT.get(module_id, {}).get('name_ar', module_id)
                 messages.error(request, f'عذراً، ليس لديك صلاحية الوصول إلى قسم "{mod_name}".')
                 return redirect(redirect_url)
-            
+
             return view_func(request, *args, **kwargs)
         return _wrapped_view
     return decorator
 
 
+def internal_crm_required(roles=None, redirect_broker=False):
+    """
+    Decorator protecting internal CRM views from external broker users and
+    unprivileged accounts.
+    Can be used as `@internal_crm_required` or `@internal_crm_required(roles=[...])`.
+    """
+    def decorator(view_func):
+        @wraps(view_func)
+        def _wrapped_view(request, *args, **kwargs):
+            if not request.user.is_authenticated:
+                return redirect('login')
+            if is_broker_user(request.user):
+                if redirect_broker:
+                    return redirect('broker_portal_dashboard')
+                return HttpResponseForbidden('عذراً، غير مصرح لشركاء البروكر بالوصول إلى شاشات النظام الداخلية.')
+            if not is_internal_crm_user(request.user):
+                return HttpResponseForbidden('عذراً، ليس لديك صلاحية الوصول إلى هذه الصفحة.')
+            if roles is not None:
+                profile = getattr(request.user, 'profile', None)
+                allowed = (
+                    getattr(request.user, 'is_superuser', False)
+                    or (getattr(request.user, 'is_staff', False) and profile is None)
+                    or has_role(request.user, roles)
+                )
+                if not allowed:
+                    return HttpResponseForbidden('عذراً، ليس لديك الصلاحية الكافية لتنفيذ هذا الإجراء.')
+            return view_func(request, *args, **kwargs)
+        return _wrapped_view
+
+    if callable(roles):
+        func = roles
+        roles = None
+        return decorator(func)
+    return decorator
+
+
 def has_role(user, *role_names):
     """Helper function to check user role in views (with backward compatibility)."""
-    if not hasattr(user, 'profile'):
+    if not user or not getattr(user, 'is_authenticated', False) or is_broker_user(user):
+        return False
+    if not hasattr(user, 'profile') or not user.profile.is_active:
         return False
     if user.profile.is_admin:
         return True
@@ -476,11 +560,124 @@ def has_role(user, *role_names):
 # 4. REST FRAMEWORK PERMISSIONS (صلاحيات الـ API)
 # ═════════════════════════════════════════════════════════════════════════════
 
+class IsInternalCRMUser(BasePermission):
+    """
+    Only authenticated internal CRM users (explicitly blocks external Broker
+    Portal users from accessing any internal CRM REST API).
+    """
+    message = 'عذراً، هذا المورد مخصص لمستخدمي النظام الداخليين فقط.'
+
+    def has_permission(self, request, view):
+        return is_internal_crm_user(request.user)
+
+
+class HasRolePermission(BasePermission):
+    """
+    DRF permission restricting access to internal CRM users matching one of the
+    allowed roles. Supports both class-level `view.allowed_roles` and instance
+    initialization `HasRolePermission(['admin', 'sales_manager'])`.
+    """
+    message = 'ليس لديك الصلاحية الوظيفية الكافية لتنفيذ هذا الإجراء.'
+
+    def __init__(self, roles=None):
+        self.roles = roles
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not is_internal_crm_user(user):
+            return False
+        if getattr(user, 'is_superuser', False):
+            return True
+        roles = self.roles if self.roles is not None else getattr(view, 'allowed_roles', None)
+        profile = getattr(user, 'profile', None)
+        if profile is not None:
+            if not roles:
+                return True
+            return has_role(user, roles)
+        return bool(getattr(user, 'is_staff', False))
+
+
+class HasModulePermission(BasePermission):
+    """
+    Parameterized DRF permission checking internal CRM user + module/action
+    permission (with optional allowed_roles fallback).
+    Intended for use inside `get_permissions()`.
+    """
+    message = 'ليس لديك الصلاحية الكافية للوصول إلى هذا الموديول أو تنفيذ هذا الإجراء.'
+
+    def __init__(self, module_id, action='view', allowed_roles=None):
+        self.module_id = module_id
+        self.action = action
+        self.allowed_roles = allowed_roles
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not is_internal_crm_user(user):
+            return False
+        if getattr(user, 'is_superuser', False):
+            return True
+        profile = getattr(user, 'profile', None)
+        if profile is not None:
+            if profile.has_perm(self.module_id, self.action):
+                return True
+            if self.allowed_roles and has_role(user, self.allowed_roles):
+                return True
+            return False
+        return bool(getattr(user, 'is_staff', False))
+
+
+class ModulePermission(BasePermission):
+    """
+    Declarative DRF permission class reading `module_id`, `module_action_map`,
+    and optional `allowed_roles` from the view.
+    """
+    message = 'ليس لديك الصلاحية الكافية للوصول إلى هذا المورد.'
+
+    DEFAULT_METHOD_ACTION_MAP = {
+        'GET': 'view',
+        'HEAD': 'view',
+        'OPTIONS': 'view',
+        'POST': 'create',
+        'PUT': 'edit',
+        'PATCH': 'edit',
+        'DELETE': 'delete',
+    }
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not is_internal_crm_user(user):
+            return False
+        if getattr(user, 'is_superuser', False):
+            return True
+
+        module_id = getattr(view, 'module_id', None)
+        action_map = getattr(view, 'module_action_map', None) or {}
+        view_action = getattr(view, 'action', None)
+        required_action = action_map.get(
+            view_action,
+            action_map.get(request.method, self.DEFAULT_METHOD_ACTION_MAP.get(request.method, 'view'))
+        )
+        allowed_roles = getattr(view, 'allowed_roles', None)
+
+        profile = getattr(user, 'profile', None)
+        if profile is not None:
+            if module_id and profile.has_perm(module_id, required_action):
+                return True
+            if allowed_roles and has_role(user, allowed_roles):
+                return True
+            return False
+        return bool(getattr(user, 'is_staff', False))
+
+
 class IsAdmin(BasePermission):
     """Only Admin users."""
     message = 'ليس لديك صلاحية الوصول. مطلوب صلاحية مدير النظام.'
 
     def has_permission(self, request, view):
+        if not is_internal_crm_user(request.user):
+            return False
+        if getattr(request.user, 'is_superuser', False):
+            return True
         if not hasattr(request.user, 'profile'):
             return False
         return request.user.profile.is_admin
@@ -491,6 +688,10 @@ class IsSalesManager(BasePermission):
     message = 'ليس لديك صلاحية الوصول. مطلوب صلاحية مدير مبيعات أو أعلى.'
 
     def has_permission(self, request, view):
+        if not is_internal_crm_user(request.user):
+            return False
+        if getattr(request.user, 'is_superuser', False):
+            return True
         if not hasattr(request.user, 'profile'):
             return False
         return request.user.profile.is_manager
@@ -501,6 +702,10 @@ class IsOwnerOrManager(BasePermission):
     message = 'ليس لديك صلاحية الوصول لهذا السجل.'
 
     def has_object_permission(self, request, view, obj):
+        if not is_internal_crm_user(request.user):
+            return False
+        if getattr(request.user, 'is_superuser', False):
+            return True
         if not hasattr(request.user, 'profile'):
             return False
         if request.user.profile.is_manager:

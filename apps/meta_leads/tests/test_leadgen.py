@@ -211,3 +211,77 @@ class TestMetaLeadAdsIntegration:
         data = response.json()
         assert data['success'] is True
         assert Lead.objects.filter(phone='01044332211').exists()
+
+    def test_webhook_challenge_rejects_empty_verify_token(self, client):
+        config = MetaLeadGenConfig.get_solo()
+        config.verify_token = ''
+        config.save()
+
+        response = client.get(reverse('meta_leadgen_webhook'), {
+            'hub.mode': 'subscribe',
+            'hub.verify_token': '',
+            'hub.challenge': 'SHOULD_FAIL'
+        })
+        assert response.status_code == 403
+
+    @patch('apps.meta_leads.services.MetaGraphApiService.get_lead_data')
+    def test_webhook_post_enforces_hmac_sha256_signature_when_app_secret_set(self, mock_get_lead, client):
+        import hashlib
+        import hmac
+
+        config = MetaLeadGenConfig.get_solo()
+        config.app_secret = 'meta_leadgen_test_secret_987'
+        config.save()
+
+        mock_get_lead.return_value = {
+            'id': 'lead_signed_1001',
+            'created_time': timezone.now().isoformat(),
+            'form_id': 'form_signed_01',
+            'field_data': [
+                {'name': 'full_name', 'values': ['موقّع آمن']},
+                {'name': 'phone_number', 'values': ['01077665544']},
+            ]
+        }
+
+        payload_bytes = json.dumps({
+            "object": "page",
+            "entry": [{
+                "changes": [{
+                    "field": "leadgen",
+                    "value": {
+                        "form_id": "form_signed_01",
+                        "leadgen_id": "lead_signed_1001",
+                    }
+                }]
+            }]
+        }).encode('utf-8')
+
+        url = reverse('meta_leadgen_webhook')
+
+        # 1. Missing signature header -> 403
+        resp_missing = client.post(url, data=payload_bytes, content_type='application/json')
+        assert resp_missing.status_code == 403
+
+        # 2. Invalid signature header -> 403
+        resp_invalid = client.post(
+            url,
+            data=payload_bytes,
+            content_type='application/json',
+            HTTP_X_HUB_SIGNATURE_256='sha256=deadbeef'
+        )
+        assert resp_invalid.status_code == 403
+
+        # 3. Valid HMAC-SHA256 signature -> 200
+        valid_sig = 'sha256=' + hmac.new(
+            config.app_secret.encode('utf-8'),
+            payload_bytes,
+            hashlib.sha256
+        ).hexdigest()
+        resp_valid = client.post(
+            url,
+            data=payload_bytes,
+            content_type='application/json',
+            HTTP_X_HUB_SIGNATURE_256=valid_sig
+        )
+        assert resp_valid.status_code == 200
+        assert resp_valid.json()['processed'] == 1

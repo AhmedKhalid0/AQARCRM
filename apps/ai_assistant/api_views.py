@@ -45,6 +45,12 @@ class AIChatAPIView(APIView):
         }
     )
     def post(self, request):
+        if hasattr(request.user, 'broker_employee_profile'):
+            return Response(
+                {'error': 'غير مصرح لحسابات البروكرز بالوصول للمساعد الذكي.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
         question = request.data.get('question', '').strip()
         session_id = request.data.get('session_id')
 
@@ -86,7 +92,7 @@ class AIChatAPIView(APIView):
 
         # Execute AI query engine
         engine = AIAssistantEngine()
-        ai_response = engine.process_user_query(user_question=question)
+        ai_response = engine.process_user_query(user_question=question, user=request.user)
         answer = ai_response.get('content', '')
         chart_data = ai_response.get('chart_config')
         table_data = ai_response.get('raw_data')
@@ -132,6 +138,12 @@ class AILeadSummaryAPIView(APIView):
         }
     )
     def get(self, request, lead_id):
+        if hasattr(request.user, 'broker_employee_profile'):
+            return Response(
+                {'error': 'غير مصرح لحسابات البروكرز بالوصول للمساعد الذكي.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
         try:
             lead = Lead.objects.get(pk=lead_id)
         except Lead.DoesNotExist:
@@ -140,7 +152,7 @@ class AILeadSummaryAPIView(APIView):
         # Prompt AI engine for lead insights
         question = f"لخص لي بيانات العميل {lead.full_name} ومرحلته الحالية {lead.current_stage.name_ar if lead.current_stage else ''} والأنشطة والعقود المسجلة له وقدم لي أفضل خطوة قادمة للبائع."
         engine = AIAssistantEngine()
-        ai_response = engine.process_user_query(user_question=question)
+        ai_response = engine.process_user_query(user_question=question, user=request.user)
 
         return Response({
             'lead_id': lead.id,

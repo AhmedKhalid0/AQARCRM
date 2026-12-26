@@ -33,7 +33,7 @@ def parse_arabic_number(text: str) -> Optional[Decimal]:
         return None
     text_clean = text.replace(',', '').strip()
 
-    if 'مليونين' in text_clean or '2 مليون' in text_clean:
+    if 'مليونين' in text_clean or re.search(r'(?<!\d)2\s*مليون', text_clean):
         return Decimal('2000000')
     if text_clean.startswith('مليون') and not any(c.isdigit() for c in text_clean):
         return Decimal('1000000')
@@ -588,6 +588,10 @@ def detect_and_stage_ai_action(
                 }
 
     # ── 2. Local Regex Fallback (Fast Offline Backup) ──
+    update_res = _detect_lead_update_regex(q, user=user, history=history)
+    if update_res:
+        return update_res
+
     stage_res = _detect_stage_transition_regex(q, user=user)
     if stage_res:
         return stage_res
@@ -606,6 +610,114 @@ def detect_and_stage_ai_action(
 # ═════════════════════════════════════════════════════════════════════════════
 # 🛡️ LOCAL REGEX FALLBACK IMPLEMENTATIONS (OFFLINE SAFETY NET)
 # ═════════════════════════════════════════════════════════════════════════════
+
+def _detect_lead_update_regex(
+    q: str,
+    user: Optional[Any] = None,
+    history: Optional[list] = None
+) -> Optional[Dict[str, Any]]:
+    """Offline regex fallback for modifying existing lead fields (budget, phone, project, bedrooms)."""
+    q_lower = q.lower()
+    update_keywords = [
+        'تعديل ميزانية', 'عدل ميزانية', 'تغيير ميزانية', 'غير ميزانية',
+        'تعديل بيانات العميل', 'عدل بيانات العميل', 'تحديث بيانات العميل',
+        'تحديث ميزانية', 'حدث ميزانية', 'رفع ميزانية', 'ارفع ميزانية',
+        'تعديل رقم العميل', 'غير رقم العميل', 'عدل رقم العميل',
+        'update lead', 'update budget', 'change budget'
+    ]
+    if not any(kw in q_lower for kw in update_keywords):
+        return None
+
+    # Resolve target lead from query text or conversation history
+    lead = None
+    phone_match = re.search(r'(?:01[0125][0-9]{8}|\+?201[0125][0-9]{8})', q)
+    if phone_match:
+        lead = Lead.objects.filter(phone__icontains=phone_match.group(0).lstrip('+2')).first()
+
+    if not lead:
+        for l in Lead.objects.only('id', 'full_name', 'phone')[:200]:
+            if l.full_name and len(l.full_name) > 3 and l.full_name in q:
+                lead = l
+                break
+
+    if not lead and history:
+        for h in reversed(history):
+            txt = str(h.get("content", ""))
+            lead_id_m = re.search(r'/leads/(\d+)/', txt)
+            if lead_id_m:
+                lead = Lead.objects.filter(id=int(lead_id_m.group(1))).first()
+                if lead:
+                    break
+            for l in Lead.objects.only('id', 'full_name')[:200]:
+                if l.full_name and len(l.full_name) > 3 and l.full_name in txt:
+                    lead = l
+                    break
+            if lead:
+                break
+
+    if not lead:
+        return None
+
+    new_budget_min = None
+    new_budget_max = None
+    budget_range_match = re.search(
+        r'(?:من|بين)\s*([\d\.]+\s*(?:مليون|ملايين|ألف|الف)?)\s*(?:إلى|الي|لـ|حتى|-)\s*([\d\.]+\s*(?:مليون|ملايين|ألف|الف)?)',
+        q
+    )
+    if budget_range_match:
+        p1, p2 = budget_range_match.group(1).strip(), budget_range_match.group(2).strip()
+        new_budget_min = parse_arabic_number(p1)
+        new_budget_max = parse_arabic_number(p2)
+        if new_budget_min and new_budget_max and 'مليون' in p2 and new_budget_min < 100:
+            new_budget_min = new_budget_min * 1_000_000
+    else:
+        single_m = re.search(r'(?:إلى|الي|لـ|ل|الى)\s*([\d\.]+\s*(?:مليون|ملايين|ألف|الف|000)?)', q)
+        if single_m:
+            new_budget_max = parse_arabic_number(single_m.group(1))
+        if not new_budget_max:
+            direct_m = re.search(r'([\d\.]+\s*(?:مليون|ملايين|ألف|الف))', q)
+            if direct_m:
+                new_budget_max = parse_arabic_number(direct_m.group(1))
+
+    changes = []
+    old_budget_display = f"{lead.budget_max:,.0f} ج.م" if lead.budget_max else "غير محددة"
+    new_budget_display = f"{float(new_budget_max):,.0f} ج.م" if new_budget_max else old_budget_display
+    if new_budget_max:
+        changes.append({"field": "الميزانية", "old": old_budget_display, "new": new_budget_display})
+
+    if not changes:
+        return None
+
+    assigned_txt = lead.assigned_to.get_full_name() or lead.assigned_to.username if lead.assigned_to else "غير مسند"
+    pending_action = {
+        "action_type": "update_lead",
+        "status": "pending",
+        "lead_id": lead.id,
+        "lead_name": lead.full_name,
+        "lead_phone": lead.phone or "",
+        "budget_min": float(new_budget_min) if new_budget_min else (float(lead.budget_min) if lead.budget_min else None),
+        "budget_max": float(new_budget_max) if new_budget_max else (float(lead.budget_max) if lead.budget_max else None),
+        "budget_display": new_budget_display,
+        "bedrooms": lead.preferred_bedrooms,
+        "project_id": lead.preferred_project_id,
+        "project_name": lead.preferred_project.name if lead.preferred_project else "غير محدد",
+        "unit_type_id": lead.preferred_unit_type_id,
+        "unit_type_name": lead.preferred_unit_type.name_ar if lead.preferred_unit_type else "غير محدد",
+        "assigned_to_name": assigned_txt,
+        "changes": changes,
+    }
+
+    content = (
+        f"تم تحديد العميل [{lead.full_name}](/leads/{lead.id}/) بناءً على سياق المحادثة 👤.\n\n"
+        f"لقد قمت بإعداد بطاقة **تحديث بيانات العميل**.\n"
+        f"يرجى مراجعة التعديلات أدناه والضغط على **تأكيد تحديث بيانات العميل** لتطبيقها فوراً وتحديث تقييم الجودة."
+    )
+    return {
+        "content": content,
+        "pending_action": pending_action,
+        "raw_data": [{"lead_id": lead.id, "full_name": lead.full_name, "field": c["field"], "old_value": c["old"], "new_value": c["new"]} for c in changes],
+        "lead": lead,
+    }
 
 def _detect_stage_transition_regex(q: str, user: Optional[Any] = None) -> Optional[Dict[str, Any]]:
     q_lower = q.lower()

@@ -19,6 +19,11 @@ from apps.client_portal.decorators import client_login_required
 from apps.payments.models import Invoice
 
 
+def _get_client_ip(request):
+    """Extract client IP address from REMOTE_ADDR for OTP rate limiting."""
+    return request.META.get('REMOTE_ADDR', '')
+
+
 def portal_login_view(request):
     """شاشة طلب تسجيل الدخول برقم الهاتف"""
     if request.session.get('client_account_id'):
@@ -28,7 +33,7 @@ def portal_login_view(request):
         form = ClientLoginForm(request.POST)
         if form.is_valid():
             phone = form.cleaned_data['phone']
-            otp, error = ClientAuthService.send_login_otp(phone)
+            otp, error = ClientAuthService.send_login_otp(phone, ip_address=_get_client_ip(request))
             if error:
                 messages.error(request, error)
             else:
@@ -52,7 +57,7 @@ def portal_verify_otp_view(request):
         form = ClientVerifyOTPForm(request.POST)
         if form.is_valid():
             code = form.cleaned_data['code']
-            account, error = ClientAuthService.verify_otp(phone, code)
+            account, error = ClientAuthService.verify_otp(phone, code, ip_address=_get_client_ip(request))
             if error:
                 messages.error(request, error)
             else:

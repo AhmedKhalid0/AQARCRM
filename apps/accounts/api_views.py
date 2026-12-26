@@ -1,6 +1,7 @@
 """
 Accounts API Views
 """
+from django.contrib.auth.models import User
 from rest_framework import viewsets, status
 from rest_framework.decorators import api_view, permission_classes, action
 from rest_framework.response import Response
@@ -12,7 +13,7 @@ from .serializers import (
     RoleSerializer, UserProfileSerializer, UserDetailSerializer,
     UserSelfProfileUpdateSerializer, ChangePasswordSerializer
 )
-from .permissions import IsAdmin
+from .permissions import IsAdmin, IsInternalCRMUser
 from drf_spectacular.utils import extend_schema
 
 
@@ -20,13 +21,13 @@ class RoleViewSet(viewsets.ModelViewSet):
     """API endpoint for roles."""
     queryset = Role.objects.filter(is_active=True)
     serializer_class = RoleSerializer
-    permission_classes = [IsAdmin]
+    permission_classes = [IsInternalCRMUser, IsAdmin]
 
 
 class UserProfileViewSet(viewsets.ModelViewSet):
     """API endpoint for user profiles."""
     serializer_class = UserProfileSerializer
-    permission_classes = [IsAdmin]
+    permission_classes = [IsInternalCRMUser, IsAdmin]
 
     def get_queryset(self):
         return UserProfile.objects.select_related(
@@ -40,7 +41,7 @@ class UserProfileViewSet(viewsets.ModelViewSet):
     responses={200: UserDetailSerializer}
 )
 @api_view(['GET', 'PUT', 'PATCH'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsInternalCRMUser])
 def me_view(request):
     """Get or update current user profile details."""
     user = request.user
@@ -83,7 +84,7 @@ def me_view(request):
     responses={200: dict}
 )
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsInternalCRMUser])
 def change_password_api_view(request):
     """Change current user's password securely."""
     serializer = ChangePasswordSerializer(data=request.data)

@@ -4,15 +4,96 @@ AQAR CRM - Automated Tenant & Multi-Tenant Backup Engine
 Exports and compresses PostgreSQL databases to secure timestamped .sql.gz files.
 Optionally uploads backups directly to Cloudflare R2 and syncs with Google Drive.
 """
-import os
-import sys
 import argparse
+import gzip
+import os
+import re
+import shutil
 import subprocess
+import sys
+import tempfile
 from datetime import datetime
 from pathlib import Path
 from decouple import config
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+SAFE_IDENTIFIER_RE = re.compile(r"\A[a-zA-Z0-9_]{1,63}\Z")
+SLUG_REGEX = re.compile(r"\A[a-z][a-z0-9_]{1,40}\Z")
+_SAFE_HOST_RE = re.compile(r"\A[a-zA-Z0-9._:-]{1,253}\Z")
+_SAFE_DB_USER_RE = re.compile(r"\A[a-zA-Z0-9_.-]{1,63}\Z")
+_SAFE_RCLONE_REMOTE_RE = re.compile(r"\A[a-zA-Z0-9_-]{1,64}\Z")
+
+
+def validate_identifier(value, field_name="identifier"):
+    """Validates a PostgreSQL database name or backup label against ^[a-zA-Z0-9_]+$."""
+    if not isinstance(value, str) or not SAFE_IDENTIFIER_RE.fullmatch(value):
+        raise ValueError(
+            f"Invalid {field_name} '{value}'. Must match ^[a-zA-Z0-9_]{{1,63}}$."
+        )
+    return value
+
+
+def validate_slug(slug):
+    """Validates tenant slug against ^[a-z][a-z0-9_]{1,40}$."""
+    if not isinstance(slug, str) or not SLUG_REGEX.fullmatch(slug):
+        raise ValueError(
+            f"Invalid tenant slug '{slug}'. Must match ^[a-z][a-z0-9_]{{1,40}}$."
+        )
+    return slug
+
+
+def _validate_db_params(db_host, db_port, db_user):
+    if (
+        not isinstance(db_host, str)
+        or not db_host
+        or db_host.startswith("-")
+        or not _SAFE_HOST_RE.fullmatch(db_host)
+    ):
+        raise ValueError(f"Invalid database host '{db_host}'.")
+    try:
+        port_int = int(db_port)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"Invalid database port '{db_port}'.") from exc
+    if not (1 <= port_int <= 65535):
+        raise ValueError(f"Database port out of range: {port_int}.")
+    if (
+        not isinstance(db_user, str)
+        or not db_user
+        or db_user.startswith("-")
+        or not _SAFE_DB_USER_RE.fullmatch(db_user)
+    ):
+        raise ValueError(f"Invalid database user '{db_user}'.")
+    return db_host, port_int, db_user
+
+
+def _stream_pg_command_to_gzip(cmd_args, output_filepath, env):
+    """
+    Executes pg_dump / pg_dumpall with shell=False and streams stdout directly
+    into gzip.open() to avoid shell piping and command injection.
+    """
+    with tempfile.TemporaryFile() as stderr_tmp:
+        proc = subprocess.Popen(
+            cmd_args,
+            stdout=subprocess.PIPE,
+            stderr=stderr_tmp,
+            env=env,
+            shell=False,
+        )
+        try:
+            with gzip.open(output_filepath, "wb") as gz_file:
+                if proc.stdout is not None:
+                    shutil.copyfileobj(proc.stdout, gz_file, length=64 * 1024)
+        finally:
+            if proc.stdout is not None:
+                proc.stdout.close()
+        returncode = proc.wait()
+        stderr_tmp.seek(0)
+        stderr_text = stderr_tmp.read().decode("utf-8", errors="replace")
+
+    if returncode != 0 and Path(output_filepath).exists():
+        Path(output_filepath).unlink()
+    return returncode, stderr_text
 
 
 def upload_to_cloudflare_r2(local_filepath, r2_key_name):
@@ -53,15 +134,19 @@ def sync_to_google_drive(local_filepath, gdrive_folder="AQARCRM_Backups"):
     Syncs backup file to Google Drive using rclone (if configured on host server).
     """
     rclone_remote = os.getenv("GDRIVE_RCLONE_REMOTE", "gdrive")
-    check_rclone = subprocess.run(["which", "rclone"], capture_output=True, text=True)
-    if check_rclone.returncode != 0:
+    if not _SAFE_RCLONE_REMOTE_RE.fullmatch(rclone_remote):
+        print(f"⚠️  [Google Drive] Skipping sync: invalid rclone remote name '{rclone_remote}'.")
+        return False
+
+    rclone_bin = shutil.which("rclone")
+    if not rclone_bin:
         return False
 
     print(f"📁 [Google Drive] Syncing '{local_filepath.name}' to '{rclone_remote}:{gdrive_folder}'...")
-    cmd = ["rclone", "copy", str(local_filepath), f"{rclone_remote}:{gdrive_folder}"]
-    res = subprocess.run(cmd, capture_output=True, text=True)
+    cmd = [rclone_bin, "copy", str(local_filepath), f"{rclone_remote}:{gdrive_folder}"]
+    res = subprocess.run(cmd, shell=False, capture_output=True, text=True)
     if res.returncode == 0:
-        print(f"✅ [Google Drive] Successfully synced to Google Drive.")
+        print("✅ [Google Drive] Successfully synced to Google Drive.")
         return True
     else:
         print(f"⚠️  [Google Drive] Sync failed: {res.stderr}")
@@ -69,28 +154,38 @@ def sync_to_google_drive(local_filepath, gdrive_folder="AQARCRM_Backups"):
 
 
 def backup_database(db_name, label, db_host='localhost', db_port=5432, db_user='postgres', db_password='', output_dir=None):
+    db_name = validate_identifier(db_name, "db_name")
+    label = validate_identifier(label, "label")
+    db_host, db_port, db_user = _validate_db_params(db_host, db_port, db_user)
+
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     backup_dir = Path(output_dir) if output_dir else (PROJECT_ROOT / "backups" / label)
     backup_dir.mkdir(parents=True, exist_ok=True)
-    
+
     backup_filename = f"{db_name}_backup_{timestamp}.sql.gz"
     backup_filepath = backup_dir / backup_filename
 
     print(f"\n📦 [AQAR CRM] Starting backup for '{label}' (Database: {db_name})...")
-    
+
     env = os.environ.copy()
     if db_password:
-        env['PGPASSWORD'] = db_password
+        env['PGPASSWORD'] = str(db_password)
 
-    dump_cmd = f"pg_dump -h {db_host} -p {db_port} -U {db_user} {db_name} | gzip > \"{backup_filepath}\""
-    res = subprocess.run(dump_cmd, shell=True, env=env, capture_output=True, text=True)
-    if res.returncode != 0:
-        print(f"❌ Backup failed for {db_name}: {res.stderr}")
+    dump_cmd = [
+        "pg_dump",
+        "-h", db_host,
+        "-p", str(db_port),
+        "-U", db_user,
+        db_name,
+    ]
+    returncode, stderr_text = _stream_pg_command_to_gzip(dump_cmd, backup_filepath, env)
+    if returncode != 0:
+        print(f"❌ Backup failed for {db_name}: {stderr_text}")
         return None
-        
+
     size_mb = round(backup_filepath.stat().st_size / (1024 * 1024), 2)
     print(f"✅ Backup created successfully: {backup_filepath} ({size_mb} MB)")
-    
+
     # Upload to Cloudflare R2
     r2_key = f"backups/{label}/{backup_filename}"
     upload_to_cloudflare_r2(backup_filepath, r2_key)
@@ -103,23 +198,23 @@ def backup_database(db_name, label, db_host='localhost', db_port=5432, db_user='
         "filename": backup_filename,
         "filepath": str(backup_filepath),
         "size_mb": size_mb,
-        "created_at": timestamp
+        "created_at": timestamp,
     }
 
 
 def backup_tenant(slug, db_host='localhost', db_port=5432, db_user='postgres', db_password='', output_dir=None):
-    """Convenience wrapper for tenant backups."""
-    slug = slug.strip().lower().replace('-', '_')
+    """Convenience wrapper for tenant backups with strict slug validation."""
+    slug = validate_slug(slug)
     db_name = f"aqar_{slug}"
     return backup_database(db_name, slug, db_host, db_port, db_user, db_password, output_dir)
 
 
-
 def backup_all_tenants(db_host, db_port, db_user, db_password, output_dir=None):
+    db_host, db_port, db_user = _validate_db_params(db_host, db_port, db_user)
     print("🚀 [AQAR CRM] Starting full automated multi-tenant backup...")
-    
+
     # 1. Backup Master Database
-    master_db = os.getenv("DB_NAME", "aqar_master")
+    master_db = validate_identifier(os.getenv("DB_NAME", "aqar_master"), "master_db")
     backup_database(master_db, "master", db_host, db_port, db_user, db_password, output_dir)
 
     # 2. Query all tenant databases from master Tenant model if django is setup
@@ -134,15 +229,23 @@ def backup_all_tenants(db_host, db_port, db_user, db_password, output_dir=None):
             backup_database(tenant.db_name, tenant.slug, db_host, db_port, db_user, db_password, output_dir)
     except Exception as e:
         print(f"ℹ️ Could not query tenants via Django ORM ({e}), dumping entire PostgreSQL cluster...")
-        # Fallback to pg_dumpall
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         cluster_backup_dir = Path(output_dir) if output_dir else (PROJECT_ROOT / "backups" / "cluster")
         cluster_backup_dir.mkdir(parents=True, exist_ok=True)
         cluster_file = cluster_backup_dir / f"postgres_cluster_backup_{timestamp}.sql.gz"
         env = os.environ.copy()
         if db_password:
-            env['PGPASSWORD'] = db_password
-        subprocess.run(f"pg_dumpall -h {db_host} -p {db_port} -U {db_user} | gzip > \"{cluster_file}\"", shell=True, env=env)
+            env['PGPASSWORD'] = str(db_password)
+        dumpall_cmd = [
+            "pg_dumpall",
+            "-h", db_host,
+            "-p", str(db_port),
+            "-U", db_user,
+        ]
+        returncode, stderr_text = _stream_pg_command_to_gzip(dumpall_cmd, cluster_file, env)
+        if returncode != 0:
+            print(f"❌ Cluster backup failed: {stderr_text}")
+            return
         upload_to_cloudflare_r2(cluster_file, f"backups/cluster/{cluster_file.name}")
         sync_to_google_drive(cluster_file, "AQARCRM_Backups/cluster")
 
@@ -161,9 +264,7 @@ def main():
     if args.all:
         backup_all_tenants(args.db_host, args.db_port, args.db_user, args.db_password, args.output_dir)
     elif args.slug:
-        slug = args.slug.strip().lower().replace('-', '_')
-        db_name = f"aqar_{slug}"
-        backup_database(db_name, slug, args.db_host, args.db_port, args.db_user, args.db_password, args.output_dir)
+        backup_tenant(args.slug, args.db_host, args.db_port, args.db_user, args.db_password, args.output_dir)
     else:
         print("❌ Please specify either --slug <tenant_slug> or --all")
         sys.exit(1)

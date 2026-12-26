@@ -234,7 +234,7 @@
 
                                 <!-- Backup Button -->
                                 <form method="POST" action="{% url 'saas_master:tenant_backup' tenant.pk %}" style="display:inline;"
-                                      onsubmit="return confirm('هل تريد سحب نسخة احتياطية فورية لشركة {{ tenant.name_ar }}؟')">
+                                      onsubmit="return confirm('هل تريد سحب نسخة احتياطية فورية لشركة {{ tenant.name_ar|escapejs }}؟')">
                                     {% csrf_token %}
                                     <button type="submit" class="btn btn-sm btn-light border text-primary rounded-pill px-2" title="سحب نسخة احتياطية فورية">
                                         <i class="bi bi-cloud-arrow-down-fill"></i>
@@ -243,7 +243,7 @@
 
                                 <!-- Toggle Suspend / Active Button -->
                                 <form method="POST" action="{% url 'saas_master:tenant_toggle_status' tenant.pk %}" style="display:inline;"
-                                      onsubmit="return confirm('هل تريد تغيير حالة شركة {{ tenant.name_ar }}؟')">
+                                      onsubmit="return confirm('هل تريد تغيير حالة شركة {{ tenant.name_ar|escapejs }}؟')">
                                     {% csrf_token %}
                                     <button type="submit" class="btn btn-sm btn-light border text-{% if tenant.status == 'active' %}danger{% else %}success{% endif %} rounded-pill px-2"
                                             title="{% if tenant.status == 'active' %}إيقاف مؤقت{% else %}تفعيل الحساب{% endif %}">

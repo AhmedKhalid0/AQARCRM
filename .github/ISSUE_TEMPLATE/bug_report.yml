@@ -1,0 +1,79 @@
+name: Bug Report
+description: Report a defect, regression, or unexpected behavior in AQAR CRM
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping improve **AQAR CRM**!
+        ⚠️ **Security vulnerabilities** must NOT be filed here — please report them privately via our [Security Policy](../../blob/main/SECURITY.md).
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Bug Description
+      description: A clear and concise description of what went wrong.
+      placeholder: Describe the unexpected behavior...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: module
+    attributes:
+      label: Affected Module / App
+      options:
+        - saas_master (Multi-Tenant Master Cockpit)
+        - client_portal (Buyer Self-Service & Post-Sales)
+        - brokers (Multi-Tier Broker Partner Portal)
+        - ai_assistant (AI Executive Analyst)
+        - leads / pipeline / activities
+        - projects (Units Matrix & Inventory)
+        - payments / cheques / commissions
+        - reports (Cash Flow & Executive Analytics)
+        - voip / whatsapp / sms / meta_leads
+        - automation / notifications / settings_app
+        - common (Cloudflare R2 Storage & Media Proxy)
+        - accounts / audit / authentication
+        - Docker / Deployment / Infrastructure
+        - REST API / OpenAPI
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Exact steps to reproduce the issue.
+      placeholder: |
+        1. Log in as role '...'
+        2. Navigate to '...'
+        3. Click on '...'
+        4. Observe error '...'
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect to happen instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, Tracebacks, or Screenshots
+      description: Paste sanitized error tracebacks or attach screenshots (redact all secrets, tokens, and personal data).
+      render: shell
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment Details
+      description: Python version, deployment mode (Docker / Local), database (PostgreSQL / SQLite), OS/Browser.
+      placeholder: "e.g., Python 3.12, Docker Compose, PostgreSQL 16, Ubuntu 24.04"
+    validations:
+      required: true

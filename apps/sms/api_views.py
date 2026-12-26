@@ -1,24 +1,32 @@
 """
 SMS API Views.
 """
-from rest_framework import viewsets, permissions, filters, status
+from rest_framework import viewsets, filters, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
+from apps.accounts.permissions import IsInternalCRMUser, HasModulePermission, ModulePermission
 from .models import SMSTemplate, SMSCampaign, SMSMessageLog
 from .serializers import SMSTemplateSerializer, SMSCampaignSerializer, SMSMessageLogSerializer
 from .services import SMSService, PhoneNormalizer
 from apps.leads.models import Lead
+
+SMS_MANAGER_ROLES = ['admin', 'sales_manager']
 
 
 class SMSTemplateViewSet(viewsets.ModelViewSet):
     """قوالب رسائل SMS"""
     queryset = SMSTemplate.objects.all()
     serializer_class = SMSTemplateSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsInternalCRMUser]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter]
     filterset_fields = ['category', 'is_active']
     search_fields = ['title', 'message_body']
+
+    def get_permissions(self):
+        if self.action in ['create', 'update', 'partial_update', 'destroy']:
+            return [IsInternalCRMUser(), HasModulePermission('sms', 'send', allowed_roles=SMS_MANAGER_ROLES)]
+        return [IsInternalCRMUser(), HasModulePermission('sms', 'view', allowed_roles=SMS_MANAGER_ROLES)]
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
@@ -28,7 +36,10 @@ class SMSCampaignViewSet(viewsets.ReadOnlyModelViewSet):
     """سجلات حملات الرسائل الجماعية"""
     queryset = SMSCampaign.objects.select_related('template', 'created_by').all()
     serializer_class = SMSCampaignSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsInternalCRMUser, ModulePermission]
+    module_id = 'sms'
+    module_action_map = {'GET': 'view'}
+    allowed_roles = SMS_MANAGER_ROLES
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = ['template']
     search_fields = ['title', 'message_body']
@@ -39,7 +50,10 @@ class SMSMessageLogViewSet(viewsets.ReadOnlyModelViewSet):
     """سجلات الرسائل الفردية والمرسلة"""
     queryset = SMSMessageLog.objects.select_related('lead', 'sent_by', 'campaign').all()
     serializer_class = SMSMessageLogSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsInternalCRMUser, ModulePermission]
+    module_id = 'sms'
+    module_action_map = {'GET': 'view'}
+    allowed_roles = SMS_MANAGER_ROLES
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = ['status', 'lead', 'provider', 'campaign']
     search_fields = ['recipient_phone', 'message_body', 'lead__full_name']
@@ -52,7 +66,10 @@ from rest_framework import serializers as drf_serializers
 
 class SendSMSAPIView(APIView):
     """إرسال رسالة SMS فورية لرقم أو عميل"""
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsInternalCRMUser, ModulePermission]
+    module_id = 'sms'
+    module_action_map = {'POST': 'send'}
+    allowed_roles = SMS_MANAGER_ROLES
 
     @extend_schema(
         summary="إرسال رسالة SMS فورية",

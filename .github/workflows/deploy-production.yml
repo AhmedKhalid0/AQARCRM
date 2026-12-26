@@ -28,7 +28,7 @@ jobs:
 
             echo "💾 [2/6] Performing Automated Pre-Deployment Database Backup..."
             TIMESTAMP=$(date +%Y%m%d_%H%M%S)
-            docker compose exec -T db pg_dumpall -U postgres | gzip > ./backups/pre_deploy_backup_${TIMESTAMP}.sql.gz || true
+            docker compose exec -T postgres pg_dumpall -U "${DB_USER:-aqarcrm_admin}" | gzip > ./backups/pre_deploy_backup_${TIMESTAMP}.sql.gz || true
 
             echo "📥 [3/6] Pulling latest code from 'main' branch..."
             git fetch origin main

@@ -1,15 +1,17 @@
 """
 Tests for Cloudflare R2 Dynamic Storage Backend, Quota Verification, and Role-Gated Media Access.
 """
+import tempfile
 import pytest
-from io import BytesIO
+from pathlib import Path
 from unittest.mock import patch, MagicMock
 from django.urls import reverse
-from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.exceptions import SuspiciousFileOperation
 from django.contrib.auth.models import User
 from apps.common.storage import CloudflareR2Storage, StorageQuotaExceededError
 from apps.saas_master.models import Tenant
 from apps.accounts.models import UserProfile, Role
+from apps.brokers.models import BrokerCompany, BrokerEmployee
 
 
 @pytest.mark.django_db
@@ -51,6 +53,14 @@ class TestCloudflareR2Storage:
         key2 = self.storage.get_isolated_key("tenants/alnoor/contracts/2026/contract_1.pdf", tenant=self.tenant)
         assert key2 == "tenants/alnoor/contracts/2026/contract_1.pdf"
 
+    def test_isolated_key_rejects_path_traversal(self):
+        with pytest.raises(SuspiciousFileOperation):
+            self.storage.get_isolated_key("../../.env", tenant=self.tenant)
+        with pytest.raises(SuspiciousFileOperation):
+            self.storage.get_isolated_key("contracts/../../../etc/passwd", tenant=self.tenant)
+        with pytest.raises(SuspiciousFileOperation):
+            self.storage.get_isolated_key("contracts/doc.pdf\x00.png", tenant=self.tenant)
+
     def test_byos_custom_credentials(self):
         self.tenant.storage_type = 'custom_company_r2'
         self.tenant.r2_account_id = 'cf_account_123'
@@ -87,8 +97,32 @@ class TestSecureMediaView:
     def setup_method(self):
         self.admin_user = User.objects.create_superuser('admin_sec', 'admin_sec@example.com', 'pass123')
         self.regular_user = User.objects.create_user('emp_sec', 'emp_sec@example.com', 'pass123')
-        role, _ = Role.objects.get_or_create(name='broker_agent', defaults={'name_ar': 'وكيل بروكر'})
+        role, _ = Role.objects.get_or_create(name='sales_agent', defaults={'name_ar': 'مسؤول مبيعات'})
         UserProfile.objects.create(user=self.regular_user, role=role)
+
+        # Create an external broker user (even if given an admin profile, must still be blocked!)
+        self.broker_user = User.objects.create_user('broker_sec', 'broker_sec@example.com', 'pass123')
+        admin_role, _ = Role.objects.get_or_create(name='admin', defaults={'name_ar': 'مدير النظام'})
+        UserProfile.objects.create(user=self.broker_user, role=admin_role)
+        self.broker_company = BrokerCompany.objects.create(
+            name='External Brokers Co',
+            contact_person='Agent',
+            phone='01000000001',
+        )
+        BrokerEmployee.objects.create(
+            broker=self.broker_company,
+            user=self.broker_user,
+            full_name='External Broker Agent',
+            phone='01000000002',
+        )
+
+        self.tenant = Tenant.objects.create(
+            name_ar="شركة النور",
+            slug="alnoor",
+            primary_domain="alnoor.example.com",
+            db_name="aqar_alnoor",
+            admin_email="admin@alnoor.example.com",
+        )
 
     def test_anonymous_user_redirected(self, client):
         response = client.get('/media/secure/contracts/2026/contract_1.pdf')
@@ -102,6 +136,93 @@ class TestSecureMediaView:
             response = client.get('/media/secure/contracts/2026/contract_1.pdf')
             assert response.status_code == 302
             assert response.url == 'https://r2.presigned.url/doc.pdf'
+
+    @pytest.mark.parametrize('malicious_path', [
+        '../../.env',
+        '..%2F..%2F.env',
+        'contracts/../../../.env',
+        '..\\..\\.env',
+        'profiles/avatar.png%00.jpg',
+        '/etc/passwd',
+        'C:/Windows/win.ini',
+    ])
+    def test_path_traversal_blocked(self, client, malicious_path):
+        client.force_login(self.admin_user)
+        response = client.get(f'/media/secure/{malicious_path}')
+        assert response.status_code in (403, 404)
+
+    def test_local_fallback_serves_valid_file_and_blocks_missing(self, client, settings):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+            settings.MEDIA_ROOT = str(tmp_path)
+            valid_dir = tmp_path / 'profiles'
+            valid_dir.mkdir(parents=True, exist_ok=True)
+            valid_file = valid_dir / 'avatar.txt'
+            valid_file.write_text('hello-avatar', encoding='utf-8')
+
+            client.force_login(self.regular_user)
+            with patch('apps.common.storage.CloudflareR2Storage.is_r2_active', return_value=False):
+                ok_resp = client.get('/media/secure/profiles/avatar.txt')
+                assert ok_resp.status_code == 200
+                body = b''.join(ok_resp.streaming_content)
+                ok_resp.close()
+                assert body == b'hello-avatar'
+
+                missing_resp = client.get('/media/secure/profiles/does_not_exist.txt')
+                assert missing_resp.status_code == 404
+
+    def test_cross_tenant_blocked_fail_closed_when_tenant_is_none(self, client):
+        """Even when get_current_tenant() returns None, non-superusers MUST get 403 on tenants/<slug>/..."""
+        client.force_login(self.regular_user)
+        with patch('apps.common.views.get_current_tenant', return_value=None), \
+             patch('apps.common.storage.CloudflareR2Storage.is_r2_active', return_value=True), \
+             patch('apps.common.storage.CloudflareR2Storage.generate_presigned_url', return_value='https://r2.presigned.url/leak.pdf'):
+            response = client.get('/media/secure/tenants/other_co/profiles/avatar.png')
+            assert response.status_code == 403
+
+    def test_cross_tenant_blocked_for_different_tenant(self, client):
+        client.force_login(self.regular_user)
+        with patch('apps.common.views.get_current_tenant', return_value=self.tenant), \
+             patch('apps.common.storage.CloudflareR2Storage.is_r2_active', return_value=True), \
+             patch('apps.common.storage.CloudflareR2Storage.generate_presigned_url', return_value='https://r2.presigned.url/doc.pdf'):
+            # Different tenant -> 403
+            resp_other = client.get('/media/secure/tenants/other_co/profiles/avatar.png')
+            assert resp_other.status_code == 403
+
+            # Same tenant public profile -> allowed
+            resp_same = client.get('/media/secure/tenants/alnoor/profiles/avatar.png')
+            assert resp_same.status_code == 302
+
+    def test_superuser_can_access_tenant_file(self, client):
+        client.force_login(self.admin_user)
+        with patch('apps.common.views.get_current_tenant', return_value=None), \
+             patch('apps.common.storage.CloudflareR2Storage.is_r2_active', return_value=True), \
+             patch('apps.common.storage.CloudflareR2Storage.generate_presigned_url', return_value='https://r2.presigned.url/admin.pdf'):
+            response = client.get('/media/secure/tenants/other_co/contracts/c1.pdf')
+            assert response.status_code == 302
+
+    @pytest.mark.parametrize('restricted_path', [
+        'contracts/2026/contract_1.pdf',
+        'generated_pdfs/offer_12.pdf',
+        'voip_recordings/call_99.mp3',
+        'recordings/call_100.wav',
+        'cheques/slip_5.png',
+        'lead_documents/national_id.pdf',
+        'projects/images/contracts/bypass_attempt.pdf',
+    ])
+    def test_external_broker_blocked_from_sensitive_documents(self, client, restricted_path):
+        client.force_login(self.broker_user)
+        with patch('apps.common.storage.CloudflareR2Storage.is_r2_active', return_value=True), \
+             patch('apps.common.storage.CloudflareR2Storage.generate_presigned_url', return_value='https://r2.presigned.url/secret.pdf'):
+            response = client.get(f'/media/secure/{restricted_path}')
+            assert response.status_code == 403
+
+    def test_external_broker_allowed_project_images(self, client):
+        client.force_login(self.broker_user)
+        with patch('apps.common.storage.CloudflareR2Storage.is_r2_active', return_value=True), \
+             patch('apps.common.storage.CloudflareR2Storage.generate_presigned_url', return_value='https://r2.presigned.url/proj.jpg'):
+            response = client.get('/media/secure/projects/images/unit_1.jpg')
+            assert response.status_code == 302
 
 
 @pytest.mark.django_db

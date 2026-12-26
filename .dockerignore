@@ -1,0 +1,29 @@
+# Git & VCS
+.git
+.gitignore
+
+# Secrets & Environment Files
+.env
+.env.*
+!.env.example
+
+# Local Databases, Backups & Runtime Media
+db.sqlite3*
+backups/
+media/
+staticfiles/
+
+# Python Virtual Environments & Caches
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Testing & Coverage Artifacts
+.pytest_cache/
+htmlcov/
+.coverage
+
+# Agent Metadata & Docs Assets
+.agents/
+docs/images/

@@ -72,9 +72,12 @@
                 <div class="p-3 bg-white rounded-3 border mb-2">
                     <div class="fw-bold text-dark small mb-1 d-flex align-items-center justify-content-between">
                         <span><i class="bi bi-robot text-primary me-1"></i> ملخص المحادثة بالذكاء الاصطناعي:</span>
-                        <a href="{% url 'voip:trigger_ai_analysis' c.call_id %}" class="btn btn-sm btn-link text-decoration-none text-muted p-0" title="إعادة التحليل">
-                            <i class="bi bi-arrow-repeat"></i>
-                        </a>
+                        <form method="POST" action="{% url 'voip:trigger_ai_analysis' c.call_id %}" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-link text-decoration-none text-muted p-0" title="إعادة التحليل">
+                                <i class="bi bi-arrow-repeat"></i>
+                            </button>
+                        </form>
                     </div>
                     <p class="mb-2 text-muted small" style="line-height: 1.6;">{{ c.call_summary }}</p>
 
@@ -95,9 +98,12 @@
                 </div>
                 {% elif c.call_status == 'answered' %}
                 <div class="p-3 bg-white rounded-3 border text-center">
-                    <a href="{% url 'voip:trigger_ai_analysis' c.call_id %}" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold">
-                        <i class="bi bi-stars me-1"></i>تشغيل تحليل الذكاء الاصطناعي للمكالمة
-                    </a>
+                    <form method="POST" action="{% url 'voip:trigger_ai_analysis' c.call_id %}" class="d-inline">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold">
+                            <i class="bi bi-stars me-1"></i>تشغيل تحليل الذكاء الاصطناعي للمكالمة
+                        </button>
+                    </form>
                 </div>
                 {% endif %}
 

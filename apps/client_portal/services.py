@@ -3,7 +3,10 @@ AQAR CRM - Client Portal & Post-Sales Domain Services
 High-performance business logic for client authentication, financial ledger,
 construction progress, digital snagging & inspection, and post-sales ticketing.
 """
+import hmac
 import logging
+import re
+from django.core.cache import cache
 from django.utils import timezone
 from django.db.models import Q
 from apps.client_portal.models import (
@@ -18,23 +21,43 @@ logger = logging.getLogger(__name__)
 class ClientAuthService:
     """خدمات المصادقة وتسجيل دخول المشتري بالهاتف ورمز الـ OTP"""
 
+    OTP_REQUEST_PHONE_LIMIT = 5
+    OTP_REQUEST_IP_LIMIT = 15
+    OTP_RATE_WINDOW_SECONDS = 900  # 15 minutes
+    OTP_MAX_VERIFY_ATTEMPTS = 5
+    OTP_IP_VERIFY_FAIL_LIMIT = 25
+    OTP_LOCKOUT_SECONDS = 900  # 15 minutes
+
     @staticmethod
     def clean_phone(phone):
-        """تنظيف وتوحيد صيغة رقم الهاتف"""
+        """تنظيف وتوحيد صيغة رقم الهاتف (الأرقام فقط)"""
         if not phone:
             return ""
-        return phone.strip().replace(' ', '').replace('-', '').replace('+', '')
+        return re.sub(r'\D', '', str(phone))
+
+    @classmethod
+    def _increment_rate_counter(cls, key, window_seconds):
+        """Atomically increment a cache-backed rate counter without extending window unnecessarily."""
+        current = cache.get(key)
+        if current is None:
+            cache.set(key, 1, timeout=window_seconds)
+            return 1
+        try:
+            return cache.incr(key)
+        except ValueError:
+            cache.set(key, 1, timeout=window_seconds)
+            return 1
 
     @classmethod
     def find_lead_by_phone(cls, phone):
-        """البحث عن العميل برقم الهاتف (بمختلف الصيغ)"""
+        """البحث عن العميل برقم الهاتف (يشترط 9 أرقام على الأقل لمنع تطابق الأرقام القصيرة)"""
         clean_num = cls.clean_phone(phone)
-        if not clean_num:
+        if len(clean_num) < 9:
             return None
 
-        # Look for exact or endswith match
+        suffix = clean_num[-9:]
         lead = Lead.objects.filter(
-            Q(phone__endswith=clean_num[-9:]) | Q(phone=phone)
+            Q(phone__endswith=suffix) | Q(phone=clean_num) | Q(phone=str(phone).strip())
         ).first()
         return lead
 
@@ -58,11 +81,32 @@ class ClientAuthService:
         return account
 
     @classmethod
-    def send_login_otp(cls, phone):
+    def send_login_otp(cls, phone, ip_address=None):
         """
-        توليد وإرسال رمز التحقق OTP لرقم هاتف المشتري.
-        يرجع كائن ClientOTP أو None في حال عدم وجود العميل.
+        توليد وإرسال رمز التحقق OTP لرقم هاتف المشتري مع تطبيق حدود معدل الطلبات.
+        يرجع كائن ClientOTP أو None مع رسالة خطأ.
         """
+        if ip_address:
+            ip_key = f"client_portal:otp_req:ip:{ip_address}"
+            if (cache.get(ip_key) or 0) >= cls.OTP_REQUEST_IP_LIMIT:
+                return None, "تم تجاوز الحد المسموح به لطلبات رمز التحقق من هذا العنوان. يرجى المحاولة بعد 15 دقيقة."
+            cls._increment_rate_counter(ip_key, cls.OTP_RATE_WINDOW_SECONDS)
+
+        clean_num = cls.clean_phone(phone)
+        if len(clean_num) < 9:
+            return None, "رقم الهاتف غير صحيح. يرجى إدخال رقم هاتف مكون من 9 أرقام على الأقل."
+
+        phone_id = clean_num[-9:]
+
+        lock_key = f"client_portal:otp_lock:{phone_id}"
+        if cache.get(lock_key):
+            return None, "تم قفل طلبات التحقق لهذا الرقم مؤقتاً بسبب محاولات خاطئة متكررة. يرجى المحاولة بعد 15 دقيقة."
+
+        phone_key = f"client_portal:otp_req:phone:{phone_id}"
+        if (cache.get(phone_key) or 0) >= cls.OTP_REQUEST_PHONE_LIMIT:
+            return None, "تم تجاوز الحد الأقصى لطلب رموز التحقق لهذا الرقم. يرجى الانتظار 15 دقيقة والمحاولة مجدداً."
+        cls._increment_rate_counter(phone_key, cls.OTP_RATE_WINDOW_SECONDS)
+
         account = cls.get_or_create_client_account(phone)
         if not account:
             return None, "رقم الهاتف غير مسجل كعميل في النظام. يرجى التواصل مع إدارة المبيعات."
@@ -80,35 +124,80 @@ class ClientAuthService:
         return otp, None
 
     @classmethod
-    def verify_otp(cls, phone, code):
+    def verify_otp(cls, phone, code, ip_address=None):
         """
-        التحقق من صحة رمز الـ OTP وإرجاع حساب المشتري.
+        التحقق من صحة رمز الـ OTP بمقارنة آمنة زمنياً مع قفل ضد التخمين (Brute-Force Lockout).
         """
         clean_num = cls.clean_phone(phone)
+        if len(clean_num) < 9:
+            return None, "رقم الهاتف غير صحيح."
+
+        phone_id = clean_num[-9:]
+        lock_key = f"client_portal:otp_lock:{phone_id}"
+        fail_key = f"client_portal:otp_fail:phone:{phone_id}"
+        ip_fail_key = f"client_portal:otp_fail:ip:{ip_address}" if ip_address else None
+
+        if cache.get(lock_key):
+            return None, "تم قفل التحقق مؤقتاً بسبب محاولات خاطئة متكررة. يرجى المحاولة بعد 15 دقيقة."
+
+        if ip_fail_key and (cache.get(ip_fail_key) or 0) >= cls.OTP_IP_VERIFY_FAIL_LIMIT:
+            return None, "تم تجاوز الحد المسموح به لمحاولات التحقق من هذا العنوان. يرجى المحاولة بعد 15 دقيقة."
+
         account = cls.get_or_create_client_account(phone)
         if not account:
             return None, "رقم الهاتف غير مسجل."
 
-        otp = ClientOTP.objects.filter(
-            Q(phone=account.phone) | Q(phone__endswith=clean_num[-9:]),
-            code=code.strip(),
+        latest_otp = ClientOTP.objects.filter(
+            Q(phone=account.phone) | Q(phone__endswith=phone_id),
             is_used=False
-        ).first()
+        ).order_by('-created_at').first()
 
-        if not otp:
-            # Increment attempts on latest OTP
-            latest_otp = ClientOTP.objects.filter(phone=account.phone, is_used=False).first()
-            if latest_otp:
-                latest_otp.attempts += 1
-                latest_otp.save()
-            return None, "رمز التحقق غير صحيح."
+        submitted_code = str(code or '').strip()
 
-        if not otp.is_valid:
+        if not latest_otp:
+            fail_count = cls._increment_rate_counter(fail_key, cls.OTP_LOCKOUT_SECONDS)
+            if ip_fail_key:
+                cls._increment_rate_counter(ip_fail_key, cls.OTP_LOCKOUT_SECONDS)
+            if fail_count >= cls.OTP_MAX_VERIFY_ATTEMPTS:
+                cache.set(lock_key, True, timeout=cls.OTP_LOCKOUT_SECONDS)
+                return None, "تم تجاوز الحد الأقصى لمحاولات الإدخال الخاطئة. تم القفل مؤقتاً لمدة 15 دقيقة."
+            return None, "رمز التحقق غير صحيح أو منتهي الصلاحية."
+
+        if timezone.now() > latest_otp.expires_at:
+            latest_otp.is_used = True
+            latest_otp.save(update_fields=['is_used'])
             return None, "انتهت صلاحية رمز التحقق، يرجى طلب رمز جديد."
 
-        # Mark OTP as used
-        otp.is_used = True
-        otp.save()
+        if latest_otp.attempts >= cls.OTP_MAX_VERIFY_ATTEMPTS:
+            ClientOTP.objects.filter(
+                Q(phone=account.phone) | Q(phone__endswith=phone_id),
+                is_used=False
+            ).update(is_used=True)
+            cache.set(lock_key, True, timeout=cls.OTP_LOCKOUT_SECONDS)
+            return None, "تم تجاوز الحد الأقصى لمحاولات الإدخال الخاطئة. تم القفل مؤقتاً لمدة 15 دقيقة."
+
+        if not hmac.compare_digest(str(latest_otp.code), submitted_code):
+            latest_otp.attempts += 1
+            fail_count = cls._increment_rate_counter(fail_key, cls.OTP_LOCKOUT_SECONDS)
+            if ip_fail_key:
+                cls._increment_rate_counter(ip_fail_key, cls.OTP_LOCKOUT_SECONDS)
+
+            if latest_otp.attempts >= cls.OTP_MAX_VERIFY_ATTEMPTS or fail_count >= cls.OTP_MAX_VERIFY_ATTEMPTS:
+                ClientOTP.objects.filter(
+                    Q(phone=account.phone) | Q(phone__endswith=phone_id),
+                    is_used=False
+                ).update(is_used=True)
+                cache.set(lock_key, True, timeout=cls.OTP_LOCKOUT_SECONDS)
+                return None, "تم تجاوز الحد الأقصى لمحاولات الإدخال الخاطئة. تم القفل مؤقتاً لمدة 15 دقيقة."
+
+            latest_otp.save(update_fields=['attempts'])
+            return None, "رمز التحقق غير صحيح."
+
+        # Mark OTP as used and clear failure/lockout counters
+        latest_otp.is_used = True
+        latest_otp.save(update_fields=['is_used'])
+        cache.delete(fail_key)
+        cache.delete(lock_key)
 
         # Update last login on account
         account.last_login = timezone.now()
@@ -118,7 +207,8 @@ class ClientAuthService:
 
     @staticmethod
     def login_client_session(request, client_account):
-        """تسجيل الدخول في جلسة الويب الخاصة بالبوابة"""
+        """تسجيل الدخول في جلسة الويب الخاصة بالبوابة مع تدوير مفتاح الجلسة لمنع Session Fixation"""
+        request.session.cycle_key()
         request.session['client_account_id'] = client_account.id
         request.session['client_phone'] = client_account.phone
         request.session['client_name'] = client_account.full_name

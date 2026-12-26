@@ -1,5 +1,6 @@
 import re
 from django import template
+from django.utils.html import escape
 from django.utils.safestring import mark_safe
 from apps.ai_assistant.services.data_formatter import get_column_arabic_title, format_table_cell_value
 
@@ -28,7 +29,7 @@ def get_dict_item(dictionary, key):
 
 @register.filter(name='format_ai_markdown')
 def format_ai_markdown_filter(text):
-    """Formats AI Assistant responses into luxurious, structured Arabic HTML matching the PDF."""
+    """Formats AI Assistant responses into luxurious, structured Arabic HTML with strict XSS escaping."""
     if not text:
         return ''
     
@@ -36,6 +37,9 @@ def format_ai_markdown_filter(text):
     
     # 0. Clean suggestions technical tags
     formatted = re.sub(r'\[SUGGESTIONS:\s*[^\]]+\]', '', formatted, flags=re.IGNORECASE)
+
+    # 0b. Strictly HTML-escape all raw text BEFORE inserting trusted Markdown/Bootstrap HTML tags
+    formatted = escape(formatted)
     
     # 1. Convert CRM Links [Title](/path/to/) to rich CRM Badges
     def replace_link(match):

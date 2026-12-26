@@ -1,6 +1,7 @@
 """
 AQAR CRM - Client Portal & Post-Sales Forms
 """
+import re
 from django import forms
 from apps.client_portal.models import (
     ConstructionMilestone, HandoverSession, SnagItem, PostSaleTicket, TicketComment
@@ -23,6 +24,13 @@ class ClientLoginForm(forms.Form):
         }),
         label="رقم الهاتف المسجل بالعقد"
     )
+
+    def clean_phone(self):
+        phone = (self.cleaned_data.get('phone') or '').strip()
+        digits = re.sub(r'\D', '', phone)
+        if len(digits) < 9:
+            raise forms.ValidationError("رقم الهاتف غير صحيح. يرجى إدخال رقم مكون من 9 أرقام على الأقل.")
+        return phone
 
 
 class ClientVerifyOTPForm(forms.Form):

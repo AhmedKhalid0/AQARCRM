@@ -10,14 +10,15 @@ from django.contrib.auth.models import User
 from django.contrib import messages
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
-from django.http import JsonResponse
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.http import JsonResponse, HttpResponseForbidden
 
 from .forms import (
     LoginForm, UserCreateForm, UserUpdateForm, RoleForm,
     UserProfileSelfUpdateForm, UserPasswordChangeCustomForm
 )
 from .models import Role, UserProfile
-from .permissions import has_role, MODULES_REGISTRY, ROLE_PRESETS
+from .permissions import has_role, is_broker_user, MODULES_REGISTRY, ROLE_PRESETS
 
 
 def login_view(request):
@@ -38,7 +39,13 @@ def login_view(request):
             if hasattr(user, 'broker_employee_profile'):
                 return redirect('broker_portal_dashboard')
 
-            next_url = request.GET.get('next', '/')
+            next_url = request.POST.get('next') or request.GET.get('next') or '/'
+            if not url_has_allowed_host_and_scheme(
+                url=next_url,
+                allowed_hosts={request.get_host()},
+                require_https=request.is_secure(),
+            ):
+                next_url = '/'
             return redirect(next_url)
         else:
             messages.error(request, 'اسم المستخدم أو كلمة المرور غير صحيحة.')
@@ -68,7 +75,19 @@ def dashboard_view(request):
     profile = getattr(user, 'profile', None)
     if not profile:
         from .models import Role, UserProfile
-        default_role = Role.objects.filter(is_active=True).first()
+        if user.is_superuser:
+            default_role = Role.objects.filter(name='admin', is_active=True).first()
+        else:
+            default_role = Role.objects.filter(name='sales_agent', is_active=True).first()
+            if not default_role:
+                candidates = Role.objects.filter(is_active=True).exclude(
+                    name__in=['admin', 'sales_manager']
+                ).order_by('-id')
+                default_role = next((r for r in candidates if not r.has_full_access), None)
+        if not default_role:
+            messages.error(request, 'حسابك غير مرتبط بدور وظيفي نشط. يرجى التواصل مع مدير النظام.')
+            logout(request)
+            return redirect('login')
         profile, _ = UserProfile.objects.get_or_create(user=user, defaults={'role': default_role})
     now = timezone.now()
     today = now.date()
@@ -267,7 +286,10 @@ def dashboard_view(request):
 @login_required
 def user_list_view(request):
     """List all users (Admin/Manage Users only)."""
-    if not (request.user.profile.is_admin or request.user.profile.has_perm('settings', 'manage_users')):
+    if is_broker_user(request.user):
+        return HttpResponseForbidden('غير مصرح لشركاء البروكر بالوصول إلى إدارة المستخدمين.')
+    profile = getattr(request.user, 'profile', None)
+    if not (request.user.is_superuser or (profile and (profile.is_admin or profile.has_perm('settings', 'manage_users')))):
         messages.error(request, 'ليس لديك صلاحية الوصول لإدارة المستخدمين.')
         return redirect('dashboard')
 
@@ -320,7 +342,10 @@ def user_list_view(request):
 @login_required
 def user_create_view(request):
     """Create new user."""
-    if not (request.user.profile.is_admin or request.user.profile.has_perm('settings', 'manage_users')):
+    if is_broker_user(request.user):
+        return HttpResponseForbidden('غير مصرح لشركاء البروكر بالوصول إلى إدارة المستخدمين.')
+    profile = getattr(request.user, 'profile', None)
+    if not (request.user.is_superuser or (profile and (profile.is_admin or profile.has_perm('settings', 'manage_users')))):
         messages.error(request, 'ليس لديك صلاحية لإضافة مستخدمين.')
         return redirect('dashboard')
 
@@ -364,7 +389,10 @@ def user_create_view(request):
 @login_required
 def user_update_view(request, pk):
     """Update existing user."""
-    if not (request.user.profile.is_admin or request.user.profile.has_perm('settings', 'manage_users')):
+    if is_broker_user(request.user):
+        return HttpResponseForbidden('غير مصرح لشركاء البروكر بالوصول إلى إدارة المستخدمين.')
+    req_profile = getattr(request.user, 'profile', None)
+    if not (request.user.is_superuser or (req_profile and (req_profile.is_admin or req_profile.has_perm('settings', 'manage_users')))):
         messages.error(request, 'ليس لديك صلاحية لتعديل المستخدمين.')
         return redirect('dashboard')
 
@@ -436,7 +464,10 @@ def _parse_permissions_from_post(post_data):
 @login_required
 def role_list_view(request):
     """List all user roles with active user counts and enabled modules."""
-    if not (request.user.profile.is_admin or request.user.profile.has_perm('settings', 'manage_roles')):
+    if is_broker_user(request.user):
+        return HttpResponseForbidden('غير مصرح لشركاء البروكر بالوصول إلى إدارة الأدوار.')
+    profile = getattr(request.user, 'profile', None)
+    if not (request.user.is_superuser or (profile and (profile.is_admin or profile.has_perm('settings', 'manage_roles')))):
         messages.error(request, 'ليس لديك صلاحية الوصول لإدارة الأدوار والصلاحيات.')
         return redirect('dashboard')
 
@@ -455,7 +486,10 @@ def role_list_view(request):
 @login_required
 def role_create_view(request):
     """Create a new role with dynamic permissions matrix."""
-    if not (request.user.profile.is_admin or request.user.profile.has_perm('settings', 'manage_roles')):
+    if is_broker_user(request.user):
+        return HttpResponseForbidden('غير مصرح لشركاء البروكر بالوصول إلى إدارة الأدوار.')
+    profile = getattr(request.user, 'profile', None)
+    if not (request.user.is_superuser or (profile and (profile.is_admin or profile.has_perm('settings', 'manage_roles')))):
         messages.error(request, 'ليس لديك صلاحية لإنشاء أدوار جديدة.')
         return redirect('dashboard')
 
@@ -485,7 +519,10 @@ def role_create_view(request):
 @login_required
 def role_update_view(request, pk):
     """Edit existing role and its permissions matrix."""
-    if not (request.user.profile.is_admin or request.user.profile.has_perm('settings', 'manage_roles')):
+    if is_broker_user(request.user):
+        return HttpResponseForbidden('غير مصرح لشركاء البروكر بالوصول إلى إدارة الأدوار.')
+    profile = getattr(request.user, 'profile', None)
+    if not (request.user.is_superuser or (profile and (profile.is_admin or profile.has_perm('settings', 'manage_roles')))):
         messages.error(request, 'ليس لديك صلاحية لتعديل هذا الدور.')
         return redirect('dashboard')
 
@@ -522,7 +559,10 @@ def role_update_view(request, pk):
 @login_required
 def role_delete_view(request, pk):
     """Deactivate or delete a role if no users are attached."""
-    if not (request.user.profile.is_admin or request.user.profile.has_perm('settings', 'manage_roles')):
+    if is_broker_user(request.user):
+        return HttpResponseForbidden('غير مصرح لشركاء البروكر بالوصول إلى إدارة الأدوار.')
+    profile = getattr(request.user, 'profile', None)
+    if not (request.user.is_superuser or (profile and (profile.is_admin or profile.has_perm('settings', 'manage_roles')))):
         messages.error(request, 'ليس لديك صلاحية لحذف الأدوار.')
         return redirect('dashboard')
 
@@ -552,6 +592,8 @@ def profile_view(request):
     """
     عرض وتعديل الملف الشخصي للمستخدم وتغيير كلمة المرور واستعراض الصلاحيات والأداء.
     """
+    if is_broker_user(request.user):
+        return HttpResponseForbidden('غير مصرح لشركاء البروكر بالوصول إلى ملف الموظف الداخلي.')
     user = request.user
     profile = getattr(user, 'profile', None)
     active_tab = request.POST.get('active_tab', 'profile_info') if request.method == 'POST' else 'profile_info'

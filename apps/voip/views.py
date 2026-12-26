@@ -2,14 +2,23 @@
 VoIP App Views - Settings, Click-to-Call, Softphone endpoints,
 Missed Calls Dashboard, and Call Log History.
 """
+import base64
+import hashlib
+import hmac
 import json
 import logging
+import os
+import secrets
+from functools import wraps
+from django.conf import settings
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.csrf import csrf_exempt
-from django.http import JsonResponse, HttpResponse
+from django.views.decorators.http import require_POST
+from django.http import JsonResponse, HttpResponse, HttpResponseForbidden
 from django.contrib import messages
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.contrib.auth.models import User
 from django.core.paginator import Paginator
 from django.db.models import Q, Count
@@ -27,7 +36,50 @@ from apps.settings_app.decorators import require_module
 logger = logging.getLogger(__name__)
 
 
+def forbid_broker_users(view_func):
+    """Rejects external broker portal users from internal CRM VoIP endpoints."""
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        if request.user.is_authenticated and hasattr(request.user, 'broker_employee_profile'):
+            if (
+                request.headers.get('Accept', '').startswith('application/json')
+                or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+            ):
+                return JsonResponse({'status': 'error', 'message': 'غير مصرح لحسابات البروكرز بالوصول للسنترال.'}, status=403)
+            return HttpResponseForbidden('غير مصرح لحسابات البروكرز بالوصول للسنترال.')
+        return view_func(request, *args, **kwargs)
+    return _wrapped
+
+
+def _safe_referer_redirect(request, fallback_url_name: str):
+    """Redirects to HTTP_REFERER only if it belongs to an allowed host."""
+    referer = request.META.get('HTTP_REFERER', '')
+    if referer and url_has_allowed_host_and_scheme(
+        url=referer,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return redirect(referer)
+    return redirect(fallback_url_name)
+
+
+def _verify_twilio_signature(request, auth_token: str, provided_signature: str) -> bool:
+    """Verifies Twilio X-Twilio-Signature HMAC-SHA1 request signature."""
+    if not auth_token or not provided_signature:
+        return False
+    url = request.build_absolute_uri()
+    data_str = url
+    if request.POST:
+        for key in sorted(request.POST.keys()):
+            data_str += f"{key}{request.POST[key]}"
+    computed = base64.b64encode(
+        hmac.new(auth_token.encode('utf-8'), data_str.encode('utf-8'), hashlib.sha1).digest()
+    ).decode('utf-8')
+    return hmac.compare_digest(provided_signature, computed)
+
+
 @login_required
+@forbid_broker_users
 @require_module('voip')
 def voip_settings_view(request):
     """
@@ -89,7 +141,7 @@ def voip_settings_view(request):
         elif action == 'save_extension':
             user_id = request.POST.get('user_id')
             ext_num = request.POST.get('extension_number')
-            sip_pass = request.POST.get('sip_password', '123456')
+            sip_pass = (request.POST.get('sip_password') or '').strip() or secrets.token_urlsafe(12)
             forward_mob = request.POST.get('forward_to_mobile', '')
             webrtc_on = request.POST.get('is_webrtc_enabled') == 'on'
 
@@ -121,6 +173,7 @@ def voip_settings_view(request):
 
 
 @login_required
+@forbid_broker_users
 @require_module('voip')
 def initiate_call_view(request):
     """
@@ -145,6 +198,7 @@ def initiate_call_view(request):
 
 
 @login_required
+@forbid_broker_users
 def hangup_call_view(request):
     """
     Finalizes a call, records duration and notes.
@@ -176,6 +230,7 @@ def hangup_call_view(request):
 
 
 @login_required
+@forbid_broker_users
 @require_module('voip')
 def call_list_view(request):
     """
@@ -225,6 +280,7 @@ def call_list_view(request):
 
 
 @login_required
+@forbid_broker_users
 @require_module('voip')
 def missed_calls_dashboard_view(request):
     """
@@ -262,6 +318,8 @@ def missed_calls_dashboard_view(request):
 
 
 @login_required
+@forbid_broker_users
+@require_POST
 def mark_callback_completed_view(request, call_id):
     """
     Marks a missed call as callback completed.
@@ -273,15 +331,22 @@ def mark_callback_completed_view(request, call_id):
     call_record.save()
 
     messages.success(request, f'تم توثيق معاودة الاتصال بالرقم {call_record.caller_number} بنجاح ✅')
-    return redirect(request.META.get('HTTP_REFERER', 'voip:missed_calls'))
+    return _safe_referer_redirect(request, 'voip:missed_calls')
 
 
 @login_required
+@forbid_broker_users
 def simulate_incoming_call_view(request):
     """
     Testing / Simulation tool for receiving an inbound call, verifying Screen Pop-up,
-    auto lead creation, and routing.
+    auto lead creation, and routing. Restricted to DEBUG mode or superusers.
     """
+    if not (settings.DEBUG or request.user.is_superuser):
+        return JsonResponse(
+            {'status': 'error', 'message': 'غير مصرح باستخدام أداة محاكاة المكالمات الواردة.'},
+            status=403
+        )
+
     if request.method == 'POST':
         caller_num = request.POST.get('caller_number', '01099887766')
         res = handle_inbound_call_event(caller_num)
@@ -291,6 +356,8 @@ def simulate_incoming_call_view(request):
 
 
 @login_required
+@forbid_broker_users
+@require_POST
 def trigger_ai_analysis_view(request, call_id):
     """
     On-demand trigger to analyze or re-analyze a CallRecord with AI.
@@ -303,19 +370,55 @@ def trigger_ai_analysis_view(request, call_id):
         return render(request, 'voip/partials/_ai_analysis_card.html', {'call': call_record})
 
     messages.success(request, 'تم تحليل المكالمة بالذكاء الاصطناعي بنجاح ✨')
-    return redirect(request.META.get('HTTP_REFERER', 'voip:call_list'))
+    return _safe_referer_redirect(request, 'voip:call_list')
 
 
 @csrf_exempt
 def call_webhook_view(request):
     """
     Generic webhook endpoint for PBX (Asterisk / FreePBX / Twilio) event notifications.
+    Enforces X-VoIP-Webhook-Secret header or Twilio X-Twilio-Signature HMAC-SHA1 verification.
     """
     if request.method != 'POST':
         return HttpResponse('Method not allowed', status=405)
 
+    config = VoIPConfig.get_solo()
+    env_secret = os.getenv('VOIP_WEBHOOK_SECRET', '').strip()
+    auth_token = (config.auth_token or '').strip()
+    ami_secret = (config.ami_secret or '').strip()
+    allowed_secrets = [s for s in (env_secret, auth_token, ami_secret) if s]
+
+    if allowed_secrets:
+        provided_secret = request.headers.get('X-VoIP-Webhook-Secret', '').strip()
+        twilio_signature = request.headers.get('X-Twilio-Signature', '').strip()
+
+        secret_ok = bool(
+            provided_secret and any(hmac.compare_digest(provided_secret, s) for s in allowed_secrets)
+        )
+        twilio_ok = bool(
+            twilio_signature and any(
+                _verify_twilio_signature(request, s, twilio_signature)
+                for s in [tok for tok in (auth_token, env_secret) if tok]
+            )
+        )
+
+        if not (secret_ok or twilio_ok):
+            logger.warning("VoIP Webhook rejected: invalid or missing webhook secret/signature.")
+            return JsonResponse({'status': 'error', 'message': 'Invalid webhook signature or secret'}, status=403)
+    else:
+        # Reject unauthenticated webhooks in production or non-mock provider configurations
+        if not settings.DEBUG or config.provider != 'mock':
+            logger.warning("VoIP Webhook rejected: no webhook secret configured.")
+            return JsonResponse({'status': 'error', 'message': 'Webhook secret not configured'}, status=403)
+
     try:
-        data = json.loads(request.body) if request.body else request.POST.dict()
+        if request.content_type and 'application/json' in request.content_type:
+            data = json.loads(request.body) if request.body else {}
+        elif request.POST:
+            data = request.POST.dict()
+        else:
+            data = json.loads(request.body) if request.body else {}
+
         event_type = data.get('event') or data.get('CallStatus')
         call_id = data.get('call_id') or data.get('CallSid')
 

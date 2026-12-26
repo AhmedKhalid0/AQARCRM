@@ -1,10 +1,12 @@
 """Views for AI Executive Assistant & Chat with CRM Data."""
 import io
 import json
+from functools import wraps
 from django.shortcuts import render, get_object_or_404, redirect
-from django.http import HttpResponse, JsonResponse
+from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST, require_GET
+from django.utils.html import escape
 from django.utils.timezone import now
 import openpyxl
 
@@ -18,7 +20,20 @@ from .services.quota_service import AIQuotaService
 from apps.settings_app.decorators import require_module
 
 
+def forbid_broker_users(view_func):
+    """Rejects external broker portal users from internal CRM AI Assistant endpoints."""
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        if request.user.is_authenticated and hasattr(request.user, 'broker_employee_profile'):
+            if request.headers.get('Accept', '').startswith('application/json'):
+                return JsonResponse({'error': 'غير مصرح لحسابات البروكرز بالوصول للمساعد الذكي.'}, status=403)
+            return HttpResponseForbidden('غير مصرح لحسابات البروكرز بالوصول للمساعد الذكي.')
+        return view_func(request, *args, **kwargs)
+    return _wrapped
+
+
 @login_required
+@forbid_broker_users
 @require_module('ai_assistant')
 def ai_chat_page_view(request):
     """Renders the dedicated standalone AI chat workspace page."""
@@ -47,6 +62,7 @@ def ai_chat_page_view(request):
 
 
 @login_required
+@forbid_broker_users
 @require_module('ai_assistant')
 def ai_chat_drawer_view(request):
     """Renders the AI chat drawer with active conversation and quick prompt chips."""
@@ -85,6 +101,7 @@ def ai_chat_drawer_view(request):
 
 
 @login_required
+@forbid_broker_users
 @require_POST
 @require_module('ai_assistant')
 def ai_chat_send_message_view(request):
@@ -201,6 +218,7 @@ def ai_chat_send_message_view(request):
 
 
 @login_required
+@forbid_broker_users
 @require_POST
 def ai_chat_clear_view(request):
     """Clears messages in the active session."""
@@ -225,6 +243,7 @@ def ai_chat_clear_view(request):
 
 
 @login_required
+@forbid_broker_users
 def ai_sessions_list_view(request):
     """Returns the list of user's past chat sessions for the history drawer."""
     sessions = AIChatSession.objects.filter(user=request.user).order_by('-updated_at')
@@ -236,6 +255,7 @@ def ai_sessions_list_view(request):
 
 
 @login_required
+@forbid_broker_users
 @require_POST
 def ai_session_new_view(request):
     """Creates a new active chat session and loads empty state."""
@@ -262,6 +282,7 @@ def ai_session_new_view(request):
 
 
 @login_required
+@forbid_broker_users
 def ai_session_switch_view(request, session_id):
     """Switches active session and loads its messages."""
     session = get_object_or_404(AIChatSession, id=session_id, user=request.user)
@@ -287,6 +308,7 @@ def ai_session_switch_view(request, session_id):
 
 
 @login_required
+@forbid_broker_users
 @require_POST
 def ai_session_delete_view(request, session_id):
     """Deletes a chat session."""
@@ -314,6 +336,7 @@ from apps.ai_assistant.services.data_formatter import get_column_arabic_title, f
 
 
 @login_required
+@forbid_broker_users
 @require_GET
 def ai_chat_export_excel_view(request, message_id):
     """Exports raw query results from an AI message to an Excel file with Arabic column headers."""
@@ -378,6 +401,7 @@ def ai_chat_export_excel_view(request, message_id):
 
 
 @login_required
+@forbid_broker_users
 def ai_chat_export_pdf_view(request, message_id):
     """Generates and downloads an executive branded AI PDF report."""
     from .services.pdf_report_service import generate_ai_executive_pdf
@@ -406,6 +430,7 @@ from .services.recommendation_engine import (
 
 
 @login_required
+@forbid_broker_users
 def ai_lead_recommendations_view(request, lead_id):
     """Returns top recommended units for a lead (HTML partial)."""
     lead = get_object_or_404(Lead, id=lead_id)
@@ -418,6 +443,7 @@ def ai_lead_recommendations_view(request, lead_id):
 
 
 @login_required
+@forbid_broker_users
 def ai_unit_buyers_match_view(request, unit_id):
     """Returns top matched buyers/leads for a unit (HTML partial)."""
     unit = get_object_or_404(Unit, id=unit_id)
@@ -430,6 +456,7 @@ def ai_unit_buyers_match_view(request, unit_id):
 
 
 @login_required
+@forbid_broker_users
 def ai_generate_pitch_view(request):
     """Generates AI WhatsApp sales pitch for a specific lead and unit."""
     lead_id = request.GET.get('lead_id') or request.POST.get('lead_id')
@@ -455,15 +482,16 @@ def ai_generate_pitch_view(request):
 
 
 @login_required
+@forbid_broker_users
 @require_POST
 def ai_chat_confirm_action_view(request, message_id):
     """Confirms and executes an AI-staged pending action (Human-in-the-Loop)."""
-    message = get_object_or_404(AIChatMessage, id=message_id)
+    message = get_object_or_404(AIChatMessage, id=message_id, session__user=request.user)
     from .services.action_service import execute_confirmed_ai_action
     exec_res = execute_confirmed_ai_action(message, request.user)
     
     if not exec_res.get("success"):
-        err_msg = exec_res.get("error", "تعذر تنفيذ الإجراء.")
+        err_msg = escape(exec_res.get("error", "تعذر تنفيذ الإجراء."))
         return HttpResponse(
             f'<div class="alert alert-danger p-2.5 small mb-0 rounded-3 shadow-2xs d-flex align-items-center gap-2">'
             f'<i class="bi bi-exclamation-triangle-fill text-danger fs-5"></i> <span>{err_msg}</span></div>',
@@ -474,10 +502,11 @@ def ai_chat_confirm_action_view(request, message_id):
 
 
 @login_required
+@forbid_broker_users
 @require_POST
 def ai_chat_cancel_action_view(request, message_id):
     """Cancels an AI-staged pending action."""
-    message = get_object_or_404(AIChatMessage, id=message_id)
+    message = get_object_or_404(AIChatMessage, id=message_id, session__user=request.user)
     if message.has_pending_action:
         data = dict(message.pending_action_json)
         data['status'] = 'cancelled'

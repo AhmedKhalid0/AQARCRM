@@ -1,9 +1,10 @@
 """
 Notifications API Views.
 """
-from rest_framework import viewsets, permissions, status
+from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from apps.accounts.permissions import IsInternalCRMUser
 from .models import Notification
 from .serializers import NotificationSerializer
 
@@ -11,7 +12,7 @@ from .serializers import NotificationSerializer
 class NotificationViewSet(viewsets.ModelViewSet):
     """إشعارات وتنبيهات المستخدم الحالية"""
     serializer_class = NotificationSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsInternalCRMUser]
     http_method_names = ['get', 'post', 'delete']
 
     def get_queryset(self):
@@ -20,6 +21,9 @@ class NotificationViewSet(viewsets.ModelViewSet):
         if not self.request.user.is_authenticated:
             return Notification.objects.none()
         return Notification.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
 
     @action(detail=True, methods=['post'])
     def mark_read(self, request, pk=None):

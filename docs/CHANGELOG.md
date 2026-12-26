@@ -6,6 +6,45 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [2.0.0] - 2026-12-26
+
+### Added - Flagship Open-Source Release, Portals, R2 Storage & Modular SaaS Gating
+- **Pillar 4 — Buyer Self-Service & Post-Sales Portal (`apps/client_portal`)**:
+  - Passwordless phone + 6-digit OTP authentication (`ClientAccount`, `ClientOTP`) with strict session isolation.
+  - Real-time buyer financial ledger displaying contracted units, installment schedules, payment statuses, and cheque progress.
+  - Construction progress milestones (`ConstructionMilestone`) with completion percentages and private Cloudflare R2 photo/drone galleries.
+  - Digital unit handover, snagging inspection checklists, and post-sales maintenance/service ticketing workflows.
+- **Multi-Tier Broker Partner Portal (`apps/brokers`)**:
+  - Hierarchical external agency roles (`broker_admin` and `broker_agent`) with project-level access scoping (`allowed_projects`).
+  - Independent split commission rates for broker agencies and executing sub-agents, alongside configurable `first_deal_only` vs. `all_deals` lifetime policies.
+  - Live countdown temporary unit reservations (`BrokerUnitHold`) with configurable hold durations, per-agent active hold caps, automatic expiry release, and direct contract conversion.
+- **Multi-Tenant Cloudflare R2 Storage Engine (`apps/common`)**:
+  - Tenant-isolated private R2 object prefixes with zero egress fees and optional tenant **Bring Your Own Storage (BYOS)** support.
+  - Per-tenant GB storage quota enforcement tied to SaaS subscription plans.
+  - Fail-closed, role-gated presigned media proxy issuing short-lived 15-minute presigned URLs.
+- **Granular SaaS Feature Gating & Master Cockpit (`apps/saas_master`, `apps/settings_app`)**:
+  - Database-per-Tenant isolation (`aqar_<slug>`) with automated CLI and dashboard provisioning, suspension, and scheduled off-site backups.
+  - Modular feature flags per subscription plan/tenant alongside `max_users`, storage GB, and monthly AI token limits.
+- **Open-Source Community & Release Infrastructure**:
+  - Released under **Apache License 2.0 (`Apache-2.0`)** with mandatory source & author attribution (`LICENSE` + `NOTICE`).
+  - Added `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.gitattributes`, and GitHub Issue/PR templates (`.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md`).
+  - Published flagship bilingual documentation (`README.md` in English + `README.ar.md` in Arabic) with 7 real production UI screenshots in `docs/images/`.
+  - Expanded automated test coverage to **757 passing pytest tests (100% pass rate)**, including dedicated security hardening suites.
+
+### Security - Enterprise Security Hardening
+- **AI SQL Guardrail**: Hardened `ai_assistant` analytical SQL execution with strict read-only `SELECT` allowlisting, rejecting mutations, stacked statements, and sensitive credential/auth tables.
+- **HMAC-SHA256 Webhook Authentication**: Enforced cryptographic signature verification on inbound WhatsApp Cloud API, Meta Lead Ads, and VoIP webhooks.
+- **Fail-Closed Media & Portal Isolation**: Blocked unauthorized cross-tenant, cross-broker, and cross-buyer data/media access across CRM views, broker portals, client portals, and presigned R2 endpoints.
+- **OTP Rate Limiting & Brute-Force Lockouts**: Added cooldowns, single-use invalidation, and attempt lockouts on buyer portal OTP issuance and verification.
+- **SSRF Defense & Container Hardening**: Blocked private/loopback/link-local IP targets on outbound HTTP integrations, migrated production Docker services to non-root execution, hardened Nginx security headers, and restricted OpenAPI docs (`/api/docs/`, `/api/redoc/`, `/api/schema/`) to admin/staff users.
+
+### Changed - Workspace Hygiene & Deployment Alignment
+- Removed tracked backup archives (`backups/`) and local agent tooling (`.agents/`) from version control and updated `.gitignore` (while allowing tracked documentation screenshots in `docs/images/`).
+- Sanitized deployment guides (`docs/DEPLOYMENT.md`) and documentation diagrams to use RFC-safe placeholder domains (`*.example.com`).
+- Standardized Docker production quick-start instructions around `.env.production.example` and hardened `docker-compose.yml`.
+
+---
+
 ## [1.2.0] - 2026-08-20
 
 ### Added - User Profile Self-Management & Secure Password Change (`ACC-01` & `ACC-02`)

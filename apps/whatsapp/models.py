@@ -11,7 +11,8 @@ class WhatsAppConfig(models.Model):
     access_token = models.TextField(blank=True, verbose_name='Permanent Access Token')
     verify_token = models.CharField(
         max_length=255,
-        default='aqar_crm_meta_webhook_secret_2026',
+        blank=True,
+        default='',
         verbose_name='Webhook Verification Token (كود التحقق)'
     )
     app_secret = models.CharField(max_length=255, blank=True, verbose_name='Meta App Secret (للتحقق الأمني)')

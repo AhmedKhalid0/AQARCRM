@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import json
 import logging
 from django.http import HttpResponse, JsonResponse
@@ -25,18 +27,32 @@ class MetaLeadGenWebhookView(View):
         challenge = request.GET.get('hub.challenge')
 
         config = MetaLeadGenConfig.get_solo()
+        expected_token = (config.verify_token or '').strip()
 
-        if mode == 'subscribe' and token == config.verify_token:
+        if mode == 'subscribe' and expected_token and hmac.compare_digest(token or '', expected_token):
             logger.info("Meta LeadGen Webhook challenge verified successfully.")
-            return HttpResponse(challenge, content_type='text/plain', status=200)
+            return HttpResponse(challenge or '', content_type='text/plain', status=200)
 
-        logger.warning(f"Meta LeadGen Webhook verification failed. Token received: {token}")
+        logger.warning("Meta LeadGen Webhook verification failed.")
         return HttpResponse('Verification token mismatch', status=403)
 
     def post(self, request, *args, **kwargs):
         """
-        استقبال إشعار ليد جديد من استمارة فيسبوك/إنستجرام
+        استقبال إشعار ليد جديد من استمارة فيسبوك/إنستجرام مع التحقق من توقيع Meta HMAC-SHA256
         """
+        config = MetaLeadGenConfig.get_solo()
+        app_secret = (config.app_secret or '').strip()
+        if app_secret:
+            signature_header = request.headers.get('X-Hub-Signature-256', '').strip()
+            expected_signature = 'sha256=' + hmac.new(
+                app_secret.encode('utf-8'),
+                request.body,
+                hashlib.sha256
+            ).hexdigest()
+            if not signature_header or not hmac.compare_digest(signature_header, expected_signature):
+                logger.warning("Meta LeadGen Webhook rejected: missing or invalid X-Hub-Signature-256.")
+                return JsonResponse({'error': 'Invalid signature'}, status=403)
+
         try:
             body_unicode = request.body.decode('utf-8')
             payload = json.loads(body_unicode) if body_unicode else {}

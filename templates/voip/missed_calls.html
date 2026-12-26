@@ -141,9 +141,12 @@
                                     <i class="bi bi-telephone-fill me-1"></i>معاودة الاتصال
                                 </button>
                                 {% if not c.is_callback_completed %}
-                                <a href="{% url 'voip:mark_callback_completed' c.call_id %}" class="btn btn-sm btn-outline-primary rounded-pill px-2" title="توثيق إتمام المعاودة">
-                                    <i class="bi bi-check2-all"></i>
-                                </a>
+                                <form method="POST" action="{% url 'voip:mark_callback_completed' c.call_id %}" class="d-inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill px-2" title="توثيق إتمام المعاودة">
+                                        <i class="bi bi-check2-all"></i>
+                                    </button>
+                                </form>
                                 {% endif %}
                             </div>
                         </td>

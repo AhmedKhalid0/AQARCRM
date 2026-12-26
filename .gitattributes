@@ -1,0 +1,4 @@
+templates/** linguist-vendored
+static/** linguist-vendored
+schema.yml linguist-generated=true
+docs/** linguist-documentation

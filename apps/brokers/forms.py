@@ -1,3 +1,4 @@
+import secrets
 from decimal import Decimal
 from django import forms
 from django.contrib.auth.models import User
@@ -86,11 +87,16 @@ class BrokerCompanyForm(forms.ModelForm):
         portal_username = cleaned_data.get('portal_username', '').strip()
 
         if portal_username:
-            existing_user = User.objects.filter(username=portal_username).first()
-            if existing_user:
-                admin_emp = self.instance.employees.filter(role='broker_admin', user=existing_user).first() if self.instance and self.instance.pk else None
-                if not admin_emp:
-                    self.add_error('portal_username', 'اسم المستخدم هذا مستخدم بالفعل في النظام، يرجى اختيار اسم مستخدم آخر.')
+            admin_emp = (
+                self.instance.employees.filter(role='broker_admin', user__isnull=False).first()
+                if self.instance and self.instance.pk else None
+            )
+            current_user_pk = admin_emp.user_id if admin_emp else None
+            qs = User.objects.filter(username__iexact=portal_username)
+            if current_user_pk:
+                qs = qs.exclude(pk=current_user_pk)
+            if qs.exists():
+                self.add_error('portal_username', 'اسم المستخدم هذا مستخدم بالفعل في النظام، يرجى اختيار اسم مستخدم آخر.')
 
         return cleaned_data
 
@@ -113,15 +119,19 @@ class BrokerCompanyForm(forms.ModelForm):
 
             if admin_emp.user:
                 user = admin_emp.user
+                if User.objects.filter(username__iexact=portal_username).exclude(pk=user.pk).exists():
+                    raise forms.ValidationError('اسم المستخدم هذا مستخدم بالفعل في النظام.')
                 user.username = portal_username
                 if portal_password:
                     user.set_password(portal_password)
                 user.is_active = broker.is_active
                 user.save()
             else:
+                if User.objects.filter(username__iexact=portal_username).exists():
+                    raise forms.ValidationError('اسم المستخدم هذا مستخدم بالفعل في النظام.')
                 user = User.objects.create_user(
                     username=portal_username,
-                    password=portal_password or 'Broker@123456',
+                    password=portal_password or secrets.token_urlsafe(12),
                     email=broker.email or ''
                 )
                 admin_emp.user = user
@@ -167,17 +177,39 @@ class BrokerEmployeeForm(forms.ModelForm):
         if self.instance and self.instance.pk and self.instance.user:
             self.fields['username'].initial = self.instance.user.username
 
+    def clean_username(self):
+        username = (self.cleaned_data.get('username') or '').strip()
+        if not username:
+            return ''
+        current_user_pk = (
+            self.instance.user_id
+            if self.instance and self.instance.pk and self.instance.user_id
+            else None
+        )
+        qs = User.objects.filter(username__iexact=username)
+        if current_user_pk:
+            qs = qs.exclude(pk=current_user_pk)
+        if qs.exists():
+            raise forms.ValidationError(
+                'اسم المستخدم هذا مستخدم بالفعل في النظام، يرجى اختيار اسم مستخدم آخر.'
+            )
+        return username
+
     def save(self, broker, commit=True):
         employee = super().save(commit=False)
         employee.broker = broker
 
-        username = self.cleaned_data.get('username', '').strip()
-        password = self.cleaned_data.get('password', '').strip()
-        email = self.cleaned_data.get('email', '').strip()
+        username = (self.cleaned_data.get('username') or '').strip()
+        password = (self.cleaned_data.get('password') or '').strip()
+        email = (self.cleaned_data.get('email') or '').strip()
 
         if username:
             if employee.user:
                 user = employee.user
+                if User.objects.filter(username__iexact=username).exclude(pk=user.pk).exists():
+                    raise forms.ValidationError(
+                        'اسم المستخدم هذا مستخدم بالفعل في النظام، يرجى اختيار اسم مستخدم آخر.'
+                    )
                 user.username = username
                 if email:
                     user.email = email
@@ -185,14 +217,16 @@ class BrokerEmployeeForm(forms.ModelForm):
                     user.set_password(password)
                 user.save()
             else:
-                user = User.objects.filter(username=username).first()
-                if not user:
-                    user = User.objects.create_user(
-                        username=username,
-                        email=email,
-                        password=password or 'broker123456',
-                        first_name=employee.full_name
+                if User.objects.filter(username__iexact=username).exists():
+                    raise forms.ValidationError(
+                        'اسم المستخدم هذا مستخدم بالفعل في النظام، يرجى اختيار اسم مستخدم آخر.'
                     )
+                user = User.objects.create_user(
+                    username=username,
+                    email=email,
+                    password=password or secrets.token_urlsafe(12),
+                    first_name=employee.full_name
+                )
                 employee.user = user
 
         if commit:

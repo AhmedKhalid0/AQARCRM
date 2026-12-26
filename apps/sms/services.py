@@ -2,6 +2,8 @@ import re
 import json
 import uuid
 import base64
+import socket
+import ipaddress
 import urllib.request
 import urllib.parse
 import urllib.error
@@ -11,6 +13,93 @@ from django.db import transaction
 from .models import SMSGatewayConfig, SMSTemplate, SMSMessageLog, SMSCampaign
 from apps.settings_app.models import SystemSettings
 from apps.activities.models import Activity, ActivityType
+
+
+def _is_disallowed_ip(ip_obj) -> bool:
+    """Returns True if the IP address is loopback, private, link-local, multicast, reserved, or unspecified."""
+    if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped:
+        ip_obj = ip_obj.ipv4_mapped
+    return (
+        ip_obj.is_private
+        or ip_obj.is_loopback
+        or ip_obj.is_link_local
+        or ip_obj.is_multicast
+        or ip_obj.is_reserved
+        or ip_obj.is_unspecified
+    )
+
+
+def _validate_external_http_url(url: str) -> str:
+    """
+    Validates that a configured SMS gateway URL uses http/https and resolves strictly
+    to public external IP addresses (blocks file://, loopback, RFC1918, cloud metadata, IPv6 ::1, etc.).
+    Raises ValueError if invalid or disallowed.
+    """
+    if not url or not isinstance(url, str):
+        raise ValueError("رابط البوابة المخصصة غير صالح.")
+
+    cleaned_url = url.strip()
+    parsed = urllib.parse.urlparse(cleaned_url)
+
+    if parsed.scheme.lower() not in ('http', 'https'):
+        raise ValueError("يُسمح فقط ببروتوكول HTTP أو HTTPS لرابط البوابة المخصصة.")
+
+    hostname = parsed.hostname
+    if not hostname:
+        raise ValueError("رابط البوابة المخصصة لا يحتوي على اسم مضيف (hostname) صالح.")
+
+    lowered_host = hostname.lower().rstrip('.')
+    if (
+        lowered_host in ('localhost', 'localhost.localdomain')
+        or lowered_host.endswith('.local')
+        or lowered_host.endswith('.internal')
+    ):
+        raise ValueError("غير مسموح بالاتصال بعناوين الشبكة المحلية أو الداخلية.")
+
+    # Direct IP literal check first
+    try:
+        ip_literal = ipaddress.ip_address(hostname.split('%', 1)[0])
+    except ValueError:
+        ip_literal = None
+
+    if ip_literal is not None:
+        if _is_disallowed_ip(ip_literal):
+            raise ValueError("غير مسموح بالاتصال بعناوين IP داخلية أو محجوزة (SSRF Blocked).")
+        return cleaned_url
+
+    # Resolve DNS and verify every resolved IP address
+    port = parsed.port or (443 if parsed.scheme.lower() == 'https' else 80)
+    try:
+        addr_info = socket.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
+    except socket.gaierror as exc:
+        raise ValueError(f"تعذر تحليل اسم النطاق ({hostname}): {exc}")
+
+    if not addr_info:
+        raise ValueError("لم يتم العثور على عنوان IP صالح لنطاق البوابة المخصصة.")
+
+    for _, _, _, _, sockaddr in addr_info:
+        ip_str = str(sockaddr[0]).split('%', 1)[0]
+        ip_obj = ipaddress.ip_address(ip_str)
+        if _is_disallowed_ip(ip_obj):
+            raise ValueError("غير مسموح بالاتصال بعناوين IP داخلية أو محجوزة (SSRF Blocked).")
+
+    return cleaned_url
+
+
+class _SafeHTTPRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Validates HTTP redirect targets against SSRF before following them."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _validate_external_http_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _urlopen_validated(req, timeout: int = 15):
+    """Opens an already-validated HTTP(S) request while also blocking SSRF via HTTP redirects."""
+    if getattr(urllib.request.urlopen, '__module__', '') == 'urllib.request':
+        opener = urllib.request.build_opener(_SafeHTTPRedirectHandler())
+        return opener.open(req, timeout=timeout)
+    return urllib.request.urlopen(req, timeout=timeout)
 
 
 class PhoneNormalizer:
@@ -267,7 +356,13 @@ class VodafoneEgyptSMSProvider(BaseSMSProvider):
 
     def send_sms(self, to_phone: str, message_text: str, sender_id: str = None) -> tuple[bool, str, str]:
         sender = self.config.sender_id or sender_id or 'AQAR'
-        endpoint = self.config.custom_api_url or "https://messaging.vodafone.com.eg/api/v1/messages"
+        if self.config.custom_api_url:
+            try:
+                endpoint = _validate_external_http_url(self.config.custom_api_url)
+            except ValueError as e:
+                return False, "", f"رابط غير آمن مرفوض أمنياً: {str(e)}"
+        else:
+            endpoint = "https://messaging.vodafone.com.eg/api/v1/messages"
         
         headers = {
             'Content-Type': 'application/json',
@@ -302,7 +397,13 @@ class OrangeEgyptSMSProvider(BaseSMSProvider):
 
     def send_sms(self, to_phone: str, message_text: str, sender_id: str = None) -> tuple[bool, str, str]:
         sender = self.config.sender_id or sender_id or 'AQAR'
-        endpoint = self.config.custom_api_url or "https://bulksms.orange.eg/api/sms/send"
+        if self.config.custom_api_url:
+            try:
+                endpoint = _validate_external_http_url(self.config.custom_api_url)
+            except ValueError as e:
+                return False, "", f"رابط غير آمن مرفوض أمنياً: {str(e)}"
+        else:
+            endpoint = "https://bulksms.orange.eg/api/sms/send"
 
         headers = {'Content-Type': 'application/json'}
         if self.config.api_key:
@@ -373,6 +474,11 @@ class GenericHTTPSMSProvider(BaseSMSProvider):
         if not self.config.custom_api_url:
             return False, "", "رابط الـ API المخصص غير محدد"
 
+        try:
+            validated_url = _validate_external_http_url(self.config.custom_api_url)
+        except ValueError as e:
+            return False, "", f"رابط غير آمن مرفوض أمنياً: {str(e)}"
+
         sender = self.config.sender_id or sender_id or 'AQAR'
         payload_str = self.config.custom_payload_template
         payload_str = payload_str.replace('{to}', to_phone).replace('{text}', message_text).replace('{sender}', sender)
@@ -389,14 +495,15 @@ class GenericHTTPSMSProvider(BaseSMSProvider):
         try:
             if method == 'POST':
                 data = payload_str.encode('utf-8')
-                req = urllib.request.Request(self.config.custom_api_url, data=data, headers=headers, method='POST')
+                req = urllib.request.Request(validated_url, data=data, headers=headers, method='POST')
             else:
                 # GET with params
                 params = {'to': to_phone, 'text': message_text, 'sender': sender}
-                url = f"{self.config.custom_api_url}?{urllib.parse.urlencode(params)}"
+                sep = '&' if '?' in validated_url else '?'
+                url = f"{validated_url}{sep}{urllib.parse.urlencode(params)}"
                 req = urllib.request.Request(url, headers=headers, method='GET')
 
-            with urllib.request.urlopen(req, timeout=15) as response:
+            with _urlopen_validated(req, timeout=15) as response:
                 res_body = response.read().decode('utf-8')
                 return True, f"GEN-{uuid.uuid4().hex[:8]}", ""
         except urllib.error.HTTPError as e:

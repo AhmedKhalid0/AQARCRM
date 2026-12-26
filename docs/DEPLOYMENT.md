@@ -79,7 +79,7 @@ docker compose version
 
 ## 4. إعداد سجلات النطاق في Cloudflare DNS
 
-في لوحة تحكم **Cloudflare DNS** لنطاقك (مثال: `aqarcrm.com`)، أضف السجلات التالية مشيرة إلى IP سيرفرك:
+في لوحة تحكم **Cloudflare DNS** لنطاقك (مثال: `aqarcrm.example.com`)، أضف السجلات التالية مشيرة إلى IP سيرفرك:
 
 | Type | Name | Content / IPv4 | Proxy Status |
 | :--- | :--- | :--- | :--- |
@@ -146,8 +146,8 @@ docker compose exec -it web python manage.py createsuperuser
 # إصدار شهادة للنطاق الرئيسي والـ Wildcard
 docker compose run --rm certbot certonly --webroot \
   --webroot-path=/var/www/certbot \
-  -d aqarcrm.com -d admin.aqarcrm.com -d *.aqarcrm.com \
-  --email admin@aqarcrm.com --agree-tos --no-eff-email
+  -d aqarcrm.example.com -d admin.aqarcrm.example.com -d *.aqarcrm.example.com \
+  --email admin@example.com --agree-tos --no-eff-email
 
 # إعادة تحميل Nginx بعد إصدار الشهادة
 docker compose exec nginx nginx -s reload
@@ -164,9 +164,9 @@ docker compose exec nginx nginx -s reload
    EMAIL_HOST=smtp.office365.com
    EMAIL_PORT=587
    EMAIL_USE_TLS=True
-   EMAIL_HOST_USER=noreply@yourdomain.com
+   EMAIL_HOST_USER=noreply@example.com
    EMAIL_HOST_PASSWORD=your_microsoft_app_password
-   DEFAULT_FROM_EMAIL=عقاري CRM <noreply@yourdomain.com>
+   DEFAULT_FROM_EMAIL=عقاري CRM <noreply@example.com>
    ```
 
 ---
@@ -196,7 +196,7 @@ crontab -e
 في ملف `.env`:
 ```env
 # GlitchTip Self-Hosted أو Sentry Cloud
-SENTRY_DSN=https://your_sentry_or_glitchtip_key@domain.com/1
+SENTRY_DSN=https://your_sentry_or_glitchtip_key@sentry.example.com/1
 SENTRY_TRACES_SAMPLE_RATE=0.1
 ENVIRONMENT=production
 ```
@@ -240,9 +240,9 @@ docker compose exec -it web python manage.py shell
 docker compose exec -it web python scripts/provision_tenant.py \
   --slug company_slug \
   --name-ar "اسم الشركة" \
-  --domain company.aqarcrm.com \
+  --domain company.aqarcrm.example.com \
   --plan pro \
-  --admin-email admin@company.com \
+  --admin-email admin@company.example.com \
   --admin-pass "Password123!"
 ```
 

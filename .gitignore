@@ -32,9 +32,10 @@ staticfiles/
 .env.staging
 .env.production
 
-# IDE
+# IDE & Agent Tooling
 .vscode/
 .idea/
+.agents/
 *.swp
 *.swo
 *~
@@ -83,6 +84,8 @@ backups/
 *.png
 *.jpg
 *.jpeg
+!docs/images/*.png
+!docs/images/*.jpg
 
 # Temporary debug & scratch scripts
 *_debug.txt

@@ -17,11 +17,9 @@ server {
         add_header Cache-Control "public, max-age=2592000, immutable";
     }
 
-    location /media/ {
-        alias /app/media/{{ TENANT_SLUG }}/;
-        expires 7d;
-        add_header Cache-Control "public, max-age=604800";
-    }
+    # Private tenant media files are intentionally NOT served directly by Nginx.
+    # All private media is served via Django's role-gated /media/secure/ endpoint
+    # and short-lived Cloudflare R2 presigned URLs.
 
     location /ws/ {
         proxy_pass http://{{ UPSTREAM_SERVER }};
